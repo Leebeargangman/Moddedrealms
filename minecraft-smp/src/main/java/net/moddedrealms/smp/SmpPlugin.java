@@ -134,7 +134,7 @@ public final class SmpPlugin extends JavaPlugin {
             getCommand(c).setExecutor(town.businesses());
             getCommand(c).setTabCompleter(town.businesses());
         }
-        for (String c : new String[]{"bank", "purse"}) {
+        for (String c : new String[]{"bank"}) {
             getCommand(c).setExecutor(town.bankDesk());
             getCommand(c).setTabCompleter(town.bankDesk());
         }

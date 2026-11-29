@@ -25,7 +25,7 @@ public final class Rewards {
             try {
                 switch (kind) {
                     case "money" -> {
-                        if (plugin.town() != null && plugin.town().money.physical()) plugin.town().money.give(p, Double.parseDouble(a[1]));
+                        if (plugin.town() != null && plugin.town().money.ready()) plugin.town().money.give(p, Double.parseDouble(a[1]));
                         else console(cfg.getString("rewards.money-command", "eco give {player} {amount}"), p, a[1], "");
                     }
                     case "key" -> {

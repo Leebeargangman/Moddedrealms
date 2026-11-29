@@ -254,7 +254,7 @@ final class Stocks implements TabExecutor, Listener {
         n = Math.min(n, max - have);
         if (n <= 0) return "<red>You hold the most shares anyone may (" + max + ").";
         double cost = Math.round(s.price * n * (1 + fee()) * 100) / 100.0;
-        if (!t.money.bankPay(p, cost)) return "<red>That's " + Money.fmt2(cost) + " and your bank account holds " + Money.fmt2(t.money.bankBalance(p)) + ". <gray>(/bank deposit at the bank)";
+        if (!t.money.bankPay(p, cost)) return "<red>That's " + Money.fmt2(cost) + " and your bank account holds " + Money.fmt2(t.money.bankBalance(p)) + ".";
         holdings.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>()).merge(s.biz, n, Integer::sum);
         paid.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>()).merge(s.biz, cost, Double::sum);
         s.mood = Math.min(2.5, s.mood * (1 + Math.min(0.08, 0.002 * n)));

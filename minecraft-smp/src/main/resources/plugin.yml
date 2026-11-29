@@ -178,13 +178,9 @@ commands:
     aliases: [leaderboards, lb, ranks]
     permission: mrsmp.quests
   bank:
-    description: Your bank account; deposit and withdraw coin at the Old Town bank.
-    usage: /bank [deposit|withdraw|send|rates]
+    description: Your bank account.
+    usage: /bank [send <player> <amount>]
     aliases: [account, atm]
-    permission: mrsmp.quests
-  purse:
-    description: The coin you carry.
-    aliases: [wallet, cash, coins]
     permission: mrsmp.quests
   stocks:
     description: The stock exchange.
