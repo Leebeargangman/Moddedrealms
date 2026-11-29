@@ -1,0 +1,38 @@
+name: ModdedrealmsBox
+version: '${project.version}'
+main: net.moddedrealms.box.BoxPlugin
+api-version: '1.21'
+description: "Box: numbered ore-cube mines, King of the Hill, plots with gens and workers that mine for you."
+author: Moddedrealms
+commands:
+  box:
+    description: The Box menu
+    aliases: [menu]
+  shop:
+    description: Pickaxe upgrades, gens and gear
+  rankup:
+    description: Rank up to unlock bigger mines
+    aliases: [ru, ranks]
+  workers:
+    description: Hire and upgrade workers
+    aliases: [worker]
+  plot:
+    description: Go to your plot
+    aliases: [home, is, myplot]
+  spawn:
+    description: Back to spawn
+  bal:
+    description: Your money
+    aliases: [balance, money]
+  pay:
+    description: Pay another player
+  baltop:
+    description: The richest players
+    aliases: [top, leaderboard]
+  boxadmin:
+    description: Box admin
+    permission: box.admin
+permissions:
+  box.admin:
+    description: Box admin commands; can build in creative
+    default: op

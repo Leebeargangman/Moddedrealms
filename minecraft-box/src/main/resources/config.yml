@@ -1,0 +1,26 @@
+# ModdedrealmsBox balance. /boxadmin reload after changing.
+ranks:
+  max: 30
+  base-cost: 600          # cost of Rank 2; each rank after costs `growth` times more
+  growth: 1.85
+  money-bonus-per-rank: 0.10
+mines:
+  block-value: 5          # Mine #1 block (ores pay double); each mine after pays `value-growth` times more
+  value-growth: 3
+gens:
+  base-rate: 4            # Coal Gen money every 5 s; each tier after makes `rate-growth` times more
+  rate-growth: 3.2
+  pays-back-minutes: 15
+  rank-step: 3            # gen tier t needs rank 1 + (t-1) * rank-step
+  base-slots: 4           # gens allowed = base-slots + rank
+workers:
+  miner-cost: 1000        # 2nd miner (the first is free); each after costs `miner-cost-growth` times more
+  miner-cost-growth: 4
+  collector-cost: 5000
+offline:
+  share: 0.5              # workers and gens earn this share while you're offline
+  cap-minutes: 120
+koth:
+  share-of-rank-cost: 0.02  # holder earns this share of their next rank's cost every 5 s
+pvp:
+  kill-share: 0.02        # a knockout takes this share of the victim's money (at most the killer's next rank cost)

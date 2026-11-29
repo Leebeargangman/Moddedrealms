@@ -1,0 +1,35 @@
+# ModdedrealmsHub: a small hub with one choice per game mode.
+# Players pick by clicking an NPC, walking onto its coloured pad, or with the compass.
+title: "MODDEDREALMS"
+subtitle: "Pick a game!"
+# y level of the platform (the world is empty)
+y: 100
+
+# Game modes, left to right as players see them from spawn.
+# server = name in velocity.toml [servers]; color = a named colour; icon = item for the compass menu;
+# pad = block of the pad in front of the NPC; skin = a built-in skin (steve, alex, ari, efe, kai, makena, noor, sunny, zuri)
+modes:
+  box:
+    server: box
+    name: "BOX"
+    pitch: "Mine, sell, rank up, hire workers"
+    color: gold
+    icon: DIAMOND_PICKAXE
+    pad: GOLD_BLOCK
+    skin: kai
+  smp:
+    server: SMP
+    name: "SURVIVAL SMP"
+    pitch: "Build a town with NPC settlers"
+    color: green
+    icon: GRASS_BLOCK
+    pad: EMERALD_BLOCK
+    skin: alex
+  minigames:
+    server: minigames
+    name: "MINIGAMES"
+    pitch: "TNT Run and Murder Mystery"
+    color: aqua
+    icon: TNT
+    pad: DIAMOND_BLOCK
+    skin: steve
