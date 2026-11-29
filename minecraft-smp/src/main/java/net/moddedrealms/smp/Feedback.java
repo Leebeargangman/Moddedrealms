@@ -247,7 +247,7 @@ public final class Feedback implements Listener, CommandExecutor {
             polls.set(key, true);
             dirty = true;
             plugin.town().money.give(p, reward);
-            p.sendMessage(SmpPlugin.mm("<green>Thanks! Your answers are in, and <white>$" + Math.round(reward) + "</white> is in your purse.</green> <gray>Anything else? <white>/suggest <idea>"));
+            p.sendMessage(SmpPlugin.mm("<green>Thanks! Your answers are in, and <white>$" + Math.round(reward) + "</white> is in your account.</green> <gray>Anything else? <white>/suggest <idea>"));
         } else {
             p.sendMessage(SmpPlugin.mm("<green>Thanks! Your answers are in.</green> <gray>Anything else? <white>/suggest <idea>"));
         }

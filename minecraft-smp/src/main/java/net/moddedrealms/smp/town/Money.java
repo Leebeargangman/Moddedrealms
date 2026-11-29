@@ -3,32 +3,14 @@ package net.moddedrealms.smp.town;
 import java.lang.reflect.Method;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
-import org.bukkit.entity.Player;
 
 /**
  * The server economy. The Vault balance (Essentials provides it, looked up by reflection so Vault stays optional) is
- * the bank account. With physical money on (see {@link Mint}), cash in hand is metal coins: balance/pay/take/give
- * work on an online player's coins and fall back to the bank for offline players; the bank* methods always use the
- * account (rent, loans, stocks, sales made while you're away).
+ * the player's money: there is no physical cash, so balance/pay/take/give and the bank* methods are the same account.
  */
 public final class Money {
     private Object eco;
     private Method balance, withdraw, deposit;
-    private Mint mint;
-
-    void attach(Mint m) {
-        this.mint = m;
-    }
-
-    /** True when money in hand is physical (metal coins) and the Vault balance is the bank account. */
-    public boolean physical() {
-        return mint != null && mint.enabled();
-    }
-
-    private Player online(OfflinePlayer p) {
-        return physical() && p != null ? p.getPlayer() : null;
-    }
-
     public boolean ready() {
         if (eco != null) return true;
         try {
@@ -80,39 +62,29 @@ public final class Money {
     public void bankGive(OfflinePlayer p, double amount) {
         if (amount <= 0 || !ready()) return;
         try {
-            deposit.invoke(eco, p, physical() ? Math.floor(amount * 100) / 100.0 : Math.floor(amount));
+            deposit.invoke(eco, p, Math.floor(amount * 100) / 100.0);
         } catch (ReflectiveOperationException ignored) {
         }
     }
 
-    // ------------------------------------------------------------------ money in hand
-    // With physical money on, an online player pays and is paid in coin; an offline one through the bank.
+    // ------------------------------------------------------------------ the same account, by its everyday names
 
-    /** What they can spend in person: the coin they carry (or, offline, the bank account). */
     public double balance(OfflinePlayer p) {
-        Player o = online(p);
-        return o != null ? mint.cash(o) : bankBalance(p);
+        return bankBalance(p);
     }
 
     /** Takes up to the amount (fines, robberies). Returns what was actually taken. */
     public double take(OfflinePlayer p, double amount) {
-        Player o = online(p);
-        return o != null ? mint.take(o, amount) : bankTake(p, amount);
+        return bankTake(p, amount);
     }
 
-    /** Takes exactly this amount in coin (or from the bank, offline), or nothing if they can't. */
+    /** Takes exactly this amount, or nothing if they can't. */
     public boolean pay(OfflinePlayer p, double amount) {
-        Player o = online(p);
-        if (o != null) return mint.pay(o, amount);
-        if (bankBalance(p) < amount) return false;
-        return bankTake(p, amount) >= Math.floor(amount);
+        return bankPay(p, amount);
     }
 
-    /** Pays them: coins into their pockets when online, the bank account otherwise. */
     public void give(OfflinePlayer p, double amount) {
-        Player o = online(p);
-        if (o != null) mint.give(o, amount);
-        else bankGive(p, amount);
+        bankGive(p, amount);
     }
 
     private static boolean success(Object response) {

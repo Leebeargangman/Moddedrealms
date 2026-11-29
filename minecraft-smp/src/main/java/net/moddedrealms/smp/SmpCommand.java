@@ -142,10 +142,6 @@ final class SmpCommand implements TabExecutor {
                 if (!admin) return no(sender);
                 sender.sendMessage(SmpPlugin.mm("<gold>" + plugin.town().disasterAdmin(sender, args)));
             }
-            case "mint", "currency" -> {
-                if (!admin) return no(sender);
-                sender.sendMessage(SmpPlugin.mm("<gold>" + plugin.town().mintStatus()));
-            }
             case "reports" -> {
                 if (!admin) return no(sender);
                 for (String l : plugin.reports().list(args.length > 1 && args[1].equalsIgnoreCase("all"))) sender.sendMessage(SmpPlugin.mm(l));

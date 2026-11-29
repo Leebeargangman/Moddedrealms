@@ -326,7 +326,7 @@ town:
     max-per-hour: 8
     trinket-chance: 30
 
-  # NPC pickpockets who rob players (only coins, never items).
+  # NPC pickpockets who rob players (only money, never items).
   pickpockets: true
   thief:
     steal-fraction: 0.03
@@ -425,7 +425,7 @@ town:
     chance-night: 0.5
     health: 24                # +6 per star
     damage: 3                 # +0.5 per star
-    steal-per-hit: 40         # coins (1% of balance, up to this); given back when the bandit is caught
+    steal-per-hit: 40         # dollars (1% of balance, up to this); given back when the bandit is caught
     bounty-per-star: 200
 
   # ---- The Bureau opens a case at from-stars and tracks you within reach of the fountain for case-days Minecraft days.
@@ -698,31 +698,6 @@ town:
     tornado-seconds: 40
     flood-radius: 22
     stock-shock: 0.88            # the town's shares drop this much
-
-# ---- Money is metal. Cash in hand is coins (these worths are when the economy is balanced; each metal's worth
-# falls as more of it is spent and recovers over recover-hours). The Vault balance is your bank account (/bank),
-# which pays rent and loans, takes auction and stall takings and buys shares.
-currency:
-  physical: true
-  bank-anywhere: false           # false: deposit and withdraw only inside the Old Town bank
-  worth:
-    copper: 2
-    gold: 10
-    iron: 30
-    emerald: 60
-    diamond: 250
-    netherite: 2500
-  normal:                        # how many ingots spent make a metal worth about half
-    copper: 4000
-    gold: 3000
-    iron: 3000
-    emerald: 1500
-    diamond: 400
-    netherite: 40
-  elasticity: 1.0
-  floor: 0.3                     # never below 30% of its balanced worth
-  ceiling: 2.5
-  recover-hours: 24
 
 # ---- The server resource pack (NPC skins, the train, item art). Turn models off if the server doesn't send it.
 resource-pack:

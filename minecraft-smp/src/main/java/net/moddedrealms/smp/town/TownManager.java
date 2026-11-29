@@ -116,7 +116,6 @@ public final class TownManager implements Listener {
     private Market market;
     private MarketHall marketHall;
     private ColonyLink colonyLink;
-    private Mint mint;
     private BankDesk bankDesk;
     private Disasters disasters;
     private Stocks stocks;
@@ -125,7 +124,7 @@ public final class TownManager implements Listener {
     private int marketTick;
     private boolean warnedPeaceful;
     private boolean dirty;
-    private int tick, mintSecs;
+    private int tick;
 
     // settings
     public boolean enabled;
@@ -179,8 +178,6 @@ public final class TownManager implements Listener {
         meadowbrook = new Meadowbrook(this);
         railway = new Railway(this);
         businesses = new Businesses(this);
-        mint = new Mint(this);
-        money.attach(mint);
         market = new Market(this);
         bankDesk = new BankDesk(this);
         stocks = new Stocks(this);
@@ -271,7 +268,6 @@ public final class TownManager implements Listener {
         businesses.save();
         market.save();
         stalls.save();
-        mint.save();
         stocks.save();
         businesses.work().careers.save();
         save();
@@ -385,15 +381,12 @@ public final class TownManager implements Listener {
     public Railway railway() { return railway; }
     public Businesses businesses() { return businesses; }
     public Market market() { return market; }
-    Mint mint() { return mint; }
     public org.bukkit.command.TabExecutor bankDesk() { return bankDesk; }
     public org.bukkit.command.TabExecutor stocks() { return stocks; }
     /** Disaster or scandal: a town's shares take a knock. */
     public void stockShock(String town, double factor) { stocks.shock(town, factor); }
     /** /mrsmp disaster ... */
     public String disasterAdmin(org.bukkit.command.CommandSender s, String[] a) { return disasters.admin(s, a); }
-    /** /mrsmp mint */
-    public String mintStatus() { return mint.status(); }
     /** The ColonySMP bridge, or null when ColonySMP isn't installed. */
     ColonyLink colonyLink() { return colonyLink; }
 
@@ -774,7 +767,6 @@ public final class TownManager implements Listener {
         businesses.second();
         market.second();
         stocks.second();
-        if (++mintSecs % 120 == 0) mint.save();
         marketHall.second(++marketTick);
         stalls.second();
         residents.second();
