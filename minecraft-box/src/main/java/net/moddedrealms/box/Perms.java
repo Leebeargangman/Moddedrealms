@@ -35,7 +35,7 @@ final class Perms {
             adapter = api.getMethod("getPlayerAdapter", Class.class);
             ClassLoader cl = api.getClassLoader();
             metaData = Class.forName("net.luckperms.api.platform.PlayerAdapter", true, cl).getMethod("getMetaData", Object.class);
-            prefix = Class.forName("net.luckperms.api.cached.CachedMetaData", true, cl).getMethod("getPrefix");
+            prefix = Class.forName("net.luckperms.api.cacheddata.CachedMetaData", true, cl).getMethod("getPrefix");
             plugin.getLogger().info("LuckPerms ranks show in chat and tab");
         } catch (Throwable e) {
             luckPerms = null;
