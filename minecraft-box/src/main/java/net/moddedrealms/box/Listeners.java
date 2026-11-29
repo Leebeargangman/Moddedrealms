@@ -68,7 +68,8 @@ final class Listeners implements Listener {
 
     @EventHandler
     public void onRespawn(PlayerRespawnEvent e) {
-        e.setRespawnLocation(plugin.spawn.spawn(plugin.world));
+        Location d = plugin.dungeon.respawn(e.getPlayer());
+        e.setRespawnLocation(d != null ? d : plugin.spawn.spawn(plugin.world));
     }
 
     // ---------------------------------------------------------------- mining and building
@@ -163,15 +164,31 @@ final class Listeners implements Listener {
         }
         if (e.getHand() != EquipmentSlot.HAND) return;
         boolean right = e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK;
+        Power.Rarity crate = plugin.crates.crateAt(e.getClickedBlock());
+        if (crate != null) {
+            e.setCancelled(true);
+            if (e.getAction() == Action.RIGHT_CLICK_BLOCK) plugin.crates.open(pl, crate);
+            else if (e.getAction() == Action.LEFT_CLICK_BLOCK) plugin.crates.preview(pl, crate);
+            return;
+        }
+        if (plugin.medical.isDowned(pl)) {
+            e.setCancelled(true);
+            return;
+        }
+        Medical.Kind med = plugin.medical.kindOf(e.getItem());
+        if (med != null && right) {
+            e.setCancelled(true);
+            plugin.medical.startTreatment(pl, pl, med);
+            return;
+        }
         if (plugin.isTagged(e.getItem(), "power")) {
             e.setCancelled(true);
             plugin.powers.use(pl, (right ? 0 : 2) + (pl.isSneaking() ? 1 : 0));
             return;
         }
-        Integer gun = plugin.guns.gunTier(e.getItem());
-        if (gun != null) {
+        if (plugin.guns.gunTier(e.getItem()) != null) {
             e.setCancelled(true);
-            if (right) plugin.guns.shoot(pl, gun);
+            if (right) plugin.guns.trigger(pl, e.getItem());
             return;
         }
         if (plugin.isTagged(e.getItem(), "menu") && right) {
@@ -184,7 +201,9 @@ final class Listeners implements Listener {
         Profile p = plugin.profiles.get(pl);
         Profile.Gen gen = p.genAt(b.getX(), b.getY(), b.getZ());
         if (gen == null) {
-            if (!admin(pl) && b.getType().isInteractable()) e.setCancelled(true);
+            // in the dungeon doors, buttons and levers work (admins may build them); containers never do
+            boolean dungeonUse = plugin.dungeon.isDungeon(b.getWorld()) && !(b.getState() instanceof org.bukkit.block.Container);
+            if (!admin(pl) && !dungeonUse && b.getType().isInteractable()) e.setCancelled(true);
             return;
         }
         e.setCancelled(true);
@@ -220,12 +239,16 @@ final class Listeners implements Listener {
         if (id == null || !id.startsWith("npc:")) {
             if (e.getHand() != EquipmentSlot.HAND) return;
             // right-clicking someone with the power or a gun still uses it
-            if (plugin.isTagged(pl.getInventory().getItemInMainHand(), "power")) {
+            Medical.Kind med = plugin.medical.kindOf(pl.getInventory().getItemInMainHand());
+            if (med != null && e.getRightClicked() instanceof Player patient) {
+                e.setCancelled(true);
+                plugin.medical.startTreatment(pl, patient, med);
+            } else if (plugin.isTagged(pl.getInventory().getItemInMainHand(), "power")) {
                 e.setCancelled(true);
                 plugin.powers.use(pl, pl.isSneaking() ? 1 : 0);
             } else if (plugin.guns.gunTier(pl.getInventory().getItemInMainHand()) != null) {
                 e.setCancelled(true);
-                plugin.guns.shoot(pl, plugin.guns.gunTier(pl.getInventory().getItemInMainHand()));
+                plugin.guns.trigger(pl, pl.getInventory().getItemInMainHand());
             } else if (id != null) e.setCancelled(true);
             return;
         }
@@ -306,8 +329,23 @@ final class Listeners implements Listener {
             return;
         }
         if (!(v instanceof Player victim)) {
-            // summons (wolves) and the like: only other players' things in the Pit
             Player by = source(damager), owner = plugin.powers.summonOwner(v);
+            if (by != null && plugin.medical.isDowned(by)) {
+                e.setCancelled(true);
+                return;
+            }
+            if (plugin.dungeon.isDungeon(v.getWorld())) {
+                // dungeon mobs and bosses: anything players do counts; bosses share out rewards by damage
+                if (owner != null) {
+                    if (by != null) e.setCancelled(true);
+                    return;
+                }
+                if (by != null && damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.use(by, by.isSneaking() ? 3 : 2);
+                if (by != null) e.setDamage(plugin.powers.dealing(by, (LivingEntity) v, e.getDamage()) / plugin.bosses.armor(v));
+                if (by != null) plugin.bosses.hit(v, by, e.getFinalDamage());
+                return;
+            }
+            // summons (wolves) and the like: only other players' things in the Pit
             if (owner != null && (by == owner || (by != null && !(plugin.inPit(v.getLocation()) && plugin.inPit(by.getLocation()))))) e.setCancelled(true);
             return;
         }
@@ -317,6 +355,29 @@ final class Listeners implements Listener {
             return;
         }
         Player attacker = source(damager);
+        boolean dungeon = plugin.dungeon.isDungeon(victim.getWorld());
+        if (attacker != null && plugin.medical.isDowned(attacker)) {
+            e.setCancelled(true);
+            return;
+        }
+        if (dungeon) {
+            if (attacker != null && attacker != victim) { // no PvP in the dungeon
+                e.setCancelled(true);
+                return;
+            }
+            double after = plugin.powers.taking(victim, damager, null, e.getDamage());
+            if (after < 0) {
+                e.setCancelled(true);
+                return;
+            }
+            e.setDamage(after);
+            if (victim.getHealth() - e.getFinalDamage() <= 0 && !plugin.medical.isDowned(victim) && plugin.powers.revive(victim)) {
+                e.setCancelled(true);
+                return;
+            }
+            plugin.medical.damaged(e, victim, damager);
+            return;
+        }
         if (damager != null && plugin.golem.is(damager)) {
             // the golem's slams and ore rain: fine anywhere
         } else if (attacker != null) {
@@ -360,6 +421,7 @@ final class Listeners implements Listener {
         e.setKeepLevel(true);
         e.setDroppedExp(0);
         plugin.powers.endAll(victim);
+        plugin.dungeon.died(victim);
         Player killer = victim.getKiller();
         if (killer == null || killer == victim || !plugin.inPit(victim.getLocation())) return;
         Profile vp = plugin.profiles.get(victim), kp = plugin.profiles.get(killer);
@@ -377,8 +439,27 @@ final class Listeners implements Listener {
     @EventHandler
     public void onMobDeath(EntityDeathEvent e) {
         if (e.getEntity() instanceof Player) return;
+        plugin.bosses.died(e);
+        plugin.dungeon.mobDied(e);
         e.getDrops().clear();
         e.setDroppedExp(0);
+    }
+
+    @EventHandler
+    public void onTarget(org.bukkit.event.entity.EntityTargetLivingEntityEvent e) {
+        if (e.getTarget() instanceof Player p && plugin.medical.isDowned(p)) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onSwap(org.bukkit.event.player.PlayerSwapHandItemsEvent e) {
+        if (plugin.guns.gunTier(e.getPlayer().getInventory().getItemInMainHand()) == null) return;
+        e.setCancelled(true);
+        plugin.guns.swapKey(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onHeld(org.bukkit.event.player.PlayerItemHeldEvent e) {
+        plugin.guns.switched(e.getPlayer());
     }
 
     @EventHandler
@@ -424,6 +505,12 @@ final class Listeners implements Listener {
     @EventHandler
     public void onDrop(PlayerDropItemEvent e) {
         ItemStack it = e.getItemDrop().getItemStack();
+        if (plugin.guns.gunTier(it) != null && e.getPlayer().getOpenInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING) {
+            // Q with a gun reloads it (dropping still works from the inventory screen)
+            e.setCancelled(true);
+            org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> plugin.guns.reloadKey(e.getPlayer()));
+            return;
+        }
         if (plugin.isTagged(it, "pickaxe") || plugin.isTagged(it, "menu") || plugin.isTagged(it, "power")) e.setCancelled(true);
     }
 

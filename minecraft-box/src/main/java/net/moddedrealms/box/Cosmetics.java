@@ -132,7 +132,7 @@ final class Cosmetics {
 
     /** Every 2 ticks: trails while moving, auras always. */
     void tick(int tick) {
-        for (Player pl : plugin.world.getPlayers()) {
+        for (Player pl : Bukkit.getOnlinePlayers()) {
             if (pl.isInvisible() || pl.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY)) continue;
             Profile p = plugin.profiles.get(pl);
             Cos trail = equipped(p, Type.TRAIL);

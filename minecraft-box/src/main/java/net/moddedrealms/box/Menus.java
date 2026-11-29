@@ -164,6 +164,23 @@ final class Menus {
                 shop(pl);
             });
         }
+        // medical supplies (they work in the Dungeon)
+        double rc = Math.max(1, e.rankCost(Math.min(e.maxRank, p.rank + 1)));
+        int ms = 19;
+        for (Medical.Kind k : Medical.Kind.values()) {
+            double cost = Math.max(60, rc * switch (k) {
+                case BANDAGE, TOURNIQUET -> 0.01;
+                case MORPHINE -> 0.02;
+                case TRANSFUSION -> 0.04;
+                case MEDKIT -> 0.05;
+            });
+            int amount = k == Medical.Kind.BANDAGE ? 4 : 1;
+            set(m, ms++, item(k.material, t(k.label + (amount > 1 ? " x" + amount : ""), NamedTextColor.RED).decorate(TextDecoration.BOLD),
+                    List.of(t(k.description, NamedTextColor.GRAY), t("For the Dungeon", NamedTextColor.DARK_GRAY), price(p, cost))), c -> {
+                if (buy(pl, p, cost)) pl.getInventory().addItem(plugin.medical.item(k, amount));
+                shop(pl);
+            });
+        }
         // power orbs
         double orb = Math.max(2500, e.rankCost(Math.min(e.maxRank, p.rank + 1)) * 0.35);
         set(m, 16, item(Material.ENDER_EYE, t("Power Orb", NamedTextColor.LIGHT_PURPLE).decorate(TextDecoration.BOLD),
@@ -182,7 +199,7 @@ final class Menus {
             boolean locked = p.rank < tier.rank();
             double gc = plugin.guns.gunCost(g), bc = plugin.guns.bulletCost(g);
             set(m, 37 + g + (g > 2 ? 1 : 0) - 1 + 1, item(locked ? Material.BARRIER : tier.gun(), t(tier.name() + " Gun", tier.color()).decorate(TextDecoration.BOLD),
-                    List.of(t("Damage " + tier.damage() / 2 + " ❤", NamedTextColor.GRAY),
+                    List.of(t("Fires like a " + (plugin.guns.defs.containsKey(tier.twGun()) ? plugin.guns.defs.get(tier.twGun()).name : tier.twGun()), NamedTextColor.GRAY),
                             locked ? t("Needs Rank " + tier.rank(), NamedTextColor.RED) : price(p, gc),
                             t("Right-click: buy gun • Shift-click: 32 bullets (" + Econ.money(bc * 32) + ")", NamedTextColor.DARK_GRAY))), c -> {
                 if (locked) {
@@ -194,7 +211,7 @@ final class Menus {
                 } else if (buy(pl, p, gc)) {
                     pl.getInventory().addItem(plugin.guns.gun(gg));
                     pl.getInventory().addItem(plugin.guns.bullets(gg, 32));
-                    pl.sendMessage(t("Bought a " + tier.name() + " Gun (+32 bullets)! Right-click to shoot.", tier.color()));
+                    pl.sendMessage(t("Bought a " + tier.name() + " Gun (+32 bullets)! Q to load it, right-click to shoot, sneak to aim.", tier.color()));
                 }
                 shop(pl);
             });

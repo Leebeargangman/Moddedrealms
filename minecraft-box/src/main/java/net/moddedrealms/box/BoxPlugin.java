@@ -60,6 +60,12 @@ public final class BoxPlugin extends JavaPlugin {
     Guns guns;
     Cosmetics cosmetics;
     Train train;
+    Ballistics ballistics;
+    Medical medical;
+    Dungeon dungeon;
+    Bosses bosses;
+    Crates crates;
+    NamespacedKey dmobKey;
     AntiCheat antiCheat;
     Perms perms;
     NamespacedKey tag, genKey, pickKey;
@@ -88,6 +94,12 @@ public final class BoxPlugin extends JavaPlugin {
         guns = new Guns(this);
         cosmetics = new Cosmetics(this);
         train = new Train(this);
+        dmobKey = new NamespacedKey(this, "dmob");
+        ballistics = new Ballistics(this);
+        medical = new Medical(this);
+        bosses = new Bosses(this);
+        crates = new Crates(this);
+        dungeon = new Dungeon(this);
         antiCheat = new AntiCheat(this);
         perms = new Perms(this);
         world = Bukkit.getWorld("box");
@@ -117,6 +129,9 @@ public final class BoxPlugin extends JavaPlugin {
         spawn.build(world, first);
         train.build(world, frostFirst);
         mines.buildAll(world);
+        crates.build(world);
+        dungeon.buildBoxElevator(world);
+        dungeon.load();
         if (first || frostFirst) {
             st.set("built", true);
             st.set("frost-built", true);
@@ -136,7 +151,14 @@ public final class BoxPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, golem::second, 20, 20);
         Bukkit.getScheduler().runTaskTimer(this, powers::secondTick, 20, 20);
         Bukkit.getScheduler().runTaskTimer(this, () -> {
+            dungeon.second(ticks / 20);
+            bosses.second();
+        }, 40, 20);
+        Bukkit.getScheduler().runTaskTimer(this, () -> {
             ticks++;
+            ballistics.tick();
+            guns.tick();
+            medical.tick();
             powers.tick(ticks);
             clones.tick();
             if (ticks % 2 == 0) cosmetics.tick(ticks / 2);
@@ -164,6 +186,9 @@ public final class BoxPlugin extends JavaPlugin {
             plots.ownerOffline(world, pr);
         }
         if (powers != null) powers.shutdown();
+        if (bosses != null) bosses.shutdown();
+        if (dungeon != null) dungeon.shutdown();
+        if (ballistics != null) ballistics.clear();
         if (clones != null) clones.shutdown();
         if (golem != null) golem.shutdown();
         if (world != null) spawn.clear(world);
@@ -226,6 +251,9 @@ public final class BoxPlugin extends JavaPlugin {
         plots.ownerOffline(world, p);
         powers.quit(pl);
         clones.offline(pl);
+        medical.clear(pl);
+        guns.quit(pl);
+        dungeon.quit(pl);
         cosmetics.quit(pl);
         perms.forget(pl);
     }
@@ -246,12 +274,15 @@ public final class BoxPlugin extends JavaPlugin {
     /** Somewhere players may be: the shared spawn, Frostpeak, or the plots. */
     boolean allowedArea(Location l) {
         int x = l.getBlockX(), z = l.getBlockZ();
+        if (dungeon != null && dungeon.isDungeon(l.getWorld())) return true;
         return l.getWorld() == world && ((Math.abs(x) <= 90 && Math.abs(z) <= 90) || (x >= Plots.ORIGIN - 8 && z >= Plots.ORIGIN - 8) || Train.inFrost(l));
     }
 
     /** Can `by` hurt `t` with a power, gun, clone...? */
     boolean canTarget(Player by, org.bukkit.entity.LivingEntity t) {
         if (t == null || t == by || t.isDead()) return false;
+        if (dungeon != null && dungeon.isDungeon(t.getWorld())) // down there it's everyone against the dungeon
+            return !(t instanceof Player) && !clones.isClone(t) && (dungeon.isMob(t) || bosses.isBoss(t) || t instanceof org.bukkit.entity.Monster);
         if (golem.is(t)) return true;
         if (t instanceof Player tp) return tp.getGameMode() == GameMode.SURVIVAL && inPit(tp.getLocation()) && inPit(by.getLocation());
         if (clones.isClone(t)) {
@@ -285,7 +316,7 @@ public final class BoxPlugin extends JavaPlugin {
             if (clones.isClone(t)) clones.damage(t, amount, by);
             else {
                 pendingBy = by;
-                if (t instanceof Player tp) tp.setKiller(by);
+                t.setKiller(by);
                 t.damage(amount, org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.THROWN).build());
             }
         } finally {
@@ -468,6 +499,7 @@ public final class BoxPlugin extends JavaPlugin {
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         String name = cmd.getName();
         if (name.equals("boxadmin")) return admin(sender, args);
+        if (name.equals("dungeon") && !(sender instanceof Player)) return dungeon.command(sender, args);
         if (!(sender instanceof Player pl)) {
             sender.sendMessage("Players only.");
             return true;
@@ -479,6 +511,9 @@ public final class BoxPlugin extends JavaPlugin {
             case "rankup" -> menus.rankup(pl);
             case "workers" -> menus.workers(pl);
             case "powers" -> menus.powers(pl);
+            case "dungeon" -> {
+                return dungeon.command(sender, args);
+            }
             case "cosmetics" -> menus.cosmetics(pl, null);
             case "plot" -> toPlot(pl);
             case "spawn" -> toSpawn(pl);

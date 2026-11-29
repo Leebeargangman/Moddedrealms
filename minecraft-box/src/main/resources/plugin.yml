@@ -2,7 +2,7 @@ name: ModdedrealmsBox
 version: '${project.version}'
 main: net.moddedrealms.box.BoxPlugin
 api-version: '1.21'
-description: "Box: numbered ore-cube mines, superpowers, clones, guns, the Ore Golem, Frostpeak by train, plots with gens and workers."
+description: "Box: mines, superpowers, clones, TrenchWar guns and medics, the Dungeon with bosses and crate keys, the Ore Golem, Frostpeak, plots with gens and workers."
 author: Moddedrealms
 softdepend: [LuckPerms, ModdedrealmsGuard, Vulcan]
 commands:
@@ -36,6 +36,9 @@ commands:
   baltop:
     description: The richest players
     aliases: [top, leaderboard]
+  dungeon:
+    description: The Dungeon (admins - /dungeon edit to change it)
+    aliases: [dg, dungeons]
   boxadmin:
     description: Box admin
     permission: box.admin

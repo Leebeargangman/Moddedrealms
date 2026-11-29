@@ -26,6 +26,35 @@ seconds, and your own plot with gens and workers that keep earning.
 - **Cosmetics** (`/cosmetics`): trails, auras, kill effects and chat titles in the same five rarities.
 - **Train to Frostpeak** at Rank 20 (west side of the spawn plaza): a snowy second box with Mines #11-15 and the Frost
   Shop for 4 better gens (Prismarine, Sculk, Ender, Celestial). Max rank is now 40.
+- **The Dungeon** (1.2.0): an elevator just east of the spawn plaza (stand in it 3 s) goes down to the Deep
+  Dungeon: an entrance hall, the Crypt, the Spider Den, the Barracks and the Nether Halls with mobs that get
+  tougher (levels 1-4), and three bosses with boss bars and their own attacks - the Brood Mother (Spider Den, every
+  10 min), the Bone King (every 15) and the Lich (every 20). Mobs pay money and sometimes drop a **Rare Crate Key**
+  (or Epic); bosses give everyone who did 5%+ of the damage keys: Brood Mother Rare (+Epic sometimes), Bone King
+  Epic (+Legendary sometimes), Lich Legendary + Epic; the top fighter gets a second roll. No PvP down there.
+  Elevators in the entrance hall and the Lich's room go back up.
+- **Crates** at Box spawn: Rare, Epic and Legendary. Right-click with the key to spin, left-click to see the odds.
+  Money, Power Orbs, TrenchWar guns (Rare: sidearms/SMGs, Epic: rifles/shotguns, Legendary: machine guns/snipers),
+  bullets, medical supplies, cosmetics.
+- **Editing the dungeon**: it's a real world (`dungeon`) the plugin builds once and then never touches, so admins
+  can rebuild it freely (creative, WorldEdit). `/dungeon edit` (creative + markers), `/dungeon addspawner <mob>
+  <max> <level>`, `/dungeon addboss <BROOD_MOTHER|BONE_KING|LICH> [respawn-min]`, `/dungeon addexit`,
+  `/dungeon setentrance`, `/dungeon remove` (nearest point within 4), `/dungeon list` (with boss status),
+  `/dungeon tp`, `/dungeon reload`. Points are saved in `dungeon.yml`. `/dungeon rebuildmap confirm` rebuilds the
+  original rooms. Spawn points only wake for players in survival, so building doesn't set them off.
+- **TrenchWar guns** (from github.com/Leebeargangman/trenchwar, `tw-guns.yml` is its guns.yml): every gun fires
+  real simulated bullets (muzzle velocity, drag, gravity; through glass/leaves/fences/doors/wool; ricochets;
+  softer hits when slowed; head/torso/arm/leg hits with TrenchWar's multipliers). Right-click fires (hold for
+  automatics), sneak aims (zoom, tighter cone), Q reloads (magazine, clip by clip, or round by round), F clears a
+  jam; spread grows when moving, jumping and firing; recoil kicks the view; guns wear and jam more as they wear.
+  The six Box guns fire like TrenchWar's M1911, MP 40, Kar98k, M1 Garand, StG 44 and MG 42, and each takes its own
+  tier of bullets. PvP in the Battle Pit does half TrenchWar damage (`guns.pvp-damage-scale`).
+- **TrenchWar medical** (in the dungeon only, so the Golem never leaves anyone downed): wounds by body part bleed;
+  an arm wound stops two-handed guns (both arms: none), a leg wound limps (both legs or the spine: crawl); torso
+  rounds can hit the heart, a lung or the spine. Blood drains while bleeding (boss bar). A hit that would kill
+  puts you down instead: 45 s for a teammate to revive you with a Field Dressing or Surgical Kit (right-click
+  you), or hold sneak 3 s to give up; mobs leave downed players alone. Field Dressing, Tourniquet, Surgical Kit,
+  Morphine Syrette and Blood Transfusion Kit are in the shop (row 3) and drop from mobs and bosses.
 - **Anticheat**: while a power moves a player (dash, teleport, launch, growing) they're briefly exempt from
   ModdedrealmsGuard and Vulcan's flags; power/gun/clone damage isn't a melee hit, so reach checks don't see it.
   Everything else stays checked.
@@ -40,7 +69,7 @@ seconds, and your own plot with gens and workers that keep earning.
   many as you can afford), Workers, My Plot. The nether star (slot 9) opens the same menu; `/box` too.
 - Sidebar with money, rank, next rank cost, gens, miners and the King. Money shows as 2.47M, 165.8B ...
 
-Commands: `/box /shop /rankup /workers /powers /cosmetics /plot /spawn /bal /pay /baltop`, `/hub` (proxy) for other games.
+Commands: `/box /shop /rankup /workers /powers /cosmetics /dungeon /plot /spawn /bal /pay /baltop`, `/hub` (proxy) for other games.
 Admin (`box.admin`): `/boxadmin give|setrank|orbs|power|golem|resetmines|rebuild|reload|save`. Console
 commands can be appended to `plugins/ModdedrealmsBox/console.in` (run once a second). All prices are in `config.yml`.
 

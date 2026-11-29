@@ -147,14 +147,14 @@ final class Clones {
         long now = System.currentTimeMillis();
         for (Map.Entry<UUID, List<Clone>> e : clones.entrySet()) {
             Player p = Bukkit.getPlayer(e.getKey());
-            if (p == null || p.getWorld() != plugin.world) continue;
+            if (p == null || (p.getWorld() != plugin.world && !plugin.dungeon.isDungeon(p.getWorld()))) continue;
             Profile pr = plugin.profiles.get(p);
             for (Clone c : e.getValue()) {
                 if (c.body == null || !c.body.isValid()) {
                     if (now >= c.backAt) spawn(p, c);
                     continue;
                 }
-                if (c.body.getLocation().distanceSquared(p.getLocation()) > 40 * 40) {
+                if (c.body.getWorld() != p.getWorld() || c.body.getLocation().distanceSquared(p.getLocation()) > 40 * 40) {
                     Location to = p.getLocation().add(ThreadLocalRandom.current().nextDouble(-2, 2), 0, ThreadLocalRandom.current().nextDouble(-2, 2));
                     to.setY(plugin.groundAt(to));
                     c.body.teleport(to);
@@ -179,11 +179,11 @@ final class Clones {
             hold(c, sword(pr));
             return;
         }
-        if (plugin.inPit(pl)) {
+        if (plugin.inPit(pl) || plugin.dungeon.isDungeon(pl.getWorld())) {
             LivingEntity best = null;
             double bd = 14 * 14;
             for (LivingEntity t : plugin.targets(p, c.body.getLocation(), 14)) {
-                if (!plugin.inPit(t.getLocation())) continue;
+                if (!plugin.inPit(t.getLocation()) && !plugin.dungeon.isDungeon(t.getWorld())) continue;
                 double d = t.getLocation().distanceSquared(c.body.getLocation());
                 if (d < bd) {
                     bd = d;

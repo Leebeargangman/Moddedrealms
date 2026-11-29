@@ -220,6 +220,10 @@ final class Powers {
         Power pw = effective(pl);
         if (pw == null) return;
         if (pl.getGameMode() == GameMode.SPECTATOR) return;
+        if (plugin.medical.isDowned(pl)) {
+            plugin.deny(pl, "You're down - wait for a teammate");
+            return;
+        }
         long now = System.currentTimeMillis();
         long[] r = ready.computeIfAbsent(pl.getUniqueId(), k -> new long[4]);
         if (now < r[slot]) {
@@ -1338,7 +1342,7 @@ final class Powers {
     /** Every second. */
     void secondTick() {
         long now = System.currentTimeMillis();
-        for (Player p : plugin.world.getPlayers()) {
+        for (Player p : Bukkit.getOnlinePlayers()) {
             Power pw = effective(p);
             if (pw == null) continue;
             switch (pw) {
@@ -1418,7 +1422,7 @@ final class Powers {
                 }
             }
         }
-        if (tick % 10 == 0) for (Player p : plugin.world.getPlayers()) {
+        if (tick % 10 == 0) for (Player p : Bukkit.getOnlinePlayers()) {
             if (!plugin.isTagged(p.getInventory().getItemInMainHand(), "power")) continue;
             Power pw = effective(p);
             if (pw == null) continue;

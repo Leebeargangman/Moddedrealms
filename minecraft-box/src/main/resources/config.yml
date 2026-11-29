@@ -26,3 +26,5 @@ golem:
   every-minutes: 15       # the Ore Golem wakes up this often (the first time after half of it)
   base-health: 300
   health-per-player: 200  # extra health for each player on the server when it wakes up
+guns:
+  pvp-damage-scale: 0.5   # TrenchWar damage against players in the Battle Pit (mobs, bosses and the Golem take full damage)
