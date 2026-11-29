@@ -428,7 +428,7 @@ final class MurderBrain {
             Location pl = p.loc();
             if (pl == null) continue;
             int[] c = Mansion.cell(game.origin, pl);
-            double cost = Mansion.distance(me0[0], me0[1], c[0], c[1]);
+            double cost = game.nav.distance(me0[0], me0[1], c[0], c[1]);
             cost += witnesses(p, l) * 12 * (1.1 - aggression);
             if (p.bow) cost += 18 * (1 - aggression);
             cost += r.nextDouble() * 6;
@@ -594,7 +594,7 @@ final class MurderBrain {
         int[] best = Mansion.ROOMS[0];
         double bestScore = -1e9;
         for (int i = 0; i < 10; i++) {
-            int[] c = Mansion.randomFloor();
+            int[] c = game.nav.randomFloor();
             Location cl = Mansion.center(game.origin, c[0], c[1]);
             double s = cl.distance(threat) - 0.35 * cl.distance(l);
             // Don't run past the threat to get there.
@@ -627,7 +627,7 @@ final class MurderBrain {
         if (m == null) return;
         int[] from = Mansion.cell(game.origin, m.getLocation());
         if (path != null && pathGoal != null && pathGoal[0] == x && pathGoal[1] == z && pathIdx < path.size()) return;
-        path = Mansion.path(from[0], from[1], x, z);
+        path = game.nav.path(from[0], from[1], x, z);
         pathIdx = 0;
         pathGoal = new int[] {x, z};
     }
@@ -650,7 +650,7 @@ final class MurderBrain {
         int aim = pathIdx;
         for (int k = Math.min(path.size() - 1, pathIdx + 7); k > pathIdx; k--) {
             int[] s = path.get(k);
-            if (Mansion.straight(lx, lz, s[0] + 0.5, s[1] + 0.5)) {
+            if (game.nav.straight(lx, lz, s[0] + 0.5, s[1] + 0.5)) {
                 aim = k;
                 break;
             }

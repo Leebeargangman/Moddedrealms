@@ -29,6 +29,7 @@ public final class MinigamesPlugin extends JavaPlugin {
     private Stats stats;
     private Hub hub;
     private Board board;
+    private Maps maps;
     NamespacedKey botKey;
     NamespacedKey npcKey;
     NamespacedKey itemKey;
@@ -50,7 +51,9 @@ public final class MinigamesPlugin extends JavaPlugin {
         stats = new Stats(this);
         manager = new Manager(this);
         hub = new Hub(this);
-        buildIfNeeded();
+        boolean built = buildIfNeeded();
+        maps = new Maps(this);
+        maps.init(built);
         removeStrays();
         hub.spawnNpcs();
 
@@ -101,11 +104,11 @@ public final class MinigamesPlugin extends JavaPlugin {
     }
 
     /** Build the hub and the arenas the first time (or after a layout change, or when config says rebuild). */
-    private void buildIfNeeded() {
+    private boolean buildIfNeeded() {
         File f = new File(getDataFolder(), "built.yml");
         YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
         boolean force = getConfig().getBoolean("rebuild", false);
-        if (!force && y.getInt("version") == BUILD_VERSION && y.getString("world", "").equals(world.getName())) return;
+        if (!force && y.getInt("version") == BUILD_VERSION && y.getString("world", "").equals(world.getName())) return false;
         long t = System.currentTimeMillis();
         hub.build();
         for (GameType type : GameType.values()) {
@@ -123,16 +126,19 @@ public final class MinigamesPlugin extends JavaPlugin {
             saveConfig();
         }
         getLogger().info("Built the hub and arenas in " + (System.currentTimeMillis() - t) + " ms.");
+        return true;
     }
 
-    void rebuild() {
+    /** Every arena not in use back to its map; with withHub also the built-in hub (that undoes staff's hub edits). */
+    void rebuild(boolean withHub) {
         hub.removeNpcs();
-        hub.build();
+        if (withHub) hub.build();
         for (GameType type : GameType.values()) {
             for (int slot = 0; slot < type.arenas(this); slot++) {
-                if (!manager.slotBusy(type, slot)) type.buildArena(this, slot);
+                if (!manager.slotBusy(type, slot)) maps.rebuildArena(type, slot);
             }
         }
+        maps.saveState();
         hub.spawnNpcs();
     }
 
@@ -174,5 +180,9 @@ public final class MinigamesPlugin extends JavaPlugin {
 
     Board board() {
         return board;
+    }
+
+    Maps maps() {
+        return maps;
     }
 }

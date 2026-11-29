@@ -64,7 +64,43 @@ turn head and body separately) and each has its own skill, so some are good and 
 
 Staff (`minigames.admin`, op by default): `/mg list` (matches running), `/mg start [game]` (start the waiting match
 now), `/mg fill [game]` (bots join now), `/mg end [game]`, `/mg debug` (what each Murder Mystery bot is doing),
-`/mg bots on|off`, `/mg rebuild` (hub and free arenas), `/mg reload`.
+`/mg bots on|off`, `/mg map ...` (fix up the maps, below), `/mg rebuild` (every free arena back to its map; `/mg rebuild
+hub confirm` also puts the built-in hub back), `/mg reload`.
+
+## Fixing up the maps
+
+Operators can change both game maps and the hub in game, in creative.
+
+Each game has a **spare copy of its map** where no match ever runs (TNT Run at x 800, Murder Mystery at z 800), so
+staff can take their time without breaking a game in progress:
+
+| Command | What it does |
+|---|---|
+| `/mg map` | Which map each game uses (built-in, or saved by whom and when) |
+| `/mg map edit tntrun` / `murder` | Creative mode in the game's spare copy, with tips on what the game needs |
+| `/mg map save` | Saves the copy you're in and puts it in every arena. An arena in use gets it when its match ends |
+| `/mg map discard` | Throws your changes away: the copy goes back to the map the arenas use |
+| `/mg map default` | The built-in map in the copy (then `/mg map save` to use it) |
+| `/mg map previous` | The map from before the last save in the copy (then save) |
+| `/mg map done` | Back to the hub |
+
+`save`, `discard`, `default` and `previous` work on the copy you're standing in, or name the game (`/mg map save murder`,
+also from the console). Blocks, signs, chests and decorations (item frames, armour stands, paintings) are all saved.
+Saved maps live in `plugins/ModdedrealmsMinigames/maps/` (`tntrun.nbt`, `murder.nbt`), and the last 10 saves of each
+are kept in `maps/old/`.
+
+What the games need, so a save doesn't break them (a save that would is refused with the reason):
+
+- **TNT Run:** the floors are sand, red sand, gravel or white concrete powder with TNT under it, at y 100, 92, 84 and 76.
+  Those blocks vanish when someone steps on them and are put back as saved after every match; anything else is
+  decoration and stays. Everyone starts in the middle of the top floor, and below y 70 you're out.
+- **Murder Mystery:** bots walk on the floor at y 64 and need two blocks of room above it. Whatever staff put at y 65 or
+  66 (walls, furniture, closed doors) is something bots walk around; carpet, flowers and open doors are fine. The bots
+  read the saved blocks, so new walls and doorways just work. Keep the mansion inside its outer walls (45 by 35).
+
+**The hub** is edited live: `/mg map edit hub` gives creative at the hub spawn, and `/mg map set <spawn|tntrun|murder|back|title|top>`
+moves the spawn, an NPC, the title sign or the leaderboard to where you stand (`/mg map set tntrun default` puts it
+back). Those spots are kept in `hub.yml`.
 
 ## Stats
 
@@ -75,8 +111,9 @@ real player is worth 10 points, a win against only bots 4, and each Murder Myste
 
 1. Paper 1.21.11 behind Velocity with modern forwarding (`config/paper-global.yml` `proxies.velocity`, the same
    secret as the proxy). `allow-flight=true` in server.properties (double jumps).
-2. Put `ModdedrealmsMinigames-1.0.0.jar` in `plugins`. On first start it builds a void world `minigames` with the hub
-   at 0 65 0, three TNT Run arenas from x 1000 and three Murder Mystery mansions from z 1000 (about 9 seconds).
+2. Put `ModdedrealmsMinigames-1.1.0.jar` in `plugins`. On first start it builds a void world `minigames` with the hub
+   at 0 65 0, three TNT Run arenas from x 1000 and three Murder Mystery mansions from z 1000 (about 9 seconds), plus
+   the spare copy of each map that staff edit.
 3. On Velocity: add the server (`minigames = "127.0.0.1:<port>"` under `[servers]`) and put
    `velocity-network/ModdedrealmsNetwork-1.0.0.jar` in the proxy's plugins for `/minigames`.
 4. Optional: an NPC on another server that sends players here. With FancyNpcs (from the console):
@@ -93,4 +130,4 @@ chance real players get the murderer or detective role (`human-role-weight`, 2 =
 mvn package
 ```
 
-Needs JDK 21+ and the Paper API from repo.papermc.io. The jar is `target/ModdedrealmsMinigames-1.0.0.jar`.
+Needs JDK 21+ and the Paper API from repo.papermc.io. The jar is `target/ModdedrealmsMinigames-1.1.0.jar`.

@@ -97,7 +97,7 @@ final class TntRun extends Match {
 
     @Override
     void prepareArena() {
-        buildLayers(origin);
+        if (!plugin.maps().restoreTnt(origin)) buildLayers(origin);
         pending.clear();
     }
 
@@ -319,7 +319,7 @@ final class TntRun extends Match {
     void onCleanup() {
         brains.clear();
         pending.clear();
-        buildLayers(origin);
+        if (!plugin.maps().restoreTnt(origin)) buildLayers(origin);
     }
 
     @Override

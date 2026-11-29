@@ -113,6 +113,7 @@ final class Manager {
     void release(Match m) {
         matches.remove(m);
         byPlayer.values().removeIf(x -> x == m);
+        plugin.maps().released(m.type, m.slot);
     }
 
     /** Who can read this player's chat (for the async chat event), or null for everyone. */

@@ -18,7 +18,8 @@ import org.bukkit.block.data.type.Stairs;
 /**
  * The Murder Mystery map: a one-floor mansion of eight rooms (library, ballroom, kitchen, dining room, great
  * hall, bedroom, garden, study) with doorways between them so there are loops to run around. It is drawn on a
- * grid, and the same grid is what bots find their way on.
+ * grid. Bots find their way on a {@link Nav} grid: the built-in plan's, or one read from the blocks of a map staff
+ * saved with /mg map save.
  */
 final class Mansion {
 
@@ -107,12 +108,6 @@ final class Mansion {
 
     private static void fill(char[][] g, int x1, int z1, int x2, int z2, char c) {
         for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) g[x][z] = c;
-    }
-
-    static boolean walkable(int x, int z) {
-        if (x < 0 || z < 0 || x >= W || z >= H) return false;
-        char c = PLAN[x][z];
-        return c == HALL || c == WOOD || c == CARPET || c == GRASS;
     }
 
     // ------------------------------------------------------------ building it
@@ -253,105 +248,148 @@ final class Mansion {
         return new Location(o.getWorld(), o.getBlockX() + x + 0.5, o.getBlockY() + 1, o.getBlockZ() + z + 0.5);
     }
 
-    static int[] randomFloor() {
-        ThreadLocalRandom r = ThreadLocalRandom.current();
-        for (int i = 0; i < 500; i++) {
-            int x = r.nextInt(W), z = r.nextInt(H);
-            if (walkable(x, z) && open(x, z)) return new int[] {x, z};
+    /** Where someone can stand, [x][z] over the W x H footprint, and the way-finding on it. */
+    static final class Nav {
+
+        private final boolean[][] walk;
+
+        Nav(boolean[][] walk) {
+            this.walk = walk;
         }
-        return ROOMS[0];
-    }
 
-    /** Floor with floor all around it (not hugging a wall): nicer spots for gold and spawns. */
-    static boolean open(int x, int z) {
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (!walkable(x + dx, z + dz)) return false;
-        return true;
-    }
-
-    /** The walkable cell nearest to (x, z). */
-    static int[] nearestWalkable(int x, int z) {
-        if (walkable(x, z)) return new int[] {x, z};
-        for (int r = 1; r < 6; r++) {
-            for (int dx = -r; dx <= r; dx++) {
-                for (int dz = -r; dz <= r; dz++) {
-                    if (Math.abs(dx) != r && Math.abs(dz) != r) continue;
-                    if (walkable(x + dx, z + dz)) return new int[] {x + dx, z + dz};
+        /** The built-in plan's floor. */
+        static Nav fromPlan() {
+            boolean[][] g = new boolean[W][H];
+            for (int x = 0; x < W; x++) {
+                for (int z = 0; z < H; z++) {
+                    char c = PLAN[x][z];
+                    g[x][z] = c == HALL || c == WOOD || c == CARPET || c == GRASS;
                 }
             }
+            return new Nav(g);
         }
-        return null;
-    }
 
-    /** A* over the grid (8 directions, no cutting corners). Cells from start (excluded) to goal, or null. */
-    static List<int[]> path(int sx, int sz, int gx, int gz) {
-        int[] s = nearestWalkable(sx, sz), g = nearestWalkable(gx, gz);
-        if (s == null || g == null) return null;
-        sx = s[0];
-        sz = s[1];
-        gx = g[0];
-        gz = g[1];
-        int n = W * H;
-        double[] cost = new double[n];
-        Arrays.fill(cost, Double.MAX_VALUE);
-        int[] from = new int[n];
-        Arrays.fill(from, -1);
-        boolean[] done = new boolean[n];
-        PriorityQueue<double[]> open = new PriorityQueue<>((a, b) -> Double.compare(a[0], b[0]));
-        int start = sx * H + sz, goal = gx * H + gz;
-        cost[start] = 0;
-        open.add(new double[] {h(sx, sz, gx, gz), start});
-        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
-        while (!open.isEmpty()) {
-            int cur = (int) open.poll()[1];
-            if (done[cur]) continue;
-            done[cur] = true;
-            if (cur == goal) break;
-            int cx = cur / H, cz = cur % H;
-            for (int[] d : dirs) {
-                int nx = cx + d[0], nz = cz + d[1];
-                if (!walkable(nx, nz)) continue;
-                if (d[0] != 0 && d[1] != 0 && (!walkable(cx + d[0], cz) || !walkable(cx, cz + d[1]))) continue;
-                int ni = nx * H + nz;
-                // Prefer the middle of corridors to hugging walls.
-                double step = (d[0] != 0 && d[1] != 0 ? 1.414 : 1.0) + (open(nx, nz) ? 0 : 0.35);
-                double c = cost[cur] + step;
-                if (c < cost[ni]) {
-                    cost[ni] = c;
-                    from[ni] = cur;
-                    open.add(new double[] {c + h(nx, nz, gx, gz), ni});
+        int cells() {
+            int n = 0;
+            for (boolean[] col : walk) for (boolean b : col) if (b) n++;
+            return n;
+        }
+
+        boolean walkable(int x, int z) {
+            if (x < 0 || z < 0 || x >= W || z >= H) return false;
+            return walk[x][z];
+        }
+
+        int[] randomFloor() {
+            ThreadLocalRandom r = ThreadLocalRandom.current();
+            for (int i = 0; i < 500; i++) {
+                int x = r.nextInt(W), z = r.nextInt(H);
+                if (walkable(x, z) && open(x, z)) return new int[] {x, z};
+            }
+            for (int i = 0; i < 2000; i++) {
+                int x = r.nextInt(W), z = r.nextInt(H);
+                if (walkable(x, z)) return new int[] {x, z};
+            }
+            return ROOMS[0];
+        }
+
+        /** Floor with floor all around it (not hugging a wall): nicer spots for gold and spawns. */
+        boolean open(int x, int z) {
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (!walkable(x + dx, z + dz)) return false;
+            return true;
+        }
+
+        /** The walkable cell nearest to (x, z), or null. */
+        int[] nearestWalkable(int x, int z) {
+            if (walkable(x, z)) return new int[] {x, z};
+            for (int r = 1; r < 8; r++) {
+                for (int dx = -r; dx <= r; dx++) {
+                    for (int dz = -r; dz <= r; dz++) {
+                        if (Math.abs(dx) != r && Math.abs(dz) != r) continue;
+                        if (walkable(x + dx, z + dz)) return new int[] {x + dx, z + dz};
+                    }
                 }
             }
+            return null;
         }
-        if (from[goal] < 0 && goal != start) return null;
-        List<int[]> out = new ArrayList<>();
-        for (int c = goal; c != start && c >= 0; c = from[c]) out.add(0, new int[] {c / H, c % H});
-        return out;
-    }
 
-    private static double h(int x, int z, int gx, int gz) {
-        int dx = Math.abs(x - gx), dz = Math.abs(z - gz);
-        return Math.max(dx, dz) + 0.414 * Math.min(dx, dz);
-    }
+        /** A walkable cell near (x, z), anywhere on the map if there's none close. */
+        int[] spotNear(int x, int z) {
+            int[] c = nearestWalkable(x, z);
+            return c != null ? c : randomFloor();
+        }
 
-    /** Can someone walk in a straight line from a to b (cell centres) without touching a non-floor cell? */
-    static boolean straight(double ax, double az, double bx, double bz) {
-        double dx = bx - ax, dz = bz - az;
-        double d = Math.hypot(dx, dz);
-        int steps = (int) Math.ceil(d / 0.25);
-        for (int i = 0; i <= steps; i++) {
-            double x = ax + dx * i / Math.max(1, steps), z = az + dz * i / Math.max(1, steps);
-            // a body is 0.6 wide: check both sides of the line
-            for (double off : new double[] {-0.32, 0.32}) {
-                double px = x + (d > 0 ? -dz / d * off : 0), pz = z + (d > 0 ? dx / d * off : 0);
-                if (!walkable((int) Math.floor(px), (int) Math.floor(pz))) return false;
+        /** A* over the grid (8 directions, no cutting corners). Cells from start (excluded) to goal, or null. */
+        List<int[]> path(int sx, int sz, int gx, int gz) {
+            int[] s = nearestWalkable(sx, sz), g = nearestWalkable(gx, gz);
+            if (s == null || g == null) return null;
+            sx = s[0];
+            sz = s[1];
+            gx = g[0];
+            gz = g[1];
+            int n = W * H;
+            double[] cost = new double[n];
+            Arrays.fill(cost, Double.MAX_VALUE);
+            int[] from = new int[n];
+            Arrays.fill(from, -1);
+            boolean[] done = new boolean[n];
+            PriorityQueue<double[]> open = new PriorityQueue<>((a, b) -> Double.compare(a[0], b[0]));
+            int start = sx * H + sz, goal = gx * H + gz;
+            cost[start] = 0;
+            open.add(new double[] {h(sx, sz, gx, gz), start});
+            int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+            while (!open.isEmpty()) {
+                int cur = (int) open.poll()[1];
+                if (done[cur]) continue;
+                done[cur] = true;
+                if (cur == goal) break;
+                int cx = cur / H, cz = cur % H;
+                for (int[] d : dirs) {
+                    int nx = cx + d[0], nz = cz + d[1];
+                    if (!walkable(nx, nz)) continue;
+                    if (d[0] != 0 && d[1] != 0 && (!walkable(cx + d[0], cz) || !walkable(cx, cz + d[1]))) continue;
+                    int ni = nx * H + nz;
+                    // Prefer the middle of corridors to hugging walls.
+                    double step = (d[0] != 0 && d[1] != 0 ? 1.414 : 1.0) + (open(nx, nz) ? 0 : 0.35);
+                    double c = cost[cur] + step;
+                    if (c < cost[ni]) {
+                        cost[ni] = c;
+                        from[ni] = cur;
+                        open.add(new double[] {c + h(nx, nz, gx, gz), ni});
+                    }
+                }
             }
+            if (from[goal] < 0 && goal != start) return null;
+            List<int[]> out = new ArrayList<>();
+            for (int c = goal; c != start && c >= 0; c = from[c]) out.add(0, new int[] {c / H, c % H});
+            return out;
         }
-        return true;
-    }
 
-    /** Path length in cells between two cells (for the murderer picking the nearest victim). */
-    static int distance(int ax, int az, int bx, int bz) {
-        List<int[]> p = path(ax, az, bx, bz);
-        return p == null ? 999 : p.size();
+        private static double h(int x, int z, int gx, int gz) {
+            int dx = Math.abs(x - gx), dz = Math.abs(z - gz);
+            return Math.max(dx, dz) + 0.414 * Math.min(dx, dz);
+        }
+
+        /** Can someone walk in a straight line from a to b (cell centres) without touching a non-floor cell? */
+        boolean straight(double ax, double az, double bx, double bz) {
+            double dx = bx - ax, dz = bz - az;
+            double d = Math.hypot(dx, dz);
+            int steps = (int) Math.ceil(d / 0.25);
+            for (int i = 0; i <= steps; i++) {
+                double x = ax + dx * i / Math.max(1, steps), z = az + dz * i / Math.max(1, steps);
+                // a body is 0.6 wide: check both sides of the line
+                for (double off : new double[] {-0.32, 0.32}) {
+                    double px = x + (d > 0 ? -dz / d * off : 0), pz = z + (d > 0 ? dx / d * off : 0);
+                    if (!walkable((int) Math.floor(px), (int) Math.floor(pz))) return false;
+                }
+            }
+            return true;
+        }
+
+        /** Path length in cells between two cells (for the murderer picking the nearest victim). */
+        int distance(int ax, int az, int bx, int bz) {
+            List<int[]> p = path(ax, az, bx, bz);
+            return p == null ? 999 : p.size();
+        }
     }
 }

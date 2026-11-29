@@ -89,7 +89,7 @@ final class Listeners implements Listener {
 
     @EventHandler
     public void onSpawn(CreatureSpawnEvent e) {
-        if (e.getEntity() instanceof Mannequin) return;
+        if (e.getEntity() instanceof Mannequin || e.getEntity() instanceof org.bukkit.entity.ArmorStand) return;
         if (e.getSpawnReason() != CreatureSpawnEvent.SpawnReason.CUSTOM && e.getSpawnReason() != CreatureSpawnEvent.SpawnReason.COMMAND) e.setCancelled(true);
     }
 
@@ -105,6 +105,8 @@ final class Listeners implements Listener {
 
     @EventHandler(priority = EventPriority.LOW)
     public void onHit(EntityDamageByEntityEvent e) {
+        // Staff building may knock down item frames and armour stands (not players, bots or NPCs).
+        if (e.getDamager() instanceof Player b && staffBuilding(b) && !(e.getEntity() instanceof Player) && !(e.getEntity() instanceof Mannequin)) return;
         e.setCancelled(true);
         if (!(e.getDamager() instanceof Player attacker)) return;
         Match m = plugin.manager().matchOf(attacker);
@@ -259,13 +261,20 @@ final class Listeners implements Listener {
     @EventHandler
     public void onInteractEntity(PlayerInteractEntityEvent e) {
         if (e.getHand() != EquipmentSlot.HAND) return;
+        if (decoration(e.getPlayer(), e.getRightClicked())) return;
         e.setCancelled(true);
         npcClick(e.getPlayer(), e.getRightClicked());
     }
 
     @EventHandler
     public void onInteractAt(PlayerInteractAtEntityEvent e) {
+        if (decoration(e.getPlayer(), e.getRightClicked())) return;
         e.setCancelled(true);
+    }
+
+    /** Staff building can use item frames and armour stands like normal. */
+    private boolean decoration(Player p, Entity e) {
+        return staffBuilding(p) && !(e instanceof Player) && !(e instanceof Mannequin) && plugin.hub().npcId(e) == null;
     }
 
     private void npcClick(Player p, Entity clicked) {

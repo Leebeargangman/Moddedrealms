@@ -55,8 +55,12 @@ final class Murder extends Match {
     private final Map<Participant, Location> lastPos = new HashMap<>();
     private final Map<Participant, Vector> motion = new HashMap<>();
 
+    /** Where bots can walk in this arena, as it was when the match was made (staff may save a new map meanwhile). */
+    final Mansion.Nav nav;
+
     Murder(MinigamesPlugin plugin, int slot) {
         super(plugin, GameType.MURDER, slot);
+        nav = plugin.maps().nav();
     }
 
     // ------------------------------------------------------------ the arena
@@ -70,8 +74,7 @@ final class Murder extends Match {
     Location waitingSpot(int index) {
         int[] c = Mansion.ROOMS[index % Mansion.ROOMS.length];
         ThreadLocalRandom r = ThreadLocalRandom.current();
-        int[] cell = Mansion.nearestWalkable(c[0] + r.nextInt(-1, 2), c[1] + r.nextInt(-1, 2));
-        if (cell == null) cell = c;
+        int[] cell = nav.spotNear(c[0] + r.nextInt(-1, 2), c[1] + r.nextInt(-1, 2));
         Location l = Mansion.center(origin, cell[0], cell[1]);
         l.setYaw(r.nextFloat() * 360 - 180);
         return l;
@@ -80,7 +83,7 @@ final class Murder extends Match {
     @Override
     boolean lobbyWalkable(Location a, Location b) {
         double ox = origin.getBlockX(), oz = origin.getBlockZ();
-        return Mansion.straight(a.getX() - ox, a.getZ() - oz, b.getX() - ox, b.getZ() - oz);
+        return nav.straight(a.getX() - ox, a.getZ() - oz, b.getX() - ox, b.getZ() - oz);
     }
 
     @Override
@@ -117,7 +120,7 @@ final class Murder extends Match {
                 p.arrows = 1;
             }
             int[] c = spots.get(i++ % spots.size());
-            int[] cell = Mansion.nearestWalkable(c[0] + rnd(3) - 1, c[1] + rnd(3) - 1);
+            int[] cell = nav.spotNear(c[0] + rnd(3) - 1, c[1] + rnd(3) - 1);
             Location at = Mansion.center(origin, cell[0], cell[1]);
             at.setYaw(ThreadLocalRandom.current().nextFloat() * 360 - 180);
             LivingEntity e = p.entity();
@@ -257,7 +260,7 @@ final class Murder extends Match {
         nextGoldAt = t + 20L * Math.max(1, cfg().getInt("gold-every-seconds", 3));
         gold.removeIf(g -> !g.isValid());
         if (gold.size() >= cfg().getInt("max-gold-on-map", 14)) return;
-        int[] c = Mansion.randomFloor();
+        int[] c = nav.randomFloor();
         Location at = Mansion.center(origin, c[0], c[1]).add(0, 0.25, 0);
         Item it = at.getWorld().dropItem(at, Items.gold(1), i -> {
             i.setVelocity(new Vector(0, 0, 0));

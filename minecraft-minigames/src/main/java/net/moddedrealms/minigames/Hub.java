@@ -33,19 +33,53 @@ final class Hub {
     static final int Y = 64;
     private static final int R = 18;
 
+    /** Things staff can move with /mg map set (stored in hub.yml). */
+    static final List<String> SPOTS = List.of("spawn", "tntrun", "murder", "back", "title", "top");
+
     private final MinigamesPlugin plugin;
+    private final java.io.File spotFile;
+    private final org.bukkit.configuration.file.YamlConfiguration spots;
     private final List<Entity> npcs = new ArrayList<>();
     private TextDisplay leaderboard;
     private int ticks;
 
     Hub(MinigamesPlugin plugin) {
         this.plugin = plugin;
+        spotFile = new java.io.File(plugin.getDataFolder(), "hub.yml");
+        spots = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(spotFile);
     }
 
     Location spawn() {
-        Location l = plugin.at(0.5, Y + 1, 0.5);
-        l.setYaw(180);
+        return spot("spawn", 0.5, Y + 1, 0.5, 180);
+    }
+
+    /** Where something in the hub is: where staff put it, or where the built-in hub has it. */
+    private Location spot(String id, double x, double y, double z, float yaw) {
+        var c = spots.getConfigurationSection(id);
+        Location l = c == null ? plugin.at(x, y, z) : plugin.at(c.getDouble("x"), c.getDouble("y"), c.getDouble("z"));
+        l.setYaw(c == null ? yaw : (float) c.getDouble("yaw"));
+        if (c != null) l.setPitch((float) c.getDouble("pitch"));
         return l;
+    }
+
+    /** /mg map set: move something to where a staff member stands (null puts it back where the built-in hub has it). */
+    void setSpot(String id, Location l) {
+        if (l == null) {
+            spots.set(id, null);
+        } else {
+            boolean sign = id.equals("title") || id.equals("top");
+            spots.set(id + ".x", Math.floor(l.getX()) + 0.5);
+            spots.set(id + ".y", l.getY() + (sign ? 2.2 : 0));
+            spots.set(id + ".z", Math.floor(l.getZ()) + 0.5);
+            spots.set(id + ".yaw", id.equals("spawn") ? l.getYaw() : Math.round(l.getYaw() / 45f) * 45f);
+            spots.set(id + ".pitch", id.equals("spawn") ? l.getPitch() : 0f);
+        }
+        try {
+            spots.save(spotFile);
+        } catch (java.io.IOException e) {
+            plugin.getLogger().warning("Couldn't save hub.yml: " + e.getMessage());
+        }
+        if (!id.equals("spawn")) spawnNpcs();
     }
 
     // ------------------------------------------------------------ building
@@ -108,11 +142,11 @@ final class Hub {
 
     void spawnNpcs() {
         removeNpcs();
-        npc(-4.5, -9.5, "tntrun", Component.text("TNT Run", NamedTextColor.RED, TextDecoration.BOLD), "entity/player/wide/kai");
-        npc(5.5, -9.5, "murder", Component.text("Murder Mystery", NamedTextColor.DARK_RED, TextDecoration.BOLD), "entity/player/wide/noor");
-        npc(0.5, 10.5, "back", Component.text("Back to " + label(), NamedTextColor.GREEN, TextDecoration.BOLD), "entity/player/slim/sunny");
+        npc(spot("tntrun", -4.5, Y + 2, -9.5, 0), "tntrun", Component.text("TNT Run", NamedTextColor.RED, TextDecoration.BOLD), "entity/player/wide/kai");
+        npc(spot("murder", 5.5, Y + 2, -9.5, 0), "murder", Component.text("Murder Mystery", NamedTextColor.DARK_RED, TextDecoration.BOLD), "entity/player/wide/noor");
+        npc(spot("back", 0.5, Y + 2, 10.5, 180), "back", Component.text("Back to " + label(), NamedTextColor.GREEN, TextDecoration.BOLD), "entity/player/slim/sunny");
         World w = plugin.world();
-        Location title = plugin.at(0.5, Y + 4.2, -14.5);
+        Location title = spot("title", 0.5, Y + 4.2, -14.5, 0);
         npcs.add(w.spawn(title, TextDisplay.class, d -> {
             tag(d, "title");
             d.text(Component.text("MODDEDREALMS", NamedTextColor.GOLD, TextDecoration.BOLD).appendNewline()
@@ -122,7 +156,7 @@ final class Hub {
             d.setBackgroundColor(Color.fromARGB(90, 0, 0, 0));
             d.setPersistent(false);
         }));
-        leaderboard = w.spawn(plugin.at(-12.5, Y + 3.2, 0.5), TextDisplay.class, d -> {
+        leaderboard = w.spawn(spot("top", -12.5, Y + 3.2, 0.5, 0), TextDisplay.class, d -> {
             tag(d, "top");
             d.setBillboard(Display.Billboard.CENTER);
             d.setBackgroundColor(Color.fromARGB(90, 0, 0, 0));
@@ -136,9 +170,7 @@ final class Hub {
         return plugin.getConfig().getString("network.back-label", "the SMP");
     }
 
-    private void npc(double x, double z, String id, Component name, String skin) {
-        Location at = plugin.at(x, Y + 2, z);
-        at.setYaw(z < 0 ? 0 : 180);
+    private void npc(Location at, String id, Component name, String skin) {
         Mannequin m = plugin.world().spawn(at, Mannequin.class, e -> {
             tag(e, id);
             e.customName(name);
@@ -190,6 +222,7 @@ final class Hub {
     // ------------------------------------------------------------ players in the hub
 
     void send(Player p) {
+        plugin.maps().forget(p);
         p.setGameMode(GameMode.ADVENTURE);
         p.getInventory().clear();
         p.setItemOnCursor(null);
@@ -233,6 +266,7 @@ final class Hub {
             if (p.getWorld() != plugin.world() || p.getLocation().getY() < Y - 20) p.teleport(spawn());
         }
         if (ticks % 30 == 0) updateLeaderboard();
+        plugin.maps().tick();
     }
 
     private void board(Player p) {
