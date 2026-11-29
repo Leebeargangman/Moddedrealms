@@ -4,6 +4,7 @@ main: net.moddedrealms.hub.HubPlugin
 api-version: '1.21'
 description: A small hub with one choice per game mode and live player counts from the proxy.
 author: Moddedrealms
+softdepend: [LuckPerms]
 commands:
   play:
     description: Choose a game

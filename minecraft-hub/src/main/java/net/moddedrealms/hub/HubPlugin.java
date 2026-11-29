@@ -81,6 +81,7 @@ public final class HubPlugin extends JavaPlugin implements Listener {
     private NamespacedKey tagKey;
     private final Map<String, TextDisplay> signs = new HashMap<>();
     private final Map<UUID, Long> lastSend = new HashMap<>();
+    private Perms perms;
 
     @Override
     public void onEnable() {
@@ -105,6 +106,9 @@ public final class HubPlugin extends JavaPlugin implements Listener {
         // the NPCs keep facing whoever is nearest, so the hub feels alive
         Bukkit.getScheduler().runTaskTimer(this, this::lookAtPlayers, 40, 10);
         Bukkit.getScheduler().runTaskTimer(this, this::checkPads, 40, 10);
+        perms = new Perms(this);
+        perms.hook();
+        Bukkit.getScheduler().runTaskTimer(this, this::consoleIn, 20, 20);
     }
 
     @Override
@@ -344,10 +348,38 @@ public final class HubPlugin extends JavaPlugin implements Listener {
         p.getInventory().clear();
         p.getInventory().setItem(4, compass());
         p.getInventory().setHeldItemSlot(4);
+        perms.refresh(p);
+        p.playerListName(perms.prefix(p).append(Component.text(p.getName(), NamedTextColor.WHITE)));
         p.setFoodLevel(20);
         p.setHealth(p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
         p.showTitle(Title.title(Component.text(getConfig().getString("title", "MODDEDREALMS"), NamedTextColor.GOLD, TextDecoration.BOLD),
                 Component.text("Walk onto a pad or click an NPC", NamedTextColor.YELLOW)));
+    }
+
+    @EventHandler
+    public void onChat(io.papermc.paper.event.player.AsyncChatEvent e) {
+        Component prefix = perms.prefix(e.getPlayer());
+        e.renderer((src, name, msg, viewer) -> prefix.append(name.colorIfAbsent(NamedTextColor.WHITE))
+                .append(Component.text(": ", NamedTextColor.GRAY)).append(msg));
+    }
+
+    @EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+        e.quitMessage(null);
+        perms.forget(e.getPlayer());
+    }
+
+    /** Console commands from plugins/ModdedrealmsHub/console.in (for staff tools on the VPS). */
+    private void consoleIn() {
+        java.io.File f = new java.io.File(getDataFolder(), "console.in");
+        if (!f.exists() || f.length() == 0) return;
+        try {
+            List<String> lines = java.nio.file.Files.readAllLines(f.toPath());
+            java.nio.file.Files.writeString(f.toPath(), "");
+            for (String line : lines) if (!line.isBlank()) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), line.trim());
+        } catch (java.io.IOException ex) {
+            getLogger().warning("console.in: " + ex.getMessage());
+        }
     }
 
     @EventHandler

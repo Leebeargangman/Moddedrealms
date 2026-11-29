@@ -19,6 +19,18 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.vehicle.VehicleDamageEvent;
+import org.bukkit.event.vehicle.VehicleDestroyEvent;
+import org.bukkit.event.vehicle.VehicleEnterEvent;
+import org.bukkit.event.vehicle.VehicleExitEvent;
+import org.bukkit.event.vehicle.VehicleMoveEvent;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Minecart;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
@@ -78,7 +90,7 @@ final class Listeners implements Listener {
             }
             e.setDropItems(false);
             e.setExpToDrop(0);
-            double v = plugin.mines.value(m, b.getType()) * plugin.econ.sellMult(p) * plugin.econ.fortuneMult(p);
+            double v = plugin.mines.value(m, b.getType()) * plugin.econ.sellMult(p) * plugin.econ.fortuneMult(p) * plugin.powers.mineMult(pl);
             p.add(v);
             p.blocks++;
             m.left--;
@@ -150,7 +162,19 @@ final class Listeners implements Listener {
             return;
         }
         if (e.getHand() != EquipmentSlot.HAND) return;
-        if (plugin.isTagged(e.getItem(), "menu") && (e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK)) {
+        boolean right = e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK;
+        if (plugin.isTagged(e.getItem(), "power")) {
+            e.setCancelled(true);
+            plugin.powers.use(pl, (right ? 0 : 2) + (pl.isSneaking() ? 1 : 0));
+            return;
+        }
+        Integer gun = plugin.guns.gunTier(e.getItem());
+        if (gun != null) {
+            e.setCancelled(true);
+            if (right) plugin.guns.shoot(pl, gun);
+            return;
+        }
+        if (plugin.isTagged(e.getItem(), "menu") && right) {
             e.setCancelled(true);
             plugin.menus.main(pl);
             return;
@@ -191,10 +215,23 @@ final class Listeners implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onNpc(PlayerInteractEntityEvent e) {
         String id = e.getRightClicked().getPersistentDataContainer().get(plugin.tag, PersistentDataType.STRING);
-        if (id == null) return;
+        Player pl = e.getPlayer();
+        if (e.getRightClicked() instanceof Minecart) return; // the train: sitting down is handled when you board
+        if (id == null || !id.startsWith("npc:")) {
+            if (e.getHand() != EquipmentSlot.HAND) return;
+            // right-clicking someone with the power or a gun still uses it
+            if (plugin.isTagged(pl.getInventory().getItemInMainHand(), "power")) {
+                e.setCancelled(true);
+                plugin.powers.use(pl, pl.isSneaking() ? 1 : 0);
+            } else if (plugin.guns.gunTier(pl.getInventory().getItemInMainHand()) != null) {
+                e.setCancelled(true);
+                plugin.guns.shoot(pl, plugin.guns.gunTier(pl.getInventory().getItemInMainHand()));
+            } else if (id != null) e.setCancelled(true);
+            return;
+        }
         e.setCancelled(true);
         if (e.getHand() != EquipmentSlot.HAND) return;
-        npc(e.getPlayer(), id);
+        npc(pl, id);
     }
 
     private void npc(Player pl, String id) {
@@ -203,6 +240,9 @@ final class Listeners implements Listener {
             case "npc:rankup" -> plugin.menus.rankup(pl);
             case "npc:workers" -> plugin.menus.workers(pl);
             case "npc:plot" -> plugin.toPlot(pl);
+            case "npc:powers" -> plugin.menus.powers(pl);
+            case "npc:cosmetics" -> plugin.menus.cosmetics(pl, null);
+            case "npc:frostshop" -> plugin.menus.frostShop(pl);
             default -> {
             }
         }
@@ -210,30 +250,106 @@ final class Listeners implements Listener {
 
     // ---------------------------------------------------------------- fighting
 
+    /** Who's really behind this damage: a player, their bullet/fireball/arrow, wolf, clone or turret. */
+    private Player source(Entity damager) {
+        if (damager instanceof Player p) return p;
+        if (damager instanceof Projectile pr && pr.getShooter() instanceof Player p) return p;
+        if (damager == null) return null;
+        Player owner = plugin.powers.summonOwner(damager);
+        if (owner != null) return owner;
+        if (plugin.clones.isClone(damager)) return plugin.clones.ownerOf(damager);
+        return null;
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onDamage(EntityDamageEvent e) {
-        String id = e.getEntity().getPersistentDataContainer().get(plugin.tag, PersistentDataType.STRING);
+        Entity v = e.getEntity();
+        Entity damager = e instanceof EntityDamageByEntityEvent d ? d.getDamager() : plugin.pendingBy;
+        String id = v.getPersistentDataContainer().get(plugin.tag, PersistentDataType.STRING);
+        if ("firework".equals(damager == null ? null : damager.getPersistentDataContainer().get(plugin.tag, PersistentDataType.STRING))) {
+            e.setCancelled(true);
+            return;
+        }
+        if (plugin.clones.isClone(v)) {
+            e.setCancelled(true);
+            Player by = source(damager);
+            if (by != null && plugin.canTarget(by, (LivingEntity) v)) {
+                if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.use(by, by.isSneaking() ? 3 : 2);
+                plugin.clones.damage(v, plugin.powers.dealing(by, (LivingEntity) v, e.getDamage()), by);
+            }
+            return;
+        }
+        Player disguised = plugin.powers.disguiseOwner(v);
+        if (disguised != null) {
+            e.setCancelled(true);
+            Player by = source(damager);
+            if (by == disguised) {
+                if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.use(by, by.isSneaking() ? 3 : 2);
+            } else if (e.getCause() != EntityDamageEvent.DamageCause.SUFFOCATION) disguised.damage(e.getDamage(), by != null ? by : damager);
+            return;
+        }
+        if (plugin.golem.is(v)) {
+            Player by = source(damager);
+            if (by == null) {
+                if (e.getCause() != EntityDamageEvent.DamageCause.FIRE_TICK && e.getCause() != EntityDamageEvent.DamageCause.LIGHTNING) e.setCancelled(true);
+                return;
+            }
+            if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.use(by, by.isSneaking() ? 3 : 2);
+            e.setDamage(plugin.powers.dealing(by, (LivingEntity) v, e.getDamage()) / plugin.golem.armor());
+            plugin.golem.hit(by, e.getFinalDamage());
+            return;
+        }
         if (id != null) {
             e.setCancelled(true);
             // hitting an NPC opens it too (easier on Bedrock and touch screens)
-            if (e instanceof EntityDamageByEntityEvent d && d.getDamager() instanceof Player pl) npc(pl, id);
+            if (damager instanceof Player pl && id.startsWith("npc:")) npc(pl, id);
             return;
         }
-        if (!(e.getEntity() instanceof Player victim)) return;
+        if (!(v instanceof Player victim)) {
+            // summons (wolves) and the like: only other players' things in the Pit
+            Player by = source(damager), owner = plugin.powers.summonOwner(v);
+            if (owner != null && (by == owner || (by != null && !(plugin.inPit(v.getLocation()) && plugin.inPit(by.getLocation()))))) e.setCancelled(true);
+            return;
+        }
         if (e.getCause() == EntityDamageEvent.DamageCause.VOID) {
             e.setCancelled(true);
             victim.teleport(plugin.spawn.spawn(plugin.world));
             return;
         }
-        if (e instanceof EntityDamageByEntityEvent d) {
-            Player attacker = d.getDamager() instanceof Player a ? a
-                    : d.getDamager() instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Player a2 ? a2 : null;
-            if (attacker == null) return;
-            if (!BoxPlugin.inPvp(victim.getLocation()) || !BoxPlugin.inPvp(attacker.getLocation())) {
+        Player attacker = source(damager);
+        if (damager != null && plugin.golem.is(damager)) {
+            // the golem's slams and ore rain: fine anywhere
+        } else if (attacker != null) {
+            if (attacker == victim) {
                 e.setCancelled(true);
-                attacker.sendActionBar(Component.text("PvP is only inside the red ring around King of the Hill", NamedTextColor.RED));
+                return;
             }
-        } else if (!BoxPlugin.inPvp(victim.getLocation())) e.setCancelled(true);
+            if (!plugin.inPit(victim.getLocation()) || !plugin.inPit(attacker.getLocation())) {
+                e.setCancelled(true);
+                attacker.sendActionBar(Component.text("PvP is only in the Battle Pit (north of the Ore Golem)", NamedTextColor.RED));
+                return;
+            }
+            if (damager == attacker && !plugin.hurting() && plugin.isTagged(attacker.getInventory().getItemInMainHand(), "power")) plugin.powers.use(attacker, attacker.isSneaking() ? 3 : 2);
+            e.setDamage(plugin.powers.dealing(attacker, victim, e.getDamage()));
+        } else if (!plugin.inPit(victim.getLocation()) && !(plugin.golem.alive() && plugin.golem.entity().getLocation().distanceSquared(victim.getLocation()) < 30 * 30)) {
+            e.setCancelled(true); // no stray damage outside the fighting areas
+            return;
+        }
+        double after = plugin.powers.taking(victim, damager, attacker, e.getDamage());
+        if (after < 0) {
+            e.setCancelled(true);
+            return;
+        }
+        e.setDamage(after);
+        if (victim.getHealth() - e.getFinalDamage() <= 0 && plugin.powers.revive(victim)) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onProjectile(ProjectileHitEvent e) {
+        Projectile pr = e.getEntity();
+        Location at = e.getHitEntity() != null ? e.getHitEntity().getLocation() : e.getHitBlock() != null
+                ? e.getHitBlock().getLocation().add(0.5, 1, 0.5) : pr.getLocation();
+        if (plugin.guns.hit(pr, e.getHitEntity()) || plugin.powers.projectileHit(pr, e.getHitEntity(), at)) e.setCancelled(true);
     }
 
     @EventHandler
@@ -243,8 +359,9 @@ final class Listeners implements Listener {
         e.getDrops().clear();
         e.setKeepLevel(true);
         e.setDroppedExp(0);
+        plugin.powers.endAll(victim);
         Player killer = victim.getKiller();
-        if (killer == null || killer == victim) return;
+        if (killer == null || killer == victim || !plugin.inPit(victim.getLocation())) return;
         Profile vp = plugin.profiles.get(victim), kp = plugin.profiles.get(killer);
         double steal = Math.min(vp.balance * plugin.econ.killShare, plugin.econ.rankCost(Math.min(plugin.econ.maxRank, kp.rank + 1)));
         if (steal > 0) {
@@ -252,8 +369,48 @@ final class Listeners implements Listener {
             kp.add(steal);
         }
         kp.kills++;
+        plugin.cosmetics.killEffect(killer, victim.getLocation());
         killer.sendActionBar(Component.text("You knocked out " + victim.getName() + " +" + Econ.money(steal), NamedTextColor.GOLD));
         victim.sendMessage(Component.text(killer.getName() + " took " + Econ.money(steal) + " from you", NamedTextColor.RED));
+    }
+
+    @EventHandler
+    public void onMobDeath(EntityDeathEvent e) {
+        if (e.getEntity() instanceof Player) return;
+        e.getDrops().clear();
+        e.setDroppedExp(0);
+    }
+
+    @EventHandler
+    public void onExplode(EntityExplodeEvent e) {
+        e.blockList().clear();
+    }
+
+    // ---------------------------------------------------------------- the train
+
+    @EventHandler
+    public void onBoard(VehicleEnterEvent e) {
+        if (e.getVehicle() instanceof Minecart cart && e.getEntered() instanceof Player p && !plugin.train.board(p, cart)) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onRide(VehicleMoveEvent e) {
+        if (e.getVehicle() instanceof Minecart cart) plugin.train.moved(cart);
+    }
+
+    @EventHandler
+    public void onGetOff(VehicleExitEvent e) {
+        if (e.getVehicle() instanceof Minecart cart) plugin.train.left(cart);
+    }
+
+    @EventHandler
+    public void onCartHit(VehicleDamageEvent e) {
+        e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onCartBreak(VehicleDestroyEvent e) {
+        e.setCancelled(true);
     }
 
     @EventHandler
@@ -267,7 +424,7 @@ final class Listeners implements Listener {
     @EventHandler
     public void onDrop(PlayerDropItemEvent e) {
         ItemStack it = e.getItemDrop().getItemStack();
-        if (plugin.isTagged(it, "pickaxe") || plugin.isTagged(it, "menu")) e.setCancelled(true);
+        if (plugin.isTagged(it, "pickaxe") || plugin.isTagged(it, "menu") || plugin.isTagged(it, "power")) e.setCancelled(true);
     }
 
     @EventHandler
@@ -292,10 +449,7 @@ final class Listeners implements Listener {
         Location to = e.getTo();
         if (to.getBlockX() == e.getFrom().getBlockX() && to.getBlockZ() == e.getFrom().getBlockZ()) return;
         if (to.getWorld() != plugin.world || admin(e.getPlayer())) return;
-        int x = to.getBlockX(), z = to.getBlockZ();
-        boolean spawnArea = Math.abs(x) <= 90 && Math.abs(z) <= 90;
-        boolean plotArea = x >= Plots.ORIGIN - 8 && z >= Plots.ORIGIN - 8;
-        if (!spawnArea && !plotArea) {
+        if (!plugin.allowedArea(to)) {
             e.setCancelled(true);
             plugin.deny(e.getPlayer(), "That's the edge of the Box!");
         }
@@ -305,7 +459,8 @@ final class Listeners implements Listener {
     public void onChat(AsyncChatEvent e) {
         Profile p = plugin.profiles.get(e.getPlayer());
         int rank = p.rank;
-        e.renderer((src, name, msg, viewer) -> Component.text("[" + rank + "] ", NamedTextColor.LIGHT_PURPLE)
+        Component prefix = plugin.perms.prefix(e.getPlayer()).append(plugin.cosmetics.title(p));
+        e.renderer((src, name, msg, viewer) -> prefix.append(Component.text("[" + rank + "] ", NamedTextColor.LIGHT_PURPLE))
                 .append(name.colorIfAbsent(NamedTextColor.WHITE)).append(Component.text(": ", NamedTextColor.GRAY)).append(msg));
     }
 }

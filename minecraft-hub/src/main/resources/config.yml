@@ -12,7 +12,7 @@ modes:
   box:
     server: box
     name: "BOX"
-    pitch: "Mine, sell, rank up, hire workers"
+    pitch: "Superpowers, clones, guns, gens"
     color: gold
     icon: DIAMOND_PICKAXE
     pad: GOLD_BLOCK

@@ -54,15 +54,20 @@ public final class BoxPlugin extends JavaPlugin {
     Spawn spawn;
     Plots plots;
     Menus menus;
+    Powers powers;
+    Golem golem;
+    Clones clones;
+    Guns guns;
+    Cosmetics cosmetics;
+    Train train;
+    AntiCheat antiCheat;
+    Perms perms;
     NamespacedKey tag, genKey, pickKey;
     World world;
-
-    // King of the Hill
-    UUID kothHolder;
-    UUID kothCapturer;
-    int kothCapture;
-    int kothAway;
-    int kothPayTimer;
+    private int ticks;
+    private int hurtDepth;
+    /** Who is dealing the damage being dealt right now by hurt() (the damage itself carries no entity). */
+    Player pendingBy;
 
     @Override
     public void onEnable() {
@@ -77,6 +82,14 @@ public final class BoxPlugin extends JavaPlugin {
         spawn = new Spawn(this);
         plots = new Plots(this);
         menus = new Menus(this);
+        powers = new Powers(this);
+        golem = new Golem(this);
+        clones = new Clones(this);
+        guns = new Guns(this);
+        cosmetics = new Cosmetics(this);
+        train = new Train(this);
+        antiCheat = new AntiCheat(this);
+        perms = new Perms(this);
         world = Bukkit.getWorld("box");
         if (world == null) world = new WorldCreator("box").generator(new Flat()).createWorld();
         world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
@@ -91,29 +104,51 @@ public final class BoxPlugin extends JavaPlugin {
         world.setSpawnLocation(spawn.spawn(world));
         // keep the whole shared area loaded, so the signs and NPCs (which aren't saved) never get unloaded
         for (int cx = -7; cx <= 6; cx++) for (int cz = -7; cz <= 6; cz++) world.getChunkAt(cx, cz).addPluginChunkTicket(this);
+        for (int cx = (Train.FROST_X - 75) >> 4; cx <= (Train.FROST_X + 75) >> 4; cx++)
+            for (int cz = (Train.FROST_Z - 75) >> 4; cz <= (Train.FROST_Z + 75) >> 4; cz++) world.getChunkAt(cx, cz).addPluginChunkTicket(this);
         getServer().getMessenger().registerOutgoingPluginChannel(this, CHANNEL);
         getServer().getPluginManager().registerEvents(new Listeners(this), this);
 
         File state = new File(getDataFolder(), "world.yml");
         YamlConfiguration st = YamlConfiguration.loadConfiguration(state);
         boolean first = !st.getBoolean("built");
+        boolean frostFirst = !st.getBoolean("frost-built");
         spawn.clear(world);
         spawn.build(world, first);
+        train.build(world, frostFirst);
         mines.buildAll(world);
-        if (first) {
+        if (first || frostFirst) {
             st.set("built", true);
+            st.set("frost-built", true);
             try {
                 st.save(state);
             } catch (IOException e) {
                 getLogger().warning("Couldn't save world.yml: " + e.getMessage());
             }
         }
+        antiCheat.hook();
+        perms.hook();
         for (Player p : Bukkit.getOnlinePlayers()) joined(p);
 
         Bukkit.getScheduler().runTaskTimer(this, () -> plots.workerTick(world), 20, 1);
         Bukkit.getScheduler().runTaskTimer(this, () -> plots.genTick(world), 100, 100);
         Bukkit.getScheduler().runTaskTimer(this, () -> mines.tick(world), 60, 60);
-        Bukkit.getScheduler().runTaskTimer(this, this::kothTick, 20, 20);
+        Bukkit.getScheduler().runTaskTimer(this, golem::second, 20, 20);
+        Bukkit.getScheduler().runTaskTimer(this, powers::secondTick, 20, 20);
+        Bukkit.getScheduler().runTaskTimer(this, () -> {
+            ticks++;
+            powers.tick(ticks);
+            clones.tick();
+            if (ticks % 2 == 0) cosmetics.tick(ticks / 2);
+        }, 1, 1);
+        Bukkit.getScheduler().runTaskTimer(this, train::keepCarts, 40, 100);
+        Bukkit.getScheduler().runTaskTimer(this, this::consoleIn, 20, 20);
+        Bukkit.getScheduler().runTaskTimer(this, () -> {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                perms.refresh(p);
+                listName(p);
+            }
+        }, 600, 600);
         Bukkit.getScheduler().runTaskTimer(this, this::boards, 20, 20);
         Bukkit.getScheduler().runTaskTimer(this, () -> spawn.updateLeaderboard(profiles.top(10)), 40, 200);
         Bukkit.getScheduler().runTaskTimer(this, profiles::save, 1200, 1200);
@@ -128,6 +163,9 @@ public final class BoxPlugin extends JavaPlugin {
             pr.lastSeen = now;
             plots.ownerOffline(world, pr);
         }
+        if (powers != null) powers.shutdown();
+        if (clones != null) clones.shutdown();
+        if (golem != null) golem.shutdown();
         if (world != null) spawn.clear(world);
         profiles.save();
     }
@@ -154,7 +192,17 @@ public final class BoxPlugin extends JavaPlugin {
         giveMenuItem(pl);
         pl.teleport(spawn.spawn(world));
         pl.setFoodLevel(20);
-        pl.playerListName(Component.text("[" + p.rank + "] ", NamedTextColor.LIGHT_PURPLE).append(Component.text(pl.getName(), NamedTextColor.WHITE)));
+        perms.refresh(pl);
+        listName(pl);
+        powers.hideFrom(pl);
+        golem.join(pl);
+        clones.online(pl);
+        if (p.power == null) Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (!pl.isOnline()) return;
+            pl.sendMessage(Component.text("Here's your first superpower - a free Power Orb!", NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD));
+            powers.openOrb(pl, true);
+        }, fresh ? 120 : 40);
+        else powers.givePowerItem(pl);
         if (fresh) {
             pl.showTitle(Title.title(Component.text("BOX", NamedTextColor.GOLD, TextDecoration.BOLD),
                     Component.text("Mine the cubes to get rich!", NamedTextColor.YELLOW)));
@@ -163,7 +211,8 @@ public final class BoxPlugin extends JavaPlugin {
                 pl.sendMessage(Component.text("⛏ Mine #1 is free: every block you break is money.", NamedTextColor.YELLOW));
                 pl.sendMessage(Component.text("★ Rank up to unlock bigger mines (Rank Up NPC or /rankup).", NamedTextColor.LIGHT_PURPLE));
                 pl.sendMessage(Component.text("⚒ You got a free Miner and a Coal Gen: /plot to see them.", NamedTextColor.GREEN));
-                pl.sendMessage(Component.text("♛ Hold King of the Hill in the middle for big money (PvP!).", NamedTextColor.RED));
+                pl.sendMessage(Component.text("⚒ Fight the Ore Golem in the middle when it wakes up; PvP is in the Battle Pit.", NamedTextColor.RED));
+                pl.sendMessage(Component.text("✦ You get a superpower in a moment: hold slot 8 and click to use it!", NamedTextColor.LIGHT_PURPLE));
             }, 30);
         } else {
             pl.showTitle(Title.title(Component.text("BOX", NamedTextColor.GOLD, TextDecoration.BOLD),
@@ -175,9 +224,102 @@ public final class BoxPlugin extends JavaPlugin {
         Profile p = profiles.get(pl);
         p.lastSeen = System.currentTimeMillis();
         plots.ownerOffline(world, p);
-        if (pl.getUniqueId().equals(kothHolder)) {
-            kothHolder = null;
-            spawn.updateKothSign(null, 0);
+        powers.quit(pl);
+        clones.offline(pl);
+        cosmetics.quit(pl);
+        perms.forget(pl);
+    }
+
+    void listName(Player pl) {
+        Profile p = profiles.get(pl);
+        pl.playerListName(perms.prefix(pl).append(cosmetics.title(p)).append(Component.text("[" + p.rank + "] ", NamedTextColor.LIGHT_PURPLE))
+                .append(Component.text(pl.getName(), NamedTextColor.WHITE)));
+    }
+
+    // ---------------------------------------------------------------- who can hit whom
+
+    /** In the Battle Pit, the only place players (and their clones) can hurt each other. */
+    boolean inPit(Location l) {
+        return l.getWorld() == world && Math.hypot(l.getX() - Spawn.PIT_X - 0.5, l.getZ() - Spawn.PIT_Z - 0.5) <= Spawn.PIT_R;
+    }
+
+    /** Somewhere players may be: the shared spawn, Frostpeak, or the plots. */
+    boolean allowedArea(Location l) {
+        int x = l.getBlockX(), z = l.getBlockZ();
+        return l.getWorld() == world && ((Math.abs(x) <= 90 && Math.abs(z) <= 90) || (x >= Plots.ORIGIN - 8 && z >= Plots.ORIGIN - 8) || Train.inFrost(l));
+    }
+
+    /** Can `by` hurt `t` with a power, gun, clone...? */
+    boolean canTarget(Player by, org.bukkit.entity.LivingEntity t) {
+        if (t == null || t == by || t.isDead()) return false;
+        if (golem.is(t)) return true;
+        if (t instanceof Player tp) return tp.getGameMode() == GameMode.SURVIVAL && inPit(tp.getLocation()) && inPit(by.getLocation());
+        if (clones.isClone(t)) {
+            Player owner = clones.ownerOf(t);
+            return owner != by && inPit(t.getLocation()) && inPit(by.getLocation());
+        }
+        return false;
+    }
+
+    /** Everything `by` could hit within `r` of `c`, nearest first. */
+    java.util.List<org.bukkit.entity.LivingEntity> targets(Player by, Location c, double r) {
+        java.util.List<org.bukkit.entity.LivingEntity> out = new ArrayList<>();
+        for (org.bukkit.entity.Entity e : c.getWorld().getNearbyEntities(c, r, r, r)) {
+            if (!(e instanceof org.bukkit.entity.LivingEntity le)) continue;
+            if (le.getLocation().distanceSquared(c) > r * r && !golem.is(le)) continue;
+            if (golem.is(le) && le.getLocation().distanceSquared(c) > (r + 3) * (r + 3)) continue; // it's big
+            if (canTarget(by, le)) out.add(le);
+        }
+        out.sort(java.util.Comparator.comparingDouble(e -> e.getLocation().distanceSquared(c)));
+        return out;
+    }
+
+    /** `by` deals `amount` to `t` (a player, the golem, or a clone). */
+    void hurt(Player by, org.bukkit.entity.LivingEntity t, double amount) {
+        if (hurtDepth > 2 || amount <= 0) return;
+        hurtDepth++;
+        Player before = pendingBy;
+        try {
+            // Not a melee hit: the damage carries no entity (so anticheat reach checks, which look at melee hits, leave it
+            // alone) and armour still counts. Box knows who did it from pendingBy, and the kill still goes to them.
+            if (clones.isClone(t)) clones.damage(t, amount, by);
+            else {
+                pendingBy = by;
+                if (t instanceof Player tp) tp.setKiller(by);
+                t.damage(amount, org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.THROWN).build());
+            }
+        } finally {
+            pendingBy = before;
+            hurtDepth--;
+        }
+    }
+
+    /** True while a power, gun or clone is dealing damage (so it isn't mistaken for a punch). */
+    boolean hurting() {
+        return hurtDepth > 0;
+    }
+
+    /** The y to stand at here: the first solid block under a point a little above it. */
+    double groundAt(Location l) {
+        int x = l.getBlockX(), z = l.getBlockZ();
+        int from = Math.min(world.getMaxHeight() - 1, (int) Math.floor(l.getY()) + 3);
+        for (int y = from; y > GROUND - 2; y--) {
+            org.bukkit.block.Block b = world.getBlockAt(x, y, z);
+            if (!b.isPassable()) return y + 1;
+        }
+        return GROUND + 1;
+    }
+
+    /** Console commands from plugins/ModdedrealmsBox/console.in (for staff tools on the VPS). */
+    private void consoleIn() {
+        File f = new File(getDataFolder(), "console.in");
+        if (!f.exists() || f.length() == 0) return;
+        try {
+            java.util.List<String> lines = java.nio.file.Files.readAllLines(f.toPath());
+            java.nio.file.Files.writeString(f.toPath(), "");
+            for (String line : lines) if (!line.isBlank()) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), line.trim());
+        } catch (IOException e) {
+            getLogger().warning("console.in: " + e.getMessage());
         }
     }
 
@@ -244,13 +386,16 @@ public final class BoxPlugin extends JavaPlugin {
         p.rank++;
         plots.refreshPatch(world, p);
         givePickaxe(pl);
-        pl.playerListName(Component.text("[" + p.rank + "] ", NamedTextColor.LIGHT_PURPLE).append(Component.text(pl.getName(), NamedTextColor.WHITE)));
+        listName(pl);
         pl.showTitle(Title.title(Component.text("RANK UP!", NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD),
                 Component.text("You're now Rank " + p.rank, NamedTextColor.YELLOW)));
         pl.playSound(pl.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1.2f);
         for (Mines.Mine m : mines.list)
             if (Mines.rankFor(m.n) == p.rank)
                 Bukkit.broadcast(Component.text(pl.getName() + " unlocked Mine #" + m.n + " (" + m.ore + ")!", m.color));
+        if (p.rank == Train.RANK)
+            Bukkit.broadcast(Component.text(pl.getName() + " can now ride the train to Frostpeak!", NamedTextColor.AQUA, TextDecoration.BOLD));
+        if (p.rank == 3) pl.sendMessage(Component.text("You can hire your first Clone now: Workers menu!", NamedTextColor.AQUA));
     }
 
     void deny(Player pl, String why) {
@@ -275,67 +420,10 @@ public final class BoxPlugin extends JavaPlugin {
         pl.sendPluginMessage(this, CHANNEL, "go hub".getBytes(StandardCharsets.UTF_8));
     }
 
-    // ---------------------------------------------------------------- King of the Hill
-
-    boolean onHill(Player p) {
-        Location l = p.getLocation();
-        return l.getWorld() == world && Math.hypot(l.getX() - 0.5, l.getZ() - 0.5) <= Spawn.KOTH_R + 0.5
-                && l.getY() >= GROUND + 2.5 && l.getY() < GROUND + 8 && !p.isDead() && p.getGameMode() == GameMode.SURVIVAL;
-    }
-
-    static boolean inPvp(Location l) {
-        return Math.hypot(l.getX() - 0.5, l.getZ() - 0.5) <= Spawn.PVP_R;
-    }
-
-    private void kothTick() {
-        List<Player> on = new ArrayList<>();
-        for (Player p : world.getPlayers()) if (onHill(p)) on.add(p);
-        Player holder = kothHolder == null ? null : Bukkit.getPlayer(kothHolder);
-        if (holder != null) {
-            if (on.contains(holder)) {
-                kothAway = 0;
-                if (on.size() == 1 && ++kothPayTimer >= 5) {
-                    kothPayTimer = 0;
-                    Profile hp = profiles.get(holder);
-                    double pay = Math.max(25, econ.rankCost(Math.min(econ.maxRank, hp.rank + 1)) * econ.kothShare);
-                    hp.add(pay);
-                    holder.sendActionBar(Component.text("♛ King of the Hill +" + Econ.money(pay), NamedTextColor.GOLD));
-                } else if (on.size() > 1) holder.sendActionBar(Component.text("Contested! Knock them off!", NamedTextColor.RED));
-            } else if (++kothAway >= 5) {
-                Bukkit.broadcast(Component.text(holder.getName() + " lost King of the Hill!", NamedTextColor.GRAY));
-                kothHolder = null;
-                holder = null;
-            }
-            spawn.updateKothSign(holder == null ? null : holder.getName(), 0);
-            return;
-        }
-        if (on.size() == 1) {
-            Player c = on.get(0);
-            if (!c.getUniqueId().equals(kothCapturer)) {
-                kothCapturer = c.getUniqueId();
-                kothCapture = 0;
-            }
-            kothCapture += 10;
-            c.sendActionBar(Component.text("Capturing the hill... " + kothCapture + "%", NamedTextColor.YELLOW));
-            if (kothCapture >= 100) {
-                kothHolder = c.getUniqueId();
-                kothCapturer = null;
-                kothCapture = 0;
-                kothAway = 0;
-                Bukkit.broadcast(Component.text("♛ " + c.getName() + " is King of the Hill!", NamedTextColor.GOLD, TextDecoration.BOLD));
-                c.playSound(c.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1, 1);
-            }
-        } else if (on.isEmpty()) {
-            kothCapture = Math.max(0, kothCapture - 10);
-            if (kothCapture == 0) kothCapturer = null;
-        }
-        spawn.updateKothSign(null, kothCapture);
-    }
-
     // ---------------------------------------------------------------- sidebar
 
     private void boards() {
-        String king = kothHolder == null ? "nobody" : Bukkit.getOfflinePlayer(kothHolder).getName();
+        String golemLine = golem.alive() ? "AWAKE!" : (golem.secondsLeft() / 60) + ":" + String.format("%02d", golem.secondsLeft() % 60);
         for (Player pl : Bukkit.getOnlinePlayers()) {
             Profile p = profiles.get(pl);
             Scoreboard sb = pl.getScoreboard();
@@ -359,7 +447,10 @@ public final class BoxPlugin extends JavaPlugin {
                     Component.text("Gens ", NamedTextColor.GRAY).append(Component.text(p.gens.size() + "/" + econ.maxGens(p), NamedTextColor.WHITE)),
                     Component.text("Miners ", NamedTextColor.GRAY).append(Component.text(p.count("miner") + "/" + econ.maxMiners(p), NamedTextColor.WHITE)),
                     Component.text("   "),
-                    Component.text("King ", NamedTextColor.GRAY).append(Component.text(king == null ? "?" : king, NamedTextColor.GOLD)),
+                    Component.text("Power ", NamedTextColor.GRAY).append(p.power == null ? Component.text("none", NamedTextColor.DARK_GRAY)
+                            : Component.text(Power.byId(p.power).label, Power.byId(p.power).color)),
+                    Component.text("Clones ", NamedTextColor.GRAY).append(Component.text(clones.count(pl) + "/" + clones.max(p), NamedTextColor.AQUA)),
+                    Component.text("Golem ", NamedTextColor.GRAY).append(Component.text(golemLine, golem.alive() ? NamedTextColor.RED : NamedTextColor.GOLD)),
                     Component.text("Online ", NamedTextColor.GRAY).append(Component.text(Bukkit.getOnlinePlayers().size(), NamedTextColor.WHITE)),
                     Component.text("/hub for more games", NamedTextColor.DARK_GRAY),
             };
@@ -387,6 +478,8 @@ public final class BoxPlugin extends JavaPlugin {
             case "shop" -> menus.shop(pl);
             case "rankup" -> menus.rankup(pl);
             case "workers" -> menus.workers(pl);
+            case "powers" -> menus.powers(pl);
+            case "cosmetics" -> menus.cosmetics(pl, null);
             case "plot" -> toPlot(pl);
             case "spawn" -> toSpawn(pl);
             case "bal" -> {
@@ -441,7 +534,7 @@ public final class BoxPlugin extends JavaPlugin {
 
     private boolean admin(CommandSender s, String[] a) {
         if (a.length == 0) {
-            s.sendMessage("/boxadmin give <player> <amount> | setrank <player> <rank> | resetmines | rebuild | reload | save");
+            s.sendMessage("/boxadmin give <player> <amount> | setrank <player> <rank> | orbs <player> <n> | power <player> <power> | golem | resetmines | rebuild | reload | save");
             return true;
         }
         switch (a[0].toLowerCase()) {
@@ -458,6 +551,34 @@ public final class BoxPlugin extends JavaPlugin {
                 if (pl != null) plots.refreshPatch(world, p);
                 s.sendMessage(p.name + ": " + Econ.money(p.balance) + ", rank " + p.rank);
             }
+            case "orbs" -> {
+                Profile p = a.length > 2 ? profiles.byName(a[1]) : null;
+                if (p == null) {
+                    s.sendMessage("Unknown player.");
+                    return true;
+                }
+                p.orbs += (int) parse(a[2]);
+                s.sendMessage(p.name + " has " + p.orbs + " Power Orbs");
+            }
+            case "power" -> {
+                Profile p = a.length > 2 ? profiles.byName(a[1]) : null;
+                Power pw = a.length > 2 ? Power.byId(a[2].toUpperCase()) : null;
+                if (p == null || pw == null) {
+                    s.sendMessage("/boxadmin power <player> <" + java.util.Arrays.toString(Power.values()) + ">");
+                    return true;
+                }
+                p.powers.putIfAbsent(pw.name(), 1);
+                Player pl = Bukkit.getPlayer(p.id);
+                if (pl != null) {
+                    powers.equip(pl, pw.name());
+                    powers.resetCooldowns(pl);
+                } else p.power = pw.name();
+                s.sendMessage(p.name + " now has " + pw.label);
+            }
+            case "golem" -> {
+                golem.spawnNow();
+                s.sendMessage("The Ore Golem is awake.");
+            }
             case "resetmines" -> {
                 for (Mines.Mine m : mines.list) mines.refill(world, m, true);
                 s.sendMessage("Mines refilled.");
@@ -465,6 +586,7 @@ public final class BoxPlugin extends JavaPlugin {
             case "rebuild" -> {
                 spawn.clear(world);
                 spawn.build(world, false);
+                train.build(world, false);
                 mines.buildAll(world);
                 for (Player pl : Bukkit.getOnlinePlayers()) plots.ownerOnline(world, profiles.get(pl));
                 s.sendMessage("Spawn, mines and plot entities rebuilt.");

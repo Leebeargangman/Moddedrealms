@@ -1,6 +1,6 @@
 # ModdedrealmsBox balance. /boxadmin reload after changing.
 ranks:
-  max: 30
+  max: 40
   base-cost: 600          # cost of Rank 2; each rank after costs `growth` times more
   growth: 1.85
   money-bonus-per-rank: 0.10
@@ -20,7 +20,9 @@ workers:
 offline:
   share: 0.5              # workers and gens earn this share while you're offline
   cap-minutes: 120
-koth:
-  share-of-rank-cost: 0.02  # holder earns this share of their next rank's cost every 5 s
 pvp:
-  kill-share: 0.02        # a knockout takes this share of the victim's money (at most the killer's next rank cost)
+  kill-share: 0.02        # a knockout in the Battle Pit takes this share of the victim's money (at most the killer's next rank cost)
+golem:
+  every-minutes: 15       # the Ore Golem wakes up this often (the first time after half of it)
+  base-health: 300
+  health-per-player: 200  # extra health for each player on the server when it wakes up

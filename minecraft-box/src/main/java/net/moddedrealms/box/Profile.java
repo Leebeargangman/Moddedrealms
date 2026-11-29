@@ -1,7 +1,11 @@
 package net.moddedrealms.box;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.bukkit.configuration.ConfigurationSection;
 
@@ -44,6 +48,12 @@ final class Profile {
     long blocks;
     int kills;
     boolean welcomed;
+    String power; // active power id, null = none yet
+    final Map<String, Integer> powers = new LinkedHashMap<>(); // owned power -> level
+    int orbs; // unopened Power Orbs
+    int clones;
+    final Set<String> cosmetics = new LinkedHashSet<>();
+    String trail, aura, killfx, title;
     final List<Gen> gens = new ArrayList<>();
     final List<Worker> workers = new ArrayList<>();
 
@@ -60,6 +70,10 @@ final class Profile {
         if (balance + 1e-6 < v) return false;
         balance -= v;
         return true;
+    }
+
+    int powerLevel() {
+        return power == null ? 0 : powers.getOrDefault(power, 1);
     }
 
     int count(String type) {
@@ -85,6 +99,17 @@ final class Profile {
         s.set("blocks", blocks);
         s.set("kills", kills);
         s.set("welcomed", welcomed);
+        s.set("power", power);
+        s.set("orbs", orbs);
+        s.set("clones", clones);
+        List<String> pw = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : powers.entrySet()) pw.add(e.getKey() + "," + e.getValue());
+        s.set("powers", pw);
+        s.set("cosmetics", new ArrayList<>(cosmetics));
+        s.set("trail", trail);
+        s.set("aura", aura);
+        s.set("killfx", killfx);
+        s.set("title", title);
         List<String> g = new ArrayList<>();
         for (Gen x : gens) g.add(x.x + "," + x.y + "," + x.z + "," + x.tier + "," + x.stored);
         s.set("gens", g);
@@ -106,6 +131,21 @@ final class Profile {
         p.blocks = s.getLong("blocks");
         p.kills = s.getInt("kills");
         p.welcomed = s.getBoolean("welcomed");
+        p.power = s.getString("power");
+        p.orbs = s.getInt("orbs");
+        p.clones = s.getInt("clones");
+        for (String line : s.getStringList("powers")) {
+            String[] c = line.split(",");
+            try {
+                p.powers.put(c[0], Integer.parseInt(c[1]));
+            } catch (RuntimeException ignored) {
+            }
+        }
+        p.cosmetics.addAll(s.getStringList("cosmetics"));
+        p.trail = s.getString("trail");
+        p.aura = s.getString("aura");
+        p.killfx = s.getString("killfx");
+        p.title = s.getString("title");
         for (String line : s.getStringList("gens")) {
             String[] c = line.split(",");
             try {

@@ -32,8 +32,10 @@ final class Plots {
 
     static final int SIZE = 16, GAP = 48, ROW = 25, ORIGIN = 1008;
     static final Material[] GEN_BLOCKS = {Material.COAL_BLOCK, Material.COPPER_BLOCK, Material.IRON_BLOCK, Material.LAPIS_BLOCK,
-            Material.GOLD_BLOCK, Material.DIAMOND_BLOCK, Material.EMERALD_BLOCK, Material.NETHERITE_BLOCK};
-    static final String[] GEN_NAMES = {"Coal", "Copper", "Iron", "Lapis", "Gold", "Diamond", "Emerald", "Netherite"};
+            Material.GOLD_BLOCK, Material.DIAMOND_BLOCK, Material.EMERALD_BLOCK, Material.NETHERITE_BLOCK,
+            Material.SEA_LANTERN, Material.SCULK_CATALYST, Material.END_PORTAL_FRAME, Material.BEACON};
+    static final String[] GEN_NAMES = {"Coal", "Copper", "Iron", "Lapis", "Gold", "Diamond", "Emerald", "Netherite",
+            "Prismarine", "Sculk", "Ender", "Celestial"};
     static final String[] MINER_SKINS = {"steve", "alex", "ari", "efe", "kai", "makena", "noor", "sunny"};
 
     /** What's spawned on an online owner's plot. */

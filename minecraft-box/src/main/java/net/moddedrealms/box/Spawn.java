@@ -28,11 +28,11 @@ import org.joml.Vector3f;
 /** Builds the shared spawn: plaza with the CLICK NPCs, the path, King of the Hill, trees, the money leaderboard. */
 final class Spawn {
 
-    static final int SPAWN_Z = 50, KOTH_R = 4, PVP_R = 11;
+    static final int SPAWN_Z = 50, HILL_R = 4, ARENA_R = 11, PIT_X = 0, PIT_Z = -62, PIT_R = 12;
 
     private final BoxPlugin plugin;
     TextDisplay leaderboard;
-    TextDisplay kothSign;
+    TextDisplay golemSign;
 
     Spawn(BoxPlugin plugin) {
         this.plugin = plugin;
@@ -60,35 +60,61 @@ final class Spawn {
         // path to the hill
         for (int z = 6; z < SPAWN_Z - 10; z++)
             for (int x = -2; x <= 2; x++) w.getBlockAt(x, g, z).setType(Math.abs(x) == 2 ? Material.COARSE_DIRT : Material.DIRT_PATH, false);
-        // PvP ring round the hill, red so it's obvious where fighting is on
-        for (int x = -PVP_R - 1; x <= PVP_R + 1; x++)
-            for (int z = -PVP_R - 1; z <= PVP_R + 1; z++) {
+        // the Golem Arena in the middle: where the Ore Golem wakes up
+        for (int x = -ARENA_R - 1; x <= ARENA_R + 1; x++)
+            for (int z = -ARENA_R - 1; z <= ARENA_R + 1; z++) {
                 double d = Math.hypot(x, z);
-                if (d <= PVP_R + 0.5 && d > PVP_R - 0.5) w.getBlockAt(x, g, z).setType(Material.RED_CONCRETE, false);
-                else if (d <= PVP_R - 0.5) w.getBlockAt(x, g, z).setType(Material.PODZOL, false);
+                if (d <= ARENA_R + 0.5 && d > ARENA_R - 0.5) w.getBlockAt(x, g, z).setType(Material.GOLD_BLOCK, false);
+                else if (d <= ARENA_R - 0.5) w.getBlockAt(x, g, z).setType(((x * 3 + z) & 3) == 0 ? Material.RAW_IRON_BLOCK : Material.COBBLED_DEEPSLATE, false);
             }
-        // the hill: two steps up to a purple top
-        for (int x = -KOTH_R - 2; x <= KOTH_R + 2; x++)
-            for (int z = -KOTH_R - 2; z <= KOTH_R + 2; z++) {
+        for (int x = -HILL_R - 2; x <= HILL_R + 2; x++)
+            for (int z = -HILL_R - 2; z <= HILL_R + 2; z++) {
                 int edge = Math.max(Math.abs(x), Math.abs(z));
                 for (int y = 1; y <= 4; y++) w.getBlockAt(x, g + y, z).setType(Material.AIR, false);
-                if (edge <= KOTH_R + 2) w.getBlockAt(x, g + 1, z).setType(Material.POLISHED_BLACKSTONE_BRICKS, false);
-                if (edge <= KOTH_R) w.getBlockAt(x, g + 2, z).setType(edge == KOTH_R ? Material.CRYING_OBSIDIAN : Material.PURPUR_BLOCK, false);
+                if (edge <= HILL_R + 2) w.getBlockAt(x, g + 1, z).setType(Material.POLISHED_DEEPSLATE, false);
+                if (edge <= HILL_R) w.getBlockAt(x, g + 2, z).setType(edge == HILL_R ? Material.DEEPSLATE_TILES : Material.IRON_ORE, false);
             }
-        w.getBlockAt(0, g + 2, 0).setType(Material.BEACON, false);
-        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) w.getBlockAt(x, g + 1, z).setType(Material.IRON_BLOCK, false);
+        // the Battle Pit, north through the gap between the mines: the only place for PvP
+        for (int z = -HILL_R - 3; z > PIT_Z + PIT_R; z--)
+            for (int x = -1; x <= 1; x++) {
+                w.getBlockAt(x, g, z).setType(Material.DIRT_PATH, false);
+                for (int y = 1; y < 6; y++) w.getBlockAt(x, g + y, z).setType(Material.AIR, false);
+            }
+        for (int x = PIT_X - PIT_R - 3; x <= PIT_X + PIT_R + 3; x++)
+            for (int z = PIT_Z - PIT_R - 3; z <= PIT_Z + PIT_R + 3; z++) {
+                double d = Math.hypot(x - PIT_X, z - PIT_Z);
+                if (d > PIT_R + 3.5) continue;
+                for (int y = 1; y <= 16; y++) w.getBlockAt(x, g + y, z).setType(Material.AIR, false);
+                if (d > PIT_R + 0.5) {
+                    w.getBlockAt(x, g, z).setType(Material.GRASS_BLOCK, false);
+                    continue;
+                }
+                w.getBlockAt(x, g, z).setType(d > PIT_R - 0.6 ? Material.RED_CONCRETE : ((x + z) & 1) == 0 ? Material.RED_NETHER_BRICKS : Material.NETHER_BRICKS, false);
+                boolean gate = z > PIT_Z && Math.abs(x - PIT_X) <= 1;
+                if (d > PIT_R - 0.6 && !gate) {
+                    w.getBlockAt(x, g + 1, z).setType(Material.RED_NETHER_BRICK_WALL, false);
+                    w.getBlockAt(x, g + 2, z).setType(Material.RED_NETHER_BRICK_WALL, false);
+                }
+            }
+        for (int[] c : new int[][]{{-5, -5}, {5, 5}, {-5, 5}, {5, -5}}) // a little cover
+            for (int y = 1; y <= 2; y++) w.getBlockAt(PIT_X + c[0], g + y, PIT_Z + c[1]).setType(Material.NETHER_BRICK_FENCE, false);
         if (firstTime) trees(w);
 
         // signs and NPCs
         label(new Location(w, 0.5, g + 3.3, SPAWN_Z - 2.5), Component.text("BOX", NamedTextColor.GOLD, TextDecoration.BOLD), 3f);
         label(new Location(w, 0.5, g + 2.4, SPAWN_Z - 2.5), Component.text("Mine ➜ Earn ➜ Rank up ➜ Hire workers", NamedTextColor.YELLOW), 1f);
-        kothSign = label(new Location(w, 0.5, g + 8, 0.5), Component.empty(), 2.6f);
+        golemSign = label(new Location(w, 0.5, g + 9, 0.5), Component.empty(), 2.6f);
+        label(new Location(w, PIT_X + 0.5, g + 6, PIT_Z + 0.5), Component.text("BATTLE PIT", NamedTextColor.RED, TextDecoration.BOLD), 3.5f);
+        label(new Location(w, PIT_X + 0.5, g + 4.6, PIT_Z + 0.5), Component.text("PvP • Guns • Powers • Clones", NamedTextColor.WHITE), 1.3f);
+        label(new Location(w, 0.5, g + 3, -HILL_R - 6.5), Component.text("⚔ Battle Pit this way", NamedTextColor.RED), 1.2f);
         leaderboard = label(new Location(w, 0.5, g + 4.5, SPAWN_Z + 9.5), Component.empty(), 1f);
         npc(w, new Location(w, -6.5, g + 1, SPAWN_Z - 4.5, 225, 0), "shop", "Shop", NamedTextColor.AQUA, "kai", Material.DIAMOND_PICKAXE);
         npc(w, new Location(w, 7.5, g + 1, SPAWN_Z - 4.5, 135, 0), "rankup", "Rank Up", NamedTextColor.LIGHT_PURPLE, "zuri", Material.NETHER_STAR);
         npc(w, new Location(w, -8.5, g + 1, SPAWN_Z + 2.5, 270, 0), "workers", "Workers", NamedTextColor.GREEN, "efe", Material.IRON_PICKAXE);
         npc(w, new Location(w, 9.5, g + 1, SPAWN_Z + 2.5, 90, 0), "plot", "My Plot", NamedTextColor.GOLD, "sunny", Material.GOLD_BLOCK);
-        updateKothSign(null, 0);
+        npc(w, face(-6.5, SPAWN_Z + 7.5), "powers", "Powers", NamedTextColor.DARK_PURPLE, "ari", Material.BLAZE_POWDER);
+        npc(w, face(7.5, SPAWN_Z + 7.5), "cosmetics", "Cosmetics", NamedTextColor.LIGHT_PURPLE, "noor", Material.FIREWORK_ROCKET);
+        updateGolemSign(plugin.golem);
     }
 
     private void trees(World w) {
@@ -140,12 +166,21 @@ final class Spawn {
                         .model(slim ? PlayerTextures.SkinModel.SLIM : PlayerTextures.SkinModel.CLASSIC)).build();
     }
 
-    void updateKothSign(String holder, int capture) {
-        if (kothSign == null || !kothSign.isValid()) return;
-        Component c = Component.text("KING OF THE HILL", NamedTextColor.YELLOW, TextDecoration.BOLD).appendNewline();
-        if (holder == null) c = c.append(Component.text(capture > 0 ? "Capturing... " + capture + "%" : "Unclaimed", NamedTextColor.GRAY));
-        else c = c.append(Component.text("♛ " + holder, NamedTextColor.GOLD));
-        kothSign.text(c);
+    private Location face(double x, double z) {
+        Location l = new Location(plugin.world, x, BoxPlugin.GROUND + 1, z);
+        l.setDirection(new org.bukkit.util.Vector(0.5 - x, 0, SPAWN_Z + 0.5 - z));
+        return l;
+    }
+
+    void updateGolemSign(Golem golem) {
+        if (golemSign == null || !golemSign.isValid() || golem == null) return;
+        Component c = Component.text("ORE GOLEM", NamedTextColor.GOLD, TextDecoration.BOLD).appendNewline();
+        if (golem.alive()) c = c.append(Component.text("AWAKE! Fight it!", NamedTextColor.RED, TextDecoration.BOLD));
+        else {
+            long s = golem.secondsLeft();
+            c = c.append(Component.text("Wakes up in " + (s / 60) + ":" + String.format("%02d", s % 60), NamedTextColor.GRAY));
+        }
+        golemSign.text(c);
     }
 
     void updateLeaderboard(List<Profile> top) {

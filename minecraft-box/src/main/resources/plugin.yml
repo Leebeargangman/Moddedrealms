@@ -2,8 +2,9 @@ name: ModdedrealmsBox
 version: '${project.version}'
 main: net.moddedrealms.box.BoxPlugin
 api-version: '1.21'
-description: "Box: numbered ore-cube mines, King of the Hill, plots with gens and workers that mine for you."
+description: "Box: numbered ore-cube mines, superpowers, clones, guns, the Ore Golem, Frostpeak by train, plots with gens and workers."
 author: Moddedrealms
+softdepend: [LuckPerms, ModdedrealmsGuard, Vulcan]
 commands:
   box:
     description: The Box menu
@@ -14,8 +15,14 @@ commands:
     description: Rank up to unlock bigger mines
     aliases: [ru, ranks]
   workers:
-    description: Hire and upgrade workers
-    aliases: [worker]
+    description: Hire and upgrade workers and clones
+    aliases: [worker, clones]
+  powers:
+    description: Your superpowers and Power Orbs
+    aliases: [power, orb, orbs]
+  cosmetics:
+    description: Trails, auras, kill effects and titles
+    aliases: [cosmetic, trails]
   plot:
     description: Go to your plot
     aliases: [home, is, myplot]

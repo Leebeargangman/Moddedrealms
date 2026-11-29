@@ -9,7 +9,7 @@ import org.bukkit.configuration.file.FileConfiguration;
  */
 final class Econ {
 
-    int maxRank = 30;
+    int maxRank = 40;
     double rankBase = 600, rankGrowth = 1.85;
     double rankSellBonus = 0.10; // +10% money per rank above 1
     double blockBase = 5, blockGrowth = 3; // mine n's blocks are worth base * growth^(n-1)
@@ -17,7 +17,7 @@ final class Econ {
     double effCostBase = 150, effCostGrowth = 2.2;
     double fortuneCostBase = 300, fortuneCostGrowth = 2.0;
     int maxEff = 10, maxFortune = 25;
-    int genTiers = 8;
+    int genTiers = 12;
     double genRateBase = 4, genRateGrowth = 3.2; // money per gen cycle (5 s)
     double genPayMinutes = 15; // a gen pays for itself in about this long
     int genRankStep = 3; // gen tier t needs rank 1 + (t-1)*step
@@ -28,11 +28,10 @@ final class Econ {
     double collectorHire = 5000;
     double offlineShare = 0.5;
     int offlineCapMinutes = 120;
-    double kothShare = 0.02; // of the holder's next rank cost, every 5 s
     double killShare = 0.02; // of the victim's money, to the killer
 
     void load(FileConfiguration c) {
-        maxRank = c.getInt("ranks.max", maxRank);
+        maxRank = Math.max(40, c.getInt("ranks.max", maxRank)); // Frostpeak needs ranks up to 40
         rankBase = c.getDouble("ranks.base-cost", rankBase);
         rankGrowth = c.getDouble("ranks.growth", rankGrowth);
         rankSellBonus = c.getDouble("ranks.money-bonus-per-rank", rankSellBonus);
@@ -48,7 +47,6 @@ final class Econ {
         collectorHire = c.getDouble("workers.collector-cost", collectorHire);
         offlineShare = c.getDouble("offline.share", offlineShare);
         offlineCapMinutes = c.getInt("offline.cap-minutes", offlineCapMinutes);
-        kothShare = c.getDouble("koth.share-of-rank-cost", kothShare);
         killShare = c.getDouble("pvp.kill-share", killShare);
     }
 
