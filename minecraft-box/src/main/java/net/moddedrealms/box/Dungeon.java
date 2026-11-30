@@ -69,6 +69,7 @@ final class Dungeon {
     private final BoxPlugin plugin;
     World world;
     Location entrance;
+    Location rift; // where Rifts (procedural runs) start
     final List<Spawner> spawners = new ArrayList<>();
     final List<Location> exits = new ArrayList<>();
     final Set<UUID> editors = new HashSet<>();
@@ -118,6 +119,13 @@ final class Dungeon {
             save();
             plugin.getLogger().info("Built the dungeon map (admins can now edit it freely)");
         } else read(y);
+        if (rift == null) { // older maps: put the Rift in the hall's far corner
+            rift = new Location(world, -4.5, F + 1, -3.5);
+            plugin.rifts.buildRift(rift);
+            save();
+        }
+        keepLoaded(rift);
+        plugin.rifts.labelRift(rift);
         for (Spawner s : spawners) keepLoaded(s.at);
         for (Location l : exits) keepLoaded(l);
         keepLoaded(entrance);
@@ -139,6 +147,7 @@ final class Dungeon {
         exits.clear();
         plugin.bosses.spots.clear();
         entrance = loc(y.getString("entrance", "0.5," + (F + 1) + ",2.5,180"));
+        rift = y.contains("rift") ? loc(y.getString("rift")) : null;
         for (String line : y.getStringList("exits")) exits.add(loc(line));
         ConfigurationSection sp = y.getConfigurationSection("spawners");
         if (sp != null) for (String id : sp.getKeys(false)) {
@@ -182,6 +191,7 @@ final class Dungeon {
         YamlConfiguration y = new YamlConfiguration();
         y.set("built", true);
         y.set("entrance", str(entrance));
+        if (rift != null) y.set("rift", str(rift));
         List<String> ex = new ArrayList<>();
         for (Location l : exits) ex.add(str(l));
         y.set("exits", ex);
@@ -325,6 +335,8 @@ final class Dungeon {
         elevatorCabin(0, 5, true);
         elevatorCabin(52, -118, false);
         entrance = new Location(world, 0.5, F + 1, 1.5, 180, 0);
+        rift = new Location(world, -4.5, F + 1, -3.5);
+        plugin.rifts.buildRift(rift);
         exits.add(new Location(world, 0.5, F + 1, 5.5));
         exits.add(new Location(world, 52.5, F + 1, -117.5));
         // spawn points: rooms get harder further in
@@ -557,7 +569,7 @@ final class Dungeon {
                 return true;
             }
             s.sendMessage(Component.text("/dungeon tp | edit | setentrance | addspawner <mob> <max> <level> | addboss <"
-                    + java.util.Arrays.toString(Bosses.Type.values()) + "> [respawn-min] | addexit | remove | list | reload | rebuildmap confirm", NamedTextColor.GRAY));
+                    + java.util.Arrays.toString(Bosses.Type.values()) + "> [respawn-min] | addexit | setrift | remove | list | reload | rebuildmap confirm", NamedTextColor.GRAY));
             return true;
         }
         String sub = a[0].toLowerCase();
@@ -584,6 +596,12 @@ final class Dungeon {
                             + "stand where you want one and use /dungeon addspawner|addboss|addexit|setentrance, or /dungeon remove next to one. "
                             + "Mobs only spawn for players in survival.", NamedTextColor.GREEN));
                 }
+            }
+            case "setrift" -> {
+                if (!here(p)) return true;
+                rift = p.getLocation().getBlock().getLocation().add(0.5, 0, 0.5);
+                plugin.rifts.labelRift(rift);
+                done(s, "The Rift is here now (decorate it however you like).");
             }
             case "setentrance" -> {
                 if (!here(p)) return true;
@@ -707,6 +725,7 @@ final class Dungeon {
     private void showMarkers() {
         hideMarkers();
         markers.add(plugin.spawn.label(entrance.clone().add(0, 2.2, 0), Component.text("ENTRANCE", NamedTextColor.GREEN, TextDecoration.BOLD), 1));
+        if (rift != null) markers.add(plugin.spawn.label(rift.clone().add(0, 3.6, 0), Component.text("RIFT START", NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD), 1));
         for (Spawner s : spawners)
             markers.add(plugin.spawn.label(s.at.clone().add(0, 2, 0), Component.text(s.id + ": " + nice(s.type) + " x" + s.max + " Lv" + s.level, NamedTextColor.YELLOW), 1));
         for (Bosses.Spot b : plugin.bosses.spots)

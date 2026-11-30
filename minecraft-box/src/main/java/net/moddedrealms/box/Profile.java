@@ -25,6 +25,23 @@ final class Profile {
         }
     }
 
+    static final class Machine {
+        int x, y, z, level;
+        String type;
+        double stored;
+        float yaw;
+
+        Machine(int x, int y, int z, String type, int level, double stored, float yaw) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.type = type;
+            this.level = level;
+            this.stored = stored;
+            this.yaw = yaw;
+        }
+    }
+
     static final class Worker {
         final String type; // miner | collector
         int level;
@@ -54,6 +71,11 @@ final class Profile {
     int clones;
     final Set<String> cosmetics = new LinkedHashSet<>();
     String trail, aura, killfx, title;
+    final List<Machine> machines = new ArrayList<>();
+    final Set<String> vehicles = new LinkedHashSet<>();
+    double bank; // money in the Gen Bank
+    boolean autoBank; // gen income goes straight to the bank
+    double robbedLoss; // lost in heists while away (told on next join)
     final List<Gen> gens = new ArrayList<>();
     final List<Worker> workers = new ArrayList<>();
 
@@ -80,6 +102,11 @@ final class Profile {
         int n = 0;
         for (Worker w : workers) if (w.type.equals(type)) n++;
         return n;
+    }
+
+    Machine machineAt(int x, int y, int z) {
+        for (Machine m : machines) if (m.x == x && m.y == y && m.z == z) return m;
+        return null;
     }
 
     Gen genAt(int x, int y, int z) {
@@ -110,6 +137,13 @@ final class Profile {
         s.set("aura", aura);
         s.set("killfx", killfx);
         s.set("title", title);
+        List<String> mc = new ArrayList<>();
+        for (Machine x : machines) mc.add(x.x + "," + x.y + "," + x.z + "," + x.type + "," + x.level + "," + x.stored + "," + x.yaw);
+        s.set("machines", mc);
+        s.set("vehicles", new ArrayList<>(vehicles));
+        s.set("bank", bank);
+        s.set("auto-bank", autoBank);
+        s.set("robbed-loss", robbedLoss);
         List<String> g = new ArrayList<>();
         for (Gen x : gens) g.add(x.x + "," + x.y + "," + x.z + "," + x.tier + "," + x.stored);
         s.set("gens", g);
@@ -146,6 +180,18 @@ final class Profile {
         p.aura = s.getString("aura");
         p.killfx = s.getString("killfx");
         p.title = s.getString("title");
+        for (String line : s.getStringList("machines")) {
+            String[] c = line.split(",");
+            try {
+                p.machines.add(new Machine(Integer.parseInt(c[0]), Integer.parseInt(c[1]), Integer.parseInt(c[2]), c[3], Integer.parseInt(c[4]),
+                        Double.parseDouble(c[5]), c.length > 6 ? Float.parseFloat(c[6]) : 0));
+            } catch (RuntimeException ignored) {
+            }
+        }
+        p.vehicles.addAll(s.getStringList("vehicles"));
+        p.bank = s.getDouble("bank");
+        p.autoBank = s.getBoolean("auto-bank");
+        p.robbedLoss = s.getDouble("robbed-loss");
         for (String line : s.getStringList("gens")) {
             String[] c = line.split(",");
             try {

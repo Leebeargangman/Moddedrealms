@@ -39,6 +39,12 @@ commands:
   dungeon:
     description: The Dungeon (admins - /dungeon edit to change it)
     aliases: [dg, dungeons]
+  garage:
+    description: Mining machines and vehicles
+    aliases: [vehicles, vehicle, machines]
+  genbank:
+    description: The Gen Bank (admins - /genbank to set it up)
+    aliases: [bank]
   boxadmin:
     description: Box admin
     permission: box.admin

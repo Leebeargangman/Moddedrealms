@@ -91,7 +91,7 @@ final class Listeners implements Listener {
             }
             e.setDropItems(false);
             e.setExpToDrop(0);
-            double v = plugin.mines.value(m, b.getType()) * plugin.econ.sellMult(p) * plugin.econ.fortuneMult(p) * plugin.powers.mineMult(pl);
+            double v = plugin.mines.value(m, b.getType()) * plugin.econ.sellMult(p) * plugin.econ.fortuneMult(p) * plugin.powers.mineMult(pl) * plugin.dgear.pickaxe(pl);
             p.add(v);
             p.blocks++;
             m.left--;
@@ -149,7 +149,7 @@ final class Listeners implements Listener {
         if (gen.stored <= 0) return;
         double v = gen.stored;
         gen.stored = 0;
-        p.add(v);
+        plugin.bank.income(p, v);
         plugin.plots.genLabel(plugin.world, p, gen);
         pl.playSound(pl.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.4f);
         pl.sendActionBar(Component.text("+" + Econ.money(v), NamedTextColor.GREEN));
@@ -180,6 +180,38 @@ final class Listeners implements Listener {
             e.setCancelled(true);
             plugin.medical.startTreatment(pl, pl, med);
             return;
+        }
+        Block cb = e.getClickedBlock();
+        if (cb != null && plugin.dungeon.isDungeon(cb.getWorld())) {
+            if (cb.getType() == Material.LEVER && plugin.rifts.lever(pl, cb)) {
+                e.setCancelled(true);
+                return;
+            }
+            if (cb.getType() == Material.VAULT) {
+                e.setCancelled(true);
+                if (right) plugin.rifts.treasure(pl, cb);
+                return;
+            }
+        }
+        if (plugin.bank.isDrill(e.getItem()) && right) {
+            e.setCancelled(true);
+            plugin.bank.tryRob(pl);
+            return;
+        }
+        if (cb != null && right && plugin.machines.itemType(e.getItem()) != null) {
+            e.setCancelled(true);
+            plugin.machines.place(pl, e.getItem(), cb);
+            return;
+        }
+        if (cb != null && cb.getType() == Material.BARRIER && cb.getWorld() == plugin.world) {
+            if (right && plugin.machines.click(pl, cb)) {
+                e.setCancelled(true);
+                return;
+            }
+            if (e.getAction() == Action.LEFT_CLICK_BLOCK && pl.isSneaking() && plugin.machines.pickUp(pl, cb)) {
+                e.setCancelled(true);
+                return;
+            }
         }
         if (plugin.isTagged(e.getItem(), "power")) {
             e.setCancelled(true);
@@ -266,6 +298,7 @@ final class Listeners implements Listener {
             case "npc:powers" -> plugin.menus.powers(pl);
             case "npc:cosmetics" -> plugin.menus.cosmetics(pl, null);
             case "npc:frostshop" -> plugin.menus.frostShop(pl);
+            case "npc:bank" -> plugin.bank.teller(pl);
             default -> {
             }
         }
@@ -322,6 +355,12 @@ final class Listeners implements Listener {
             plugin.golem.hit(by, e.getFinalDamage());
             return;
         }
+        if (plugin.bank.isGuard(v)) {
+            e.setCancelled(true);
+            Player by = source(damager);
+            if (by != null && plugin.bank.robber != null) plugin.bank.guardHit((org.bukkit.entity.Mannequin) v, by, e.getDamage());
+            return;
+        }
         if (id != null) {
             e.setCancelled(true);
             // hitting an NPC opens it too (easier on Bedrock and touch screens)
@@ -341,6 +380,7 @@ final class Listeners implements Listener {
                     return;
                 }
                 if (by != null && damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.use(by, by.isSneaking() ? 3 : 2);
+                if (by != null && damager == by) e.setDamage(plugin.dgear.blade(by, e.getDamage()));
                 if (by != null) e.setDamage(plugin.powers.dealing(by, (LivingEntity) v, e.getDamage()) / plugin.bosses.armor(v));
                 if (by != null) plugin.bosses.hit(v, by, e.getFinalDamage());
                 return;
@@ -370,7 +410,7 @@ final class Listeners implements Listener {
                 e.setCancelled(true);
                 return;
             }
-            e.setDamage(after);
+            e.setDamage(plugin.dgear.armour(victim, after));
             if (victim.getHealth() - e.getFinalDamage() <= 0 && !plugin.medical.isDowned(victim) && plugin.powers.revive(victim)) {
                 e.setCancelled(true);
                 return;
@@ -385,7 +425,7 @@ final class Listeners implements Listener {
                 e.setCancelled(true);
                 return;
             }
-            if (!plugin.inPit(victim.getLocation()) || !plugin.inPit(attacker.getLocation())) {
+            if (!(plugin.inPit(victim.getLocation()) && plugin.inPit(attacker.getLocation())) && !plugin.bank.heistFight(victim.getLocation(), attacker.getLocation())) {
                 e.setCancelled(true);
                 attacker.sendActionBar(Component.text("PvP is only in the Battle Pit (north of the Ore Golem)", NamedTextColor.RED));
                 return;
@@ -421,6 +461,7 @@ final class Listeners implements Listener {
         e.setKeepLevel(true);
         e.setDroppedExp(0);
         plugin.powers.endAll(victim);
+        plugin.rifts.died(victim);
         plugin.dungeon.died(victim);
         Player killer = victim.getKiller();
         if (killer == null || killer == victim || !plugin.inPit(victim.getLocation())) return;
@@ -443,6 +484,17 @@ final class Listeners implements Listener {
         plugin.dungeon.mobDied(e);
         e.getDrops().clear();
         e.setDroppedExp(0);
+    }
+
+    @EventHandler
+    public void onDismount(org.bukkit.event.entity.EntityDismountEvent e) {
+        if (e.getEntity() instanceof Player p) plugin.vehicles.dismounted(p, e.getDismounted());
+    }
+
+    @EventHandler
+    public void onFish(org.bukkit.event.player.PlayerFishEvent e) {
+        if (e.getState() == org.bukkit.event.player.PlayerFishEvent.State.IN_GROUND || e.getState() == org.bukkit.event.player.PlayerFishEvent.State.REEL_IN)
+            plugin.dgear.grapple(e.getPlayer(), e.getHook());
     }
 
     @EventHandler

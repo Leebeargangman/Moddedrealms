@@ -252,9 +252,10 @@ final class Plots {
                         genLabel(w, p, g);
                         if (l != null) w.spawnParticle(Particle.HAPPY_VILLAGER, g.x + 0.5, g.y + 1.2, g.z + 0.5, 5, 0.3, 0.3, 0.3);
                     }
+                    sum += plugin.machines.collectAll(p);
                     if (sum > 0) {
                         sum *= 1 + 0.02 * wk.level;
-                        p.add(sum);
+                        plugin.bank.income(p, sum);
                         if (l != null && l.collector != null) l.collector.swingMainHand();
                         pl.sendActionBar(Component.text("Your collector banked ", NamedTextColor.GRAY)
                                 .append(Component.text("+" + Econ.money(sum), NamedTextColor.GREEN)));
@@ -314,7 +315,8 @@ final class Plots {
                 minerIncome += perSwing * (minutes * 60 / plugin.econ.minerSeconds(wk.level)) * share;
             }
         p.add(minerIncome);
-        return minerIncome + genIncome;
+        double machineIncome = plugin.machines.offline(p, minutes, share);
+        return minerIncome + genIncome + machineIncome;
     }
 
     ItemStack genItem(int tier) {

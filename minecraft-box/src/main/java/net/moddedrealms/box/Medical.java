@@ -206,6 +206,13 @@ final class Medical {
     /** Any damage to a player in the dungeon (after Box decided it counts). */
     void damaged(EntityDamageEvent e, Player p, Entity damager) {
         if (!active(p)) return;
+        switch (e.getCause()) { // these never put anyone down (TrenchWar's rule too)
+            case VOID, KILL, SUICIDE, WORLD_BORDER -> {
+                return;
+            }
+            default -> {
+            }
+        }
         Wounds x = w(p);
         if (x.fatal) {
             x.fatal = false;
@@ -243,6 +250,15 @@ final class Medical {
         p.setHealth(Math.max(1, Math.min(4, p.getAttribute(Attribute.MAX_HEALTH).getValue())));
         p.setFireTicks(0);
         plugin.powers.endAll(p);
+        if (plugin.dgear.relic(p)) { // the Relic of Return gets you up
+            plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                Wounds y = wounds.get(p.getUniqueId());
+                if (y != null && y.downed && p.isOnline()) {
+                    revive(p, y, 8);
+                    p.sendMessage(Component.text("Your Relic of Return pulled you back up!", NamedTextColor.GOLD));
+                }
+            }, 60);
+        }
         p.showTitle(Title.title(Component.text("DOWNED", NamedTextColor.DARK_RED, TextDecoration.BOLD),
                 Component.text("Wait for a teammate • hold sneak to give up", NamedTextColor.GRAY)));
         p.getWorld().playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT, 1, 0.6f);

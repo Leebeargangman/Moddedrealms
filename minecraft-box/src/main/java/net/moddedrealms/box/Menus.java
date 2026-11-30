@@ -88,6 +88,10 @@ final class Menus {
                 List.of(t("Your gens and workers", NamedTextColor.GRAY))), c -> plugin.toPlot(pl));
         set(m, 16, item(Material.COMPASS, t("Spawn", NamedTextColor.YELLOW).decorate(TextDecoration.BOLD),
                 List.of(t("The mines, the Ore Golem, the Battle Pit", NamedTextColor.GRAY))), c -> plugin.toSpawn(pl));
+        set(m, 20, item(Material.MINECART, t("Garage", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
+                List.of(t("Mining machines and vehicles", NamedTextColor.GRAY))), c -> garage(pl));
+        set(m, 24, item(Material.GOLD_INGOT, t("Gen Bank", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
+                List.of(t("In the bank: " + Econ.money(p.bank), NamedTextColor.GRAY), t(plugin.bank.open() ? "Visit the Bank Teller to deposit" : "Not open yet", NamedTextColor.DARK_GRAY))), null);
         set(m, 22, item(Material.ENDER_PEARL, t("Other games", NamedTextColor.WHITE).decorate(TextDecoration.BOLD),
                 List.of(t("Back to the hub", NamedTextColor.GRAY))), c -> {
             pl.closeInventory();
@@ -217,6 +221,68 @@ final class Menus {
             });
         }
         set(m, 49, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> main(pl));
+        pl.openInventory(m.inv);
+    }
+
+    // ---------------------------------------------------------------- the garage: machines and vehicles
+
+    void garage(Player pl) {
+        Profile p = plugin.profiles.get(pl);
+        Menu m = open(pl, 4, "Garage - " + Econ.money(p.balance));
+        set(m, 4, item(Material.BOOK, t("Machines & vehicles", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
+                List.of(t("Machines go on your plot and mine for you", NamedTextColor.GRAY), t("Vehicles: buy once, spawn any time", NamedTextColor.GRAY),
+                        t("Machines: " + p.machines.size() + "/" + plugin.machines.max(p), NamedTextColor.GRAY))), null);
+        int slot = 10;
+        for (Machines.Type mt : Machines.Type.values()) {
+            double cost = plugin.machines.cost(mt);
+            boolean locked = p.rank < mt.rank;
+            set(m, slot, item(locked ? Material.BARRIER : mt.icon, t(mt.label, NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
+                    List.of(t("Mining machine for your plot", NamedTextColor.GRAY), t("Pays " + (int) mt.mult + "x a block of your best mine every 10 s", NamedTextColor.GRAY),
+                            t("Right-click: collect • sneak + right-click: upgrade", NamedTextColor.DARK_GRAY), t("Sneak + left-click: pick it up", NamedTextColor.DARK_GRAY),
+                            locked ? t("Needs Rank " + mt.rank, NamedTextColor.RED) : price(p, cost))), c -> {
+                if (locked) {
+                    plugin.deny(pl, "The " + mt.label + " needs Rank " + mt.rank);
+                    return;
+                }
+                if (p.machines.size() >= plugin.machines.max(p)) {
+                    plugin.deny(pl, "You can have " + plugin.machines.max(p) + " machines at your rank");
+                    return;
+                }
+                if (buy(pl, p, cost)) {
+                    pl.getInventory().addItem(plugin.machines.item(mt));
+                    pl.sendMessage(t("Bought a " + mt.label + "! Place it on your plot (/plot).", NamedTextColor.GOLD));
+                }
+                garage(pl);
+            });
+            slot += 2;
+        }
+        slot = 19;
+        for (Vehicles.Type vt : Vehicles.Type.values()) {
+            boolean owned = p.vehicles.contains(vt.name());
+            boolean locked = p.rank < vt.rank;
+            double cost = plugin.vehicles.cost(vt);
+            List<Component> lore = new ArrayList<>();
+            lore.add(t(switch (vt) {
+                case MINE_KART -> "Quick little kart";
+                case QUAD_BIKE -> "Fast, and jumps (space)";
+                case HOVER_DRILL -> "Hovers (space to climb) and drills through mines";
+            }, NamedTextColor.GRAY));
+            lore.add(owned ? t("Click to ride!", NamedTextColor.GREEN) : locked ? t("Needs Rank " + vt.rank, NamedTextColor.RED) : price(p, cost));
+            set(m, slot, item(locked && !owned ? Material.BARRIER : vt.icon, t(vt.label, owned ? NamedTextColor.GREEN : NamedTextColor.YELLOW).decorate(TextDecoration.BOLD), lore), c -> {
+                if (!owned) {
+                    if (locked) {
+                        plugin.deny(pl, "The " + vt.label + " needs Rank " + vt.rank);
+                        return;
+                    }
+                    if (!buy(pl, p, cost)) return;
+                    p.vehicles.add(vt.name());
+                }
+                pl.closeInventory();
+                plugin.vehicles.spawn(pl, vt);
+            });
+            slot += 2;
+        }
+        set(m, 31, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> main(pl));
         pl.openInventory(m.inv);
     }
 

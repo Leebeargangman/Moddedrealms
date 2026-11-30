@@ -55,6 +55,29 @@ seconds, and your own plot with gens and workers that keep earning.
   puts you down instead: 45 s for a teammate to revive you with a Field Dressing or Surgical Kit (right-click
   you), or hold sneak 3 s to give up; mobs leave downed players alone. Field Dressing, Tourniquet, Surgical Kit,
   Morphine Syrette and Blood Transfusion Kit are in the shop (row 3) and drop from mobs and bosses.
+- **Rifts** (1.3.0, procedural dungeons): stand on the Rift in the dungeon's entrance hall (3 s; your party, up to 4,
+  comes with you). Each floor is built fresh: a start room, then fights, a trap (arrow walls, spike floors with red
+  warnings, a sweeping fire beam - cross to the gold line), a puzzle (lights-out levers: each lever flips itself and
+  its neighbours, light all four; or a colour pattern on four pads to repeat), sometimes a treasure vault, and a boss.
+  The way on is barred until a room is cleared. After the boss: the green pad goes a floor deeper (mob level 1 +
+  floor, more mobs, a tougher boss, more rooms), the red one leaves. Rewards per floor: money, keys (Rare, Epic from
+  floor 3, Legendary from 6) and **Depthforged gear**, found only in Rifts: Abyssal Blade, Depthforged armour (full
+  set sees in the dark), Runic Pickaxe (Box mines pay more), Grappling Hook, Relic of Return (gets you up when
+  downed), Lantern of the Deep (off hand). Rare/Epic/Legendary by depth. `/dungeon setrift` moves the Rift.
+- **Mining machines** (`/garage`, Rank 6/14/24): Drill Rig, Excavator, Quarry. Place on your plot's grass; they dig
+  (animated) and fill up every 10 s (paid like your best mine), right-click collect, sneak + right-click upgrade,
+  sneak + left-click pick up. Your Collector empties them; they run at half speed offline (2 h max). Up to 4.
+- **Vehicles** (`/garage`, Rank 5/12/22): Mine Kart, Quad Bike (jumps), Hover Drill (hovers, climbs with space and
+  drills through mines you're allowed in). Buy once, spawn any time. Look to steer, W/S, sprint boosts, sneak exits.
+- **Models**: machines and vehicles are defined once in `box-models.json`. With the Box resource pack (offered on
+  join, optional; `resourcepack/build_pack.py` builds it) Java players see smooth item models; without it they see
+  the same cuboids as block displays; Bedrock players (no display entities there) see machines as client-side
+  blocks and vehicles as armor stands wearing blocks.
+- **Gen Bank** (admins build the building, then `/genbank setvault`, `setteller`, `setradius <n>`, `addguard`):
+  deposit at the Bank Teller (1% an hour, safe from Battle Pit knockouts), optionally send gen/machine income
+  straight in. Rank 8+ can buy a Vault Drill and rob it: 90 s drilling inside the bank while Bank Guards come and
+  anyone inside can fight; success takes 5% of the vault (max 4x the robber's next rank cost) from depositors,
+  failure costs the drill and a 2% fine. One heist per 30 min.
 - **Anticheat**: while a power moves a player (dash, teleport, launch, growing) they're briefly exempt from
   ModdedrealmsGuard and Vulcan's flags; power/gun/clone damage isn't a melee hit, so reach checks don't see it.
   Everything else stays checked.
@@ -69,7 +92,7 @@ seconds, and your own plot with gens and workers that keep earning.
   many as you can afford), Workers, My Plot. The nether star (slot 9) opens the same menu; `/box` too.
 - Sidebar with money, rank, next rank cost, gens, miners and the King. Money shows as 2.47M, 165.8B ...
 
-Commands: `/box /shop /rankup /workers /powers /cosmetics /dungeon /plot /spawn /bal /pay /baltop`, `/hub` (proxy) for other games.
+Commands: `/box /shop /rankup /workers /powers /cosmetics /garage /genbank /dungeon /plot /spawn /bal /pay /baltop`, `/hub` (proxy) for other games.
 Admin (`box.admin`): `/boxadmin give|setrank|orbs|power|golem|resetmines|rebuild|reload|save`. Console
 commands can be appended to `plugins/ModdedrealmsBox/console.in` (run once a second). All prices are in `config.yml`.
 

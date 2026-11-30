@@ -65,6 +65,12 @@ public final class BoxPlugin extends JavaPlugin {
     Dungeon dungeon;
     Bosses bosses;
     Crates crates;
+    Models models;
+    Machines machines;
+    Vehicles vehicles;
+    GenBank bank;
+    Rifts rifts;
+    DGear dgear;
     NamespacedKey dmobKey;
     AntiCheat antiCheat;
     Perms perms;
@@ -100,6 +106,12 @@ public final class BoxPlugin extends JavaPlugin {
         bosses = new Bosses(this);
         crates = new Crates(this);
         dungeon = new Dungeon(this);
+        models = new Models(this);
+        machines = new Machines(this);
+        vehicles = new Vehicles(this);
+        bank = new GenBank(this);
+        rifts = new Rifts(this);
+        dgear = new DGear(this);
         antiCheat = new AntiCheat(this);
         perms = new Perms(this);
         world = Bukkit.getWorld("box");
@@ -120,6 +132,7 @@ public final class BoxPlugin extends JavaPlugin {
             for (int cz = (Train.FROST_Z - 75) >> 4; cz <= (Train.FROST_Z + 75) >> 4; cz++) world.getChunkAt(cx, cz).addPluginChunkTicket(this);
         getServer().getMessenger().registerOutgoingPluginChannel(this, CHANNEL);
         getServer().getPluginManager().registerEvents(new Listeners(this), this);
+        getServer().getPluginManager().registerEvents(new BoxPack(this), this);
 
         File state = new File(getDataFolder(), "world.yml");
         YamlConfiguration st = YamlConfiguration.loadConfiguration(state);
@@ -132,6 +145,7 @@ public final class BoxPlugin extends JavaPlugin {
         crates.build(world);
         dungeon.buildBoxElevator(world);
         dungeon.load();
+        bank.load();
         if (first || frostFirst) {
             st.set("built", true);
             st.set("frost-built", true);
@@ -153,12 +167,19 @@ public final class BoxPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             dungeon.second(ticks / 20);
             bosses.second();
+            rifts.second();
+            bank.second(ticks / 20);
+            for (Player p : dungeon.world.getPlayers()) dgear.second(p);
         }, 40, 20);
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             ticks++;
             ballistics.tick();
             guns.tick();
             medical.tick();
+            machines.tick();
+            vehicles.tick();
+            rifts.tick();
+            if (ticks % 100 == 0) models.refreshBedrock();
             powers.tick(ticks);
             clones.tick();
             if (ticks % 2 == 0) cosmetics.tick(ticks / 2);
@@ -185,6 +206,11 @@ public final class BoxPlugin extends JavaPlugin {
             pr.lastSeen = now;
             plots.ownerOffline(world, pr);
         }
+        if (vehicles != null) vehicles.shutdown();
+        if (rifts != null) rifts.shutdown();
+        if (bank != null) bank.shutdown();
+        if (machines != null) machines.shutdown();
+        if (models != null) models.shutdown();
         if (powers != null) powers.shutdown();
         if (bosses != null) bosses.shutdown();
         if (dungeon != null) dungeon.shutdown();
@@ -222,6 +248,9 @@ public final class BoxPlugin extends JavaPlugin {
         powers.hideFrom(pl);
         golem.join(pl);
         clones.online(pl);
+        machines.online(pl, p);
+        models.joined(pl);
+        bank.joined(pl);
         if (p.power == null) Bukkit.getScheduler().runTaskLater(this, () -> {
             if (!pl.isOnline()) return;
             pl.sendMessage(Component.text("Here's your first superpower - a free Power Orb!", NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD));
@@ -253,7 +282,10 @@ public final class BoxPlugin extends JavaPlugin {
         clones.offline(pl);
         medical.clear(pl);
         guns.quit(pl);
+        rifts.quit(pl);
         dungeon.quit(pl);
+        vehicles.quit(pl);
+        machines.offline(p);
         cosmetics.quit(pl);
         perms.forget(pl);
     }
@@ -284,7 +316,9 @@ public final class BoxPlugin extends JavaPlugin {
         if (dungeon != null && dungeon.isDungeon(t.getWorld())) // down there it's everyone against the dungeon
             return !(t instanceof Player) && !clones.isClone(t) && (dungeon.isMob(t) || bosses.isBoss(t) || t instanceof org.bukkit.entity.Monster);
         if (golem.is(t)) return true;
-        if (t instanceof Player tp) return tp.getGameMode() == GameMode.SURVIVAL && inPit(tp.getLocation()) && inPit(by.getLocation());
+        if (t instanceof Player tp) return tp.getGameMode() == GameMode.SURVIVAL
+                && ((inPit(tp.getLocation()) && inPit(by.getLocation())) || bank.heistFight(tp.getLocation(), by.getLocation()));
+        if (bank.isGuard(t)) return bank.robber != null;
         if (clones.isClone(t)) {
             Player owner = clones.ownerOf(t);
             return owner != by && inPit(t.getLocation()) && inPit(by.getLocation());
@@ -328,6 +362,10 @@ public final class BoxPlugin extends JavaPlugin {
     /** True while a power, gun or clone is dealing damage (so it isn't mistaken for a punch). */
     boolean hurting() {
         return hurtDepth > 0;
+    }
+
+    int ticks() {
+        return ticks;
     }
 
     /** The y to stand at here: the first solid block under a point a little above it. */
@@ -436,11 +474,13 @@ public final class BoxPlugin extends JavaPlugin {
 
     void toSpawn(Player pl) {
         pl.closeInventory();
+        vehicles.despawn(pl);
         pl.teleport(spawn.spawn(world));
     }
 
     void toPlot(Player pl) {
         pl.closeInventory();
+        vehicles.despawn(pl);
         Profile p = profiles.get(pl);
         if (p.plot < 0) plots.assign(world, p);
         pl.teleport(plots.home(world, p));
@@ -472,6 +512,7 @@ public final class BoxPlugin extends JavaPlugin {
             Component[] lines = {
                     Component.text(" "),
                     Component.text("Money ", NamedTextColor.GRAY).append(Component.text(Econ.money(p.balance), NamedTextColor.GREEN)),
+                    Component.text("Bank ", NamedTextColor.GRAY).append(Component.text(Econ.money(p.bank), NamedTextColor.GOLD)),
                     Component.text("Rank ", NamedTextColor.GRAY).append(Component.text(p.rank, NamedTextColor.LIGHT_PURPLE)),
                     Component.text("Next ", NamedTextColor.GRAY).append(Component.text(next, NamedTextColor.YELLOW)),
                     Component.text("  "),
@@ -500,6 +541,7 @@ public final class BoxPlugin extends JavaPlugin {
         String name = cmd.getName();
         if (name.equals("boxadmin")) return admin(sender, args);
         if (name.equals("dungeon") && !(sender instanceof Player)) return dungeon.command(sender, args);
+        if (name.equals("genbank") && !(sender instanceof Player)) return bank.command(sender, args);
         if (!(sender instanceof Player pl)) {
             sender.sendMessage("Players only.");
             return true;
@@ -511,6 +553,10 @@ public final class BoxPlugin extends JavaPlugin {
             case "rankup" -> menus.rankup(pl);
             case "workers" -> menus.workers(pl);
             case "powers" -> menus.powers(pl);
+            case "garage" -> menus.garage(pl);
+            case "genbank" -> {
+                return bank.command(sender, args);
+            }
             case "dungeon" -> {
                 return dungeon.command(sender, args);
             }

@@ -73,6 +73,7 @@ final class Bosses {
         long lonelySince;
         int tick;
         double armor = 1;
+        double hpMult = 1; // Rift bosses get tougher every floor
         final Map<UUID, Double> damage = new HashMap<>();
 
         Spot(String id, Location at, Type type, int respawnMinutes) {
@@ -148,7 +149,7 @@ final class Bosses {
 
     private void spawn(Spot s) {
         int players = Math.max(1, near(s.at, 40).size());
-        double hp = s.type.health + s.type.perPlayer * (players - 1);
+        double hp = (s.type.health + s.type.perPlayer * (players - 1)) * s.hpMult;
         s.damage.clear();
         s.tick = 0;
         s.armor = Math.max(1, hp / 1024);

@@ -28,3 +28,9 @@ golem:
   health-per-player: 200  # extra health for each player on the server when it wakes up
 guns:
   pvp-damage-scale: 0.5   # TrenchWar damage against players in the Battle Pit (mobs, bosses and the Golem take full damage)
+resource-pack:
+  # The Box pack (machine and vehicle models), offered while players join. Optional: without it (and on Bedrock)
+  # players see the fallback models. It must be on a host Minehut allows (raw.githubusercontent.com...).
+  url: ""
+  sha1: ""
+  prompt: "<gold>The Box pack shows machines and vehicles as real models. (Optional!)"
