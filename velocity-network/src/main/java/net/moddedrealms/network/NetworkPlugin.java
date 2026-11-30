@@ -38,7 +38,7 @@ import org.slf4j.Logger;
  * Network-wide shortcut commands on the Velocity proxy: /minigames (and any others in shortcuts.properties)
  * send the player to that backend server from wherever they are.
  */
-@Plugin(id = "moddedrealms-network", name = "ModdedrealmsNetwork", version = "1.1.0",
+@Plugin(id = "moddedrealms-network", name = "ModdedrealmsNetwork", version = "1.1.1",
         description = "Network shortcut commands, new-player routing to the most liked mode, hub counts", authors = {"Moddedrealms"})
 public final class NetworkPlugin {
 
@@ -123,7 +123,9 @@ public final class NetworkPlugin {
         proxy.getServer(router.hub).ifPresent(hub -> {
             if (hub.getPlayersConnected().isEmpty()) return;
             StringBuilder b = new StringBuilder("counts ");
-            router.online().forEach((m, n) -> b.append(m).append('=').append(n).append(','));
+            // every server, not only the routing modes, so hub stations like Battles (arena) show their count too
+            for (RegisteredServer s : proxy.getAllServers())
+                b.append(s.getServerInfo().getName()).append('=').append(s.getPlayersConnected().size()).append(',');
             List<String> live = new ArrayList<>();
             for (String m : router.modes) if (router.isUp(m)) live.add(m);
             b.append(";best=").append(live.isEmpty() ? "" : router.best(live));

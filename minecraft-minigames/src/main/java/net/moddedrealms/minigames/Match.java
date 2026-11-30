@@ -441,7 +441,7 @@ abstract class Match {
         if (at != null) p.teleport(at);
         p.sendMessage(Component.text("» ", NamedTextColor.GOLD).append(Component.text("You're spectating. ", NamedTextColor.GRAY))
                 .append(Component.text("/mg again", NamedTextColor.YELLOW)).append(Component.text(" plays again, ", NamedTextColor.GRAY))
-                .append(Component.text("/hub", NamedTextColor.YELLOW)).append(Component.text(" goes back.", NamedTextColor.GRAY)));
+                .append(Component.text("/leave", NamedTextColor.YELLOW)).append(Component.text(" goes back.", NamedTextColor.GRAY)));
     }
 
     void broadcast(Component c) {

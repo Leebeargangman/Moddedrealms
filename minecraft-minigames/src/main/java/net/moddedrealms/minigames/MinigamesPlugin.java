@@ -62,6 +62,7 @@ public final class MinigamesPlugin extends JavaPlugin {
         getCommand("mg").setExecutor(cmd);
         getCommand("mg").setTabCompleter(cmd);
         getCommand("hub").setExecutor(cmd);
+        getCommand("leave").setExecutor(cmd);
 
         Bukkit.getScheduler().runTaskTimer(this, () -> manager.tick(), 1L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, () -> hub.tick(), 20L, 20L);

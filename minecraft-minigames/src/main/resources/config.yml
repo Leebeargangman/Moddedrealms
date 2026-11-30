@@ -7,6 +7,8 @@
 network:
   back-server: "SMP"
   back-label: "the SMP"
+  # where /hub and /lobby send players (the small network hub)
+  hub-server: "hub"
 
 # The world the hub and the arenas are built in (a void world, made on first start).
 world: "minigames"

@@ -139,9 +139,10 @@ public final class HubPlugin extends JavaPlugin implements Listener {
         return new Location(world, 0.5, y + 1, 4.5, 180, 0);
     }
 
-    /** Station i's x, spaced 7 apart and centred on spawn. */
+    /** Station i's x: spaced `spacing` apart (default 7), centred on spawn, shifted by `offset`. */
     private int stationX(int i) {
-        return (int) Math.floor((i - (modes.size() - 1) / 2.0) * 7);
+        double spacing = getConfig().getDouble("spacing", 7), offset = getConfig().getDouble("offset", 0);
+        return (int) Math.floor((i - (modes.size() - 1) / 2.0) * spacing + offset);
     }
 
     // ---------------------------------------------------------------- building
@@ -302,7 +303,7 @@ public final class HubPlugin extends JavaPlugin implements Listener {
     void openMenu(Player p) {
         Menu h = new Menu();
         h.inv = Bukkit.createInventory(h, 9, Component.text("Choose a game"));
-        int[] slots = modes.size() <= 3 ? new int[]{2, 4, 6} : new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8};
+        int[] slots = modes.size() <= 3 ? new int[]{2, 4, 6} : modes.size() == 4 ? new int[]{1, 3, 5, 7} : new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8};
         for (int i = 0; i < modes.size() && i < slots.length; i++) {
             Mode m = modes.get(i);
             ItemStack it = new ItemStack(m.icon);

@@ -9,8 +9,11 @@ commands:
     description: Minigames. /mg join <tntrun|murder>, /mg leave, /mg stats, /mg top
     aliases: [play, game, games]
   hub:
-    description: Back to the minigames hub
-    aliases: [leave, spawn]
+    description: Go to the network hub
+    aliases: [lobby]
+  leave:
+    description: Leave your game and go back to the minigames lobby
+    aliases: [spawn]
 permissions:
   minigames.admin:
     description: Minigames admin commands

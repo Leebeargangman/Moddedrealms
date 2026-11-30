@@ -4,6 +4,9 @@ title: "MODDEDREALMS"
 subtitle: "Pick a game!"
 # y level of the platform (the world is empty)
 y: 100
+# blocks between the stations, and how far the row is shifted along x (move it clear of other NPCs)
+spacing: 5
+offset: 0
 
 # Game modes, left to right as players see them from spawn.
 # server = name in velocity.toml [servers]; color = a named colour; icon = item for the compass menu;
@@ -33,3 +36,11 @@ modes:
     icon: TNT
     pad: DIAMOND_BLOCK
     skin: steve
+  battles:
+    server: arena
+    name: "BATTLES"
+    pitch: "Trench war with real gun physics"
+    color: red
+    icon: CROSSBOW
+    pad: REDSTONE_BLOCK
+    skin: makena
