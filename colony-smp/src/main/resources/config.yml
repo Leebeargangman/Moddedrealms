@@ -431,6 +431,11 @@ simulation:
   step-budget-ms: 15
   # Most game hours caught up in one go (after a lag spike or a big jump in time).
   max-catch-up-hours: 48
+  # While every member of a colony is offline, the colony rests: nobody ages, gets hungry, falls ill or dies,
+  # and nothing is made or paid. It starts again where it left off when a member comes back online.
+  # Without this a colony lives at full speed around the clock and its people die of old age in about a day.
+  rest-when-away: true
+  rest-after-minutes: 5
   background-production: true
   # Days a building may fail its inspection before it's unregistered.
   invalid-building-grace-days: 2

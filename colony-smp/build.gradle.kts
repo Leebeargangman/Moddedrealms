@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "com.colonysmp"
-version = "2.10.1"
+version = "2.10.2"
 
 repositories {
     mavenCentral()

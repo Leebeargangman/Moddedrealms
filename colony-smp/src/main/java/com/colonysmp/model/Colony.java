@@ -134,6 +134,9 @@ public final class Colony {
     /** The role an invitation (or a let-in) comes with; Resident when not given. */
     public final transient Map<UUID, Role> inviteRoles = new HashMap<>();
     public transient boolean active;
+    /** When a member was last online (0 = not since the server started), and whether the colony is resting now. */
+    public transient long lastMemberOnline;
+    public transient boolean resting;
     public transient long activeSince;
     /** Milliseconds the last background step took (admin performance view). */
     public transient double lastStepMs;

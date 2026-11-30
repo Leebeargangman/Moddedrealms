@@ -86,6 +86,8 @@ public final class Settings {
     // simulation
     public final int stepSeconds, stepBudgetMs;
     public final double maxCatchUpHours;
+    /** A colony whose members are all offline rests (time stands still for it) after this many minutes; negative = never. */
+    public final double restAfterMinutes;
     public final boolean backgroundProduction;
     public final int invalidGraceDays;
 
@@ -347,6 +349,7 @@ public final class Settings {
         stepSeconds = clampI(c.getInt("simulation.step-seconds", 30), 5, 600);
         stepBudgetMs = clampI(c.getInt("simulation.step-budget-ms", 15), 1, 1000);
         maxCatchUpHours = Math.max(1, c.getDouble("simulation.max-catch-up-hours", 48));
+        restAfterMinutes = c.getBoolean("simulation.rest-when-away", true) ? Math.max(0, c.getDouble("simulation.rest-after-minutes", 5)) : -1;
         backgroundProduction = c.getBoolean("simulation.background-production", true);
         invalidGraceDays = Math.max(0, c.getInt("simulation.invalid-building-grace-days", 2));
 

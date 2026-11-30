@@ -503,7 +503,8 @@ public final class NpcManager implements Listener {
         // colonies with players in them get bodies first
         colonies.sort(Comparator.comparingInt((Colony c) -> c.anyMemberOnline() ? 0 : 1));
         for (Colony col : colonies) {
-            boolean active = active(col);
+            // a resting colony has no bodies: nobody is home to need them, and a body would age, starve or be killed
+            boolean active = active(col) && !plugin.sim().resting(col);
             if (active != col.active) {
                 col.active = active;
                 col.activeSince = System.currentTimeMillis();
