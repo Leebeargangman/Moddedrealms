@@ -158,10 +158,34 @@ public final class SimulationEngine {
         cursor = Math.floorMod(cursor + 1, all.size());
     }
 
+    /**
+     * Whether a colony is resting: every member has been offline for a while, so time stands still for it (no
+     * ageing, hunger, illness, wages or deaths) until one of them comes back. Checked every second by the tick.
+     */
+    public boolean resting(Colony c) {
+        double after = plugin.settings().restAfterMinutes;
+        boolean rest;
+        if (after < 0 || c.anyMemberOnline()) {
+            c.lastMemberOnline = System.currentTimeMillis();
+            rest = false;
+        } else {
+            rest = System.currentTimeMillis() - c.lastMemberOnline >= after * 60_000;
+        }
+        if (rest != c.resting) {
+            c.resting = rest;
+            // the time slept through is skipped, not caught up
+            c.lastSim = gameTime(c);
+            c.lastDay = day(c);
+            c.log(ColonyEvent.Type.SIMULATION, day(c), rest ? "Everyone is away: " + c.name + " rests until a member comes back."
+                    : "A member is back: " + c.name + " wakes up.");
+        }
+        return rest;
+    }
+
     /** Advances one colony to the present. */
     public void step(Colony c) {
         long now = gameTime(c);
-        if (c.lastSim < 0 || now < c.lastSim) {
+        if (c.lastSim < 0 || now < c.lastSim || resting(c)) {
             c.lastSim = now;
             return;
         }
@@ -230,6 +254,10 @@ public final class SimulationEngine {
             return;
         }
         if (day <= c.lastDay) return;
+        if (resting(c)) {
+            c.lastDay = day;
+            return;
+        }
         // bring the background up to date first so the day's figures are complete
         step(c);
         int missed = (int) Math.min(3, day - c.lastDay);

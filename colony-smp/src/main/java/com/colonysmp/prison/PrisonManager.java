@@ -162,7 +162,10 @@ public final class PrisonManager implements Listener {
     public void tick() {
         long now = System.currentTimeMillis();
         for (Colony col : plugin.colonies().list()) {
+            boolean resting = plugin.sim().resting(col);
             for (Citizen c : new ArrayList<>(col.citizens.values())) {
+                // time stands still in a resting colony: the downed don't bleed out while everyone is away
+                if (resting && c.downed()) c.downedUntil += 1000;
                 if (!c.downed() || now < c.downedUntil) continue;
                 Npc n = plugin.npcs().npc(c);
                 c.downedUntil = 0;
