@@ -45,6 +45,8 @@ commands:
   genbank:
     description: The Gen Bank (admins - /genbank to set it up)
     aliases: [bank]
+  pvp:
+    description: Turn PvP on or off (/pvp [on|off])
   boxadmin:
     description: Box admin
     permission: box.admin

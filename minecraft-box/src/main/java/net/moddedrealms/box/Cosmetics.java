@@ -65,6 +65,7 @@ final class Cosmetics {
         add("title_gunslinger", Type.TITLE, "Gunslinger", Power.Rarity.EPIC, Material.IRON_HOE, null, NamedTextColor.RED);
         add("title_legend", Type.TITLE, "Legend", Power.Rarity.LEGENDARY, Material.NETHER_STAR, null, NamedTextColor.YELLOW);
         add("title_mythic", Type.TITLE, "Mythic", Power.Rarity.MYTHICAL, Material.DRAGON_EGG, null, NamedTextColor.LIGHT_PURPLE);
+        add("title_storm", Type.TITLE, "Storm Slayer", Power.Rarity.MYTHICAL, Material.WITHER_SKELETON_SKULL, null, NamedTextColor.DARK_PURPLE);
     }
 
     private static void add(String id, Type t, String name, Power.Rarity r, Material icon, Particle p, TextColor c) {
@@ -78,7 +79,13 @@ final class Cosmetics {
         this.plugin = plugin;
     }
 
+    /** Cosmetics you can't buy: only earned. */
+    static boolean earnedOnly(Cos c) {
+        return c.id().equals("title_storm");
+    }
+
     double price(Cos c) {
+        if (earnedOnly(c)) return 0;
         return switch (c.rarity()) {
             case COMMON -> 2_000;
             case RARE -> 50_000;
@@ -112,7 +119,7 @@ final class Cosmetics {
     Cos grantRandom(Player pl) {
         Profile p = plugin.profiles.get(pl);
         List<Cos> pool = new ArrayList<>();
-        for (Cos c : ALL.values()) if (!p.cosmetics.contains(c.id())) for (int i = 0; i < 5 - c.rarity().ordinal(); i++) pool.add(c);
+        for (Cos c : ALL.values()) if (!p.cosmetics.contains(c.id()) && !earnedOnly(c)) for (int i = 0; i < 5 - c.rarity().ordinal(); i++) pool.add(c);
         if (pool.isEmpty()) return null;
         Cos got = pool.get(ThreadLocalRandom.current().nextInt(pool.size()));
         p.cosmetics.add(got.id());

@@ -225,7 +225,7 @@ final class Crates {
             default -> {
                 Power.Rarity want = Power.Rarity.valueOf(k[1]);
                 List<Cosmetics.Cos> pool = new ArrayList<>();
-                for (Cosmetics.Cos c : Cosmetics.ALL.values()) if (c.rarity() == want && !pr.cosmetics.contains(c.id())) pool.add(c);
+                for (Cosmetics.Cos c : Cosmetics.ALL.values()) if (c.rarity() == want && !pr.cosmetics.contains(c.id()) && !Cosmetics.earnedOnly(c)) pool.add(c);
                 if (pool.isEmpty()) {
                     double v = plugin.econ.rankCost(Math.min(plugin.econ.maxRank, pr.rank + 1));
                     pr.add(v);

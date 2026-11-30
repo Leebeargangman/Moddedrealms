@@ -76,6 +76,8 @@ final class Profile {
     double bank; // money in the Gen Bank
     boolean autoBank; // gen income goes straight to the bank
     double robbedLoss; // lost in heists while away (told on next join)
+    boolean pvp; // opted into PvP (/pvp), or got put in it for attacking someone
+    long pvpCombat; // last PvP hit, given or taken (ms)
     final List<Gen> gens = new ArrayList<>();
     final List<Worker> workers = new ArrayList<>();
 
@@ -144,6 +146,7 @@ final class Profile {
         s.set("bank", bank);
         s.set("auto-bank", autoBank);
         s.set("robbed-loss", robbedLoss);
+        s.set("pvp", pvp);
         List<String> g = new ArrayList<>();
         for (Gen x : gens) g.add(x.x + "," + x.y + "," + x.z + "," + x.tier + "," + x.stored);
         s.set("gens", g);
@@ -192,6 +195,7 @@ final class Profile {
         p.bank = s.getDouble("bank");
         p.autoBank = s.getBoolean("auto-bank");
         p.robbedLoss = s.getDouble("robbed-loss");
+        p.pvp = s.getBoolean("pvp");
         for (String line : s.getStringList("gens")) {
             String[] c = line.split(",");
             try {

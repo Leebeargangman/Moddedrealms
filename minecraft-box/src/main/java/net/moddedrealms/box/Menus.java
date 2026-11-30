@@ -380,11 +380,14 @@ final class Menus {
             boolean owned = p.cosmetics.contains(cos.id());
             boolean on = cos.equals(plugin.cosmetics.equipped(p, type));
             double price = plugin.cosmetics.price(cos);
+            boolean earned = Cosmetics.earnedOnly(cos);
             ItemStack it = item(cos.icon(), t(cos.name(), cos.color()).decorate(TextDecoration.BOLD),
                     List.of(t(cos.rarity().label, cos.rarity().color),
-                            owned ? t(on ? "EQUIPPED - click to take off" : "Click to equip", on ? NamedTextColor.GOLD : NamedTextColor.YELLOW) : price(p, price)));
+                            owned ? t(on ? "EQUIPPED - click to take off" : "Click to equip", on ? NamedTextColor.GOLD : NamedTextColor.YELLOW)
+                                    : earned ? t("Only for the best fighter against the Wither Storm", NamedTextColor.DARK_PURPLE) : price(p, price)));
             if (on) it.editMeta(mm -> mm.setEnchantmentGlintOverride(true));
             set(m, slot++, it, c -> {
+                if (!owned && earned) return;
                 if (!owned) {
                     if (!buy(pl, p, price)) return;
                     p.cosmetics.add(cos.id());

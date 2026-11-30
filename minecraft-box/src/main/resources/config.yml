@@ -34,3 +34,7 @@ resource-pack:
   url: "https://raw.githubusercontent.com/Leebeargangman/Moddedrealms/fec8553cacae0eccbd307654bd0cfe210d51087d/minecraft-box/resourcepack/hosted/box-9245432f65.zip"
   sha1: "9245432f6510cb4cd3cd791f4e6936a1d0b817e9"
   prompt: "<gold>The Box pack shows machines and vehicles as real models. (Optional!)"
+wither-storm:
+  every-minutes: 40       # how often the Wither Storm rises over spawn (the first time after 5/8 of this)
+  base-health: 900
+  health-per-player: 350

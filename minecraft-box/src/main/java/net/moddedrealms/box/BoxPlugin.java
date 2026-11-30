@@ -71,6 +71,7 @@ public final class BoxPlugin extends JavaPlugin {
     GenBank bank;
     Rifts rifts;
     DGear dgear;
+    WitherStorm storm;
     NamespacedKey dmobKey;
     AntiCheat antiCheat;
     Perms perms;
@@ -112,6 +113,7 @@ public final class BoxPlugin extends JavaPlugin {
         bank = new GenBank(this);
         rifts = new Rifts(this);
         dgear = new DGear(this);
+        storm = new WitherStorm(this);
         antiCheat = new AntiCheat(this);
         perms = new Perms(this);
         world = Bukkit.getWorld("box");
@@ -168,6 +170,7 @@ public final class BoxPlugin extends JavaPlugin {
             dungeon.second(ticks / 20);
             bosses.second();
             rifts.second();
+            storm.second();
             bank.second(ticks / 20);
             for (Player p : dungeon.world.getPlayers()) dgear.second(p);
         }, 40, 20);
@@ -179,6 +182,7 @@ public final class BoxPlugin extends JavaPlugin {
             machines.tick();
             vehicles.tick();
             rifts.tick();
+            storm.tick();
             if (ticks % 100 == 0) models.refreshBedrock();
             powers.tick(ticks);
             clones.tick();
@@ -206,6 +210,7 @@ public final class BoxPlugin extends JavaPlugin {
             pr.lastSeen = now;
             plots.ownerOffline(world, pr);
         }
+        if (storm != null) storm.shutdown();
         if (vehicles != null) vehicles.shutdown();
         if (rifts != null) rifts.shutdown();
         if (bank != null) bank.shutdown();
@@ -247,6 +252,7 @@ public final class BoxPlugin extends JavaPlugin {
         listName(pl);
         powers.hideFrom(pl);
         golem.join(pl);
+        storm.join(pl);
         clones.online(pl);
         machines.online(pl, p);
         models.joined(pl);
@@ -292,7 +298,8 @@ public final class BoxPlugin extends JavaPlugin {
 
     void listName(Player pl) {
         Profile p = profiles.get(pl);
-        pl.playerListName(perms.prefix(pl).append(cosmetics.title(p)).append(Component.text("[" + p.rank + "] ", NamedTextColor.LIGHT_PURPLE))
+        pl.playerListName(perms.prefix(pl).append(p.pvp ? Component.text("⚔ ", NamedTextColor.RED) : Component.empty()).append(cosmetics.title(p))
+                .append(Component.text("[" + p.rank + "] ", NamedTextColor.LIGHT_PURPLE))
                 .append(Component.text(pl.getName(), NamedTextColor.WHITE)));
     }
 
@@ -301,6 +308,48 @@ public final class BoxPlugin extends JavaPlugin {
     /** In the Battle Pit, the only place players (and their clones) can hurt each other. */
     boolean inPit(Location l) {
         return l.getWorld() == world && Math.hypot(l.getX() - Spawn.PIT_X - 0.5, l.getZ() - Spawn.PIT_Z - 0.5) <= Spawn.PIT_R;
+    }
+
+    // ---------------------------------------------------------------- /pvp
+
+    /** Both opted into PvP (or were put in it), both in the Box world. */
+    boolean pvpOk(Player a, Player b) {
+        return a != null && b != null && a != b && a.getWorld() == world && b.getWorld() == world && profiles.get(a).pvp && profiles.get(b).pvp;
+    }
+
+    /** Someone not in PvP went for another player (or their clone or pet): now they are. */
+    void flagPvp(Player p, String why) {
+        Profile pr = profiles.get(p);
+        pr.pvpCombat = System.currentTimeMillis();
+        if (pr.pvp) return;
+        pr.pvp = true;
+        listName(p);
+        p.sendMessage(Component.text("⚔ You " + why + ", so you're in PvP now: other PvP players can attack you anywhere in Box. "
+                + "/pvp off once you've been out of fights for 30 seconds.", NamedTextColor.RED));
+        p.playSound(p.getLocation(), Sound.ITEM_SHIELD_BREAK, 0.8f, 0.8f);
+    }
+
+    void combat(Player... ps) {
+        for (Player p : ps) if (p != null) profiles.get(p).pvpCombat = System.currentTimeMillis();
+    }
+
+    private void pvpCommand(Player pl, String[] args) {
+        Profile p = profiles.get(pl);
+        boolean want = args.length > 0 ? args[0].equalsIgnoreCase("on") : !p.pvp;
+        if (want == p.pvp) {
+            pl.sendMessage(Component.text("PvP is already " + (p.pvp ? "ON" : "OFF") + " for you.", NamedTextColor.GRAY));
+            return;
+        }
+        long since = System.currentTimeMillis() - p.pvpCombat;
+        if (!want && since < 30_000) {
+            deny(pl, "You were in a fight " + since / 1000 + "s ago - wait " + (30 - since / 1000) + "s more");
+            return;
+        }
+        p.pvp = want;
+        listName(pl);
+        pl.sendMessage(want ? Component.text("⚔ PvP ON: you can fight other PvP players anywhere in Box, and they can fight you. "
+                + "Players without PvP are protected - and if you hit them, nothing happens.", NamedTextColor.RED)
+                : Component.text("PvP OFF: nobody can hurt you outside the Battle Pit (and bank heists).", NamedTextColor.GREEN));
     }
 
     /** Somewhere players may be: the shared spawn, Frostpeak, or the plots. */
@@ -316,12 +365,13 @@ public final class BoxPlugin extends JavaPlugin {
         if (dungeon != null && dungeon.isDungeon(t.getWorld())) // down there it's everyone against the dungeon
             return !(t instanceof Player) && !clones.isClone(t) && (dungeon.isMob(t) || bosses.isBoss(t) || t instanceof org.bukkit.entity.Monster);
         if (golem.is(t)) return true;
+        if (storm.is(t)) return true;
         if (t instanceof Player tp) return tp.getGameMode() == GameMode.SURVIVAL
-                && ((inPit(tp.getLocation()) && inPit(by.getLocation())) || bank.heistFight(tp.getLocation(), by.getLocation()));
+                && ((inPit(tp.getLocation()) && inPit(by.getLocation())) || bank.heistFight(tp.getLocation(), by.getLocation()) || pvpOk(by, tp));
         if (bank.isGuard(t)) return bank.robber != null;
         if (clones.isClone(t)) {
             Player owner = clones.ownerOf(t);
-            return owner != by && inPit(t.getLocation()) && inPit(by.getLocation());
+            return owner != by && ((inPit(t.getLocation()) && inPit(by.getLocation())) || (owner != null && pvpOk(by, owner)));
         }
         return false;
     }
@@ -331,8 +381,9 @@ public final class BoxPlugin extends JavaPlugin {
         java.util.List<org.bukkit.entity.LivingEntity> out = new ArrayList<>();
         for (org.bukkit.entity.Entity e : c.getWorld().getNearbyEntities(c, r, r, r)) {
             if (!(e instanceof org.bukkit.entity.LivingEntity le)) continue;
-            if (le.getLocation().distanceSquared(c) > r * r && !golem.is(le)) continue;
+            if (le.getLocation().distanceSquared(c) > r * r && !golem.is(le) && !storm.is(le)) continue;
             if (golem.is(le) && le.getLocation().distanceSquared(c) > (r + 3) * (r + 3)) continue; // it's big
+            if (storm.is(le) && le.getLocation().distanceSquared(c) > (r + 8) * (r + 8)) continue; // it's huge
             if (canTarget(by, le)) out.add(le);
         }
         out.sort(java.util.Comparator.comparingDouble(e -> e.getLocation().distanceSquared(c)));
@@ -523,6 +574,8 @@ public final class BoxPlugin extends JavaPlugin {
                             : Component.text(Power.byId(p.power).label, Power.byId(p.power).color)),
                     Component.text("Clones ", NamedTextColor.GRAY).append(Component.text(clones.count(pl) + "/" + clones.max(p), NamedTextColor.AQUA)),
                     Component.text("Golem ", NamedTextColor.GRAY).append(Component.text(golemLine, golem.alive() ? NamedTextColor.RED : NamedTextColor.GOLD)),
+                    Component.text("Storm ", NamedTextColor.GRAY).append(Component.text(storm.sidebar(), storm.alive() ? NamedTextColor.DARK_PURPLE : NamedTextColor.LIGHT_PURPLE)),
+                    Component.text("PvP ", NamedTextColor.GRAY).append(p.pvp ? Component.text("ON ⚔", NamedTextColor.RED) : Component.text("off (/pvp)", NamedTextColor.DARK_GRAY)),
                     Component.text("Online ", NamedTextColor.GRAY).append(Component.text(Bukkit.getOnlinePlayers().size(), NamedTextColor.WHITE)),
                     Component.text("/hub for more games", NamedTextColor.DARK_GRAY),
             };
@@ -554,6 +607,7 @@ public final class BoxPlugin extends JavaPlugin {
             case "workers" -> menus.workers(pl);
             case "powers" -> menus.powers(pl);
             case "garage" -> menus.garage(pl);
+            case "pvp" -> pvpCommand(pl, args);
             case "genbank" -> {
                 return bank.command(sender, args);
             }
@@ -615,7 +669,7 @@ public final class BoxPlugin extends JavaPlugin {
 
     private boolean admin(CommandSender s, String[] a) {
         if (a.length == 0) {
-            s.sendMessage("/boxadmin give <player> <amount> | setrank <player> <rank> | orbs <player> <n> | power <player> <power> | golem | resetmines | rebuild | reload | save");
+            s.sendMessage("/boxadmin give <player> <amount> | setrank <player> <rank> | orbs <player> <n> | power <player> <power> | golem | storm | resetmines | rebuild | reload | save");
             return true;
         }
         switch (a[0].toLowerCase()) {
@@ -655,6 +709,10 @@ public final class BoxPlugin extends JavaPlugin {
                     powers.resetCooldowns(pl);
                 } else p.power = pw.name();
                 s.sendMessage(p.name + " now has " + pw.label);
+            }
+            case "storm" -> {
+                storm.spawnNow();
+                s.sendMessage("The Wither Storm has risen.");
             }
             case "golem" -> {
                 golem.spawnNow();

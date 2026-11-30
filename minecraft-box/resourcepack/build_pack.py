@@ -12,13 +12,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SPEC = os.path.join(HERE, "..", "src", "main", "resources", "box-models.json")
 OUT = os.path.join(HERE, "hosted")
 
-def texture(material):
-    return "minecraft:block/" + material.lower()
+def texture(part):
+    return part.get("t") or "minecraft:block/" + part["m"].lower()
 
 def elements(parts, shift=(0, 0, 0)):
     tex, out = {}, []
     for p in parts:
-        t = tex.setdefault(p["m"], str(len(tex)))
+        t = tex.setdefault(texture(p), str(len(tex)))
         frm = [round(p["from"][i] + shift[i], 3) for i in range(3)]
         to = [round(p["to"][i] + shift[i], 3) for i in range(3)]
         for v in frm + to:
@@ -26,7 +26,7 @@ def elements(parts, shift=(0, 0, 0)):
                 sys.exit(f"cuboid outside -16..32 after shift: {p} -> {frm} {to}")
         face = {"uv": [0, 0, 16, 16], "texture": "#" + t}
         out.append({"from": frm, "to": to, "faces": {f: dict(face) for f in ("north", "east", "south", "west", "up", "down")}})
-    textures = {k: texture(m) for m, k in tex.items()}
+    textures = {k: path for path, k in tex.items()}
     textures["particle"] = textures[next(iter(textures))] if textures else "minecraft:block/stone"
     return {"textures": textures, "elements": out}
 
@@ -38,8 +38,8 @@ def main():
                                             "min_format": 75, "max_format": 99}}, indent=1),
     }
     for mid, m in spec.items():
-        if mid.startswith("_"):
-            continue
+        if mid.startswith("_") or "pack" in m:
+            continue  # variants reuse another model's item model
         models = {mid: elements(m["parts"])}
         if "anim" in m:
             px, py, pz = m["anim"]["pivot"]

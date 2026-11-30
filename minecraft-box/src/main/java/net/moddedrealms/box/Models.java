@@ -53,7 +53,7 @@ final class Models {
     }
 
     static final class Def {
-        String id;
+        String id, pack; // pack: the item model it uses (variants share one)
         float scale = 1;
         final List<Cuboid> parts = new ArrayList<>();
         final List<Cuboid> anim = new ArrayList<>();
@@ -106,8 +106,14 @@ final class Models {
             for (String id : root.keySet()) {
                 if (id.startsWith("_")) continue;
                 JsonObject o = root.getAsJsonObject(id);
+                if (o.has("copy")) { // a bigger or smaller copy of another model
+                    JsonObject base = root.getAsJsonObject(o.get("copy").getAsString()).deepCopy();
+                    for (String k : o.keySet()) base.add(k, o.get(k));
+                    o = base;
+                }
                 Def d = new Def();
                 d.id = id;
+                d.pack = o.has("pack") ? o.get("pack").getAsString() : id;
                 d.scale = o.has("scale") ? o.get("scale").getAsFloat() : 1;
                 read(o.getAsJsonArray("parts"), d.parts);
                 if (o.has("anim")) {
@@ -155,13 +161,13 @@ final class Models {
         float s = d.scale;
         in.packBase = at.getWorld().spawn(at, ItemDisplay.class, e -> {
             prep(e);
-            e.setItemStack(modelItem(id));
+            e.setItemStack(modelItem(d.pack));
             e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
             e.setTransformation(new Transformation(new Vector3f(0, 0.5f * s, 0), new AxisAngle4f(), new Vector3f(s, s, s), new AxisAngle4f()));
         });
         if (!d.anim.isEmpty()) in.packAnim = at.getWorld().spawn(at, ItemDisplay.class, e -> {
             prep(e);
-            e.setItemStack(modelItem(id + "_anim"));
+            e.setItemStack(modelItem(d.pack + "_anim"));
             e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
         });
         for (Cuboid c : d.parts) in.fbBase.add(at.getWorld().spawn(at, BlockDisplay.class, e -> {

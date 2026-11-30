@@ -317,6 +317,13 @@ final class Listeners implements Listener {
         return null;
     }
 
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void debugDamage(EntityDamageEvent e) {
+        if (Boolean.getBoolean("box.debugdamage") && e.getEntity() instanceof Player)
+            plugin.getLogger().info("DMG " + e.getEntity().getName() + " cause=" + e.getCause() + " dmg=" + e.getDamage() + " final=" + e.getFinalDamage()
+                    + " cancelled=" + e.isCancelled() + " by=" + (e instanceof EntityDamageByEntityEvent d ? d.getDamager().getName() : "-"));
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onDamage(EntityDamageEvent e) {
         Entity v = e.getEntity();
@@ -329,7 +336,11 @@ final class Listeners implements Listener {
         if (plugin.clones.isClone(v)) {
             e.setCancelled(true);
             Player by = source(damager);
+            Player cloneOwner = plugin.clones.ownerOf(v);
+            if (by != null && cloneOwner != null && cloneOwner != by && v.getWorld() == plugin.world && !plugin.inPit(v.getLocation()) && !plugin.hurting())
+                plugin.flagPvp(by, "attacked " + cloneOwner.getName() + "'s clone");
             if (by != null && plugin.canTarget(by, (LivingEntity) v)) {
+                plugin.combat(by, cloneOwner);
                 if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.use(by, by.isSneaking() ? 3 : 2);
                 plugin.clones.damage(v, plugin.powers.dealing(by, (LivingEntity) v, e.getDamage()), by);
             }
@@ -353,6 +364,18 @@ final class Listeners implements Listener {
             if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.use(by, by.isSneaking() ? 3 : 2);
             e.setDamage(plugin.powers.dealing(by, (LivingEntity) v, e.getDamage()) / plugin.golem.armor());
             plugin.golem.hit(by, e.getFinalDamage());
+            return;
+        }
+        if (plugin.storm.is(v)) {
+            e.setCancelled(false);
+            Player by = source(damager);
+            if (by == null) {
+                e.setCancelled(true);
+                return;
+            }
+            if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.use(by, by.isSneaking() ? 3 : 2);
+            e.setDamage(plugin.powers.dealing(by, (LivingEntity) v, e.getDamage()) / plugin.storm.armor());
+            plugin.storm.hit(by, e.getFinalDamage());
             return;
         }
         if (plugin.bank.isGuard(v)) {
@@ -385,8 +408,12 @@ final class Listeners implements Listener {
                 if (by != null) plugin.bosses.hit(v, by, e.getFinalDamage());
                 return;
             }
-            // summons (wolves) and the like: only other players' things in the Pit
-            if (owner != null && (by == owner || (by != null && !(plugin.inPit(v.getLocation()) && plugin.inPit(by.getLocation()))))) e.setCancelled(true);
+            // summons (wolves) and the like: other players' things only in the Pit, or between PvP players
+            if (owner != null && by != null && by != owner && !(plugin.inPit(v.getLocation()) && plugin.inPit(by.getLocation()))) {
+                if (!plugin.hurting()) plugin.flagPvp(by, "attacked " + owner.getName() + "'s " + Dungeon.nice(v.getType()).toLowerCase());
+                if (!plugin.pvpOk(by, owner)) e.setCancelled(true);
+                else plugin.combat(by, owner);
+            } else if (owner != null && by == owner) e.setCancelled(true);
             return;
         }
         if (e.getCause() == EntityDamageEvent.DamageCause.VOID) {
@@ -418,21 +445,27 @@ final class Listeners implements Listener {
             plugin.medical.damaged(e, victim, damager);
             return;
         }
-        if (damager != null && plugin.golem.is(damager)) {
-            // the golem's slams and ore rain: fine anywhere
+        if (damager != null && (plugin.golem.is(damager) || plugin.storm.isStorm(damager))) {
+            // the golem's slams and ore rain, the storm's skulls and beams: fine anywhere
         } else if (attacker != null) {
             if (attacker == victim) {
                 e.setCancelled(true);
                 return;
             }
-            if (!(plugin.inPit(victim.getLocation()) && plugin.inPit(attacker.getLocation())) && !plugin.bank.heistFight(victim.getLocation(), attacker.getLocation())) {
-                e.setCancelled(true);
-                attacker.sendActionBar(Component.text("PvP is only in the Battle Pit (north of the Ore Golem)", NamedTextColor.RED));
-                return;
+            boolean zone = (plugin.inPit(victim.getLocation()) && plugin.inPit(attacker.getLocation())) || plugin.bank.heistFight(victim.getLocation(), attacker.getLocation());
+            if (!zone) {
+                // anyone not in /pvp who goes for another player is put in PvP; players not in PvP can't be hurt
+                if (!plugin.hurting()) plugin.flagPvp(attacker, "attacked " + victim.getName());
+                if (!plugin.pvpOk(attacker, victim)) {
+                    e.setCancelled(true);
+                    attacker.sendActionBar(Component.text(victim.getName() + " isn't in PvP, so they're protected (fight in the Battle Pit, or both use /pvp)", NamedTextColor.RED));
+                    return;
+                }
             }
+            plugin.combat(attacker, victim);
             if (damager == attacker && !plugin.hurting() && plugin.isTagged(attacker.getInventory().getItemInMainHand(), "power")) plugin.powers.use(attacker, attacker.isSneaking() ? 3 : 2);
             e.setDamage(plugin.powers.dealing(attacker, victim, e.getDamage()));
-        } else if (!plugin.inPit(victim.getLocation()) && !(plugin.golem.alive() && plugin.golem.entity().getLocation().distanceSquared(victim.getLocation()) < 30 * 30)) {
+        } else if (!plugin.inPit(victim.getLocation()) && !plugin.storm.alive() && !(plugin.golem.alive() && plugin.golem.entity().getLocation().distanceSquared(victim.getLocation()) < 30 * 30)) {
             e.setCancelled(true); // no stray damage outside the fighting areas
             return;
         }
@@ -464,7 +497,7 @@ final class Listeners implements Listener {
         plugin.rifts.died(victim);
         plugin.dungeon.died(victim);
         Player killer = victim.getKiller();
-        if (killer == null || killer == victim || !plugin.inPit(victim.getLocation())) return;
+        if (killer == null || killer == victim || !(plugin.inPit(victim.getLocation()) || plugin.pvpOk(killer, victim))) return;
         Profile vp = plugin.profiles.get(victim), kp = plugin.profiles.get(killer);
         double steal = Math.min(vp.balance * plugin.econ.killShare, plugin.econ.rankCost(Math.min(plugin.econ.maxRank, kp.rank + 1)));
         if (steal > 0) {

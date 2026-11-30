@@ -78,6 +78,18 @@ seconds, and your own plot with gens and workers that keep earning.
   straight in. Rank 8+ can buy a Vault Drill and rob it: 90 s drilling inside the bank while Bank Guards come and
   anyone inside can fight; success takes 5% of the vault (max 4x the robber's next rank cost) from depositors,
   failure costs the drill and a 2% fine. One heist per 30 min.
+- **The Wither Storm** (1.4.0): every 40 min a giant three-headed wither of blocks with a command block heart rises
+  over spawn and grows through 3 stages (bigger, tougher, more attacks). Tractor beams drag players up into it and
+  tear blocks out of the mines to heal it (the mines refill); its heads spit wither skulls; at 2/3 and 1/3 health it
+  staggers low with its core exposed (double damage). It escapes after 8 minutes. Rewards by damage share: money,
+  Power Orbs, Epic keys, and for the top fighter a Legendary key and the Mythical title [Storm Slayer] (can't be
+  bought). Admins: `/boxadmin storm`, target it with `@e[tag=box_storm]`. Drawn with the model system; the part you
+  hit is an invisible giant mannequin (Box runs on Peaceful, which removes real withers).
+- **/pvp** (1.4.0): `/pvp` (or `/pvp on|off`) lets you fight other PvP players anywhere in Box; players without it
+  can't be hurt by anyone. A player not in PvP who attacks another player, or another player's clone or pet, is put
+  in PvP. You can't turn it off within 30 s of a fight. A PvP knockout takes 2% of the victim's money, like the
+  Battle Pit. The Battle Pit and bank heists stay open to everyone; the dungeon stays co-op. ⚔ in the tab list
+  and the sidebar show who's in PvP.
 - **Anticheat**: while a power moves a player (dash, teleport, launch, growing) they're briefly exempt from
   ModdedrealmsGuard and Vulcan's flags; power/gun/clone damage isn't a melee hit, so reach checks don't see it.
   Everything else stays checked.
@@ -92,8 +104,8 @@ seconds, and your own plot with gens and workers that keep earning.
   many as you can afford), Workers, My Plot. The nether star (slot 9) opens the same menu; `/box` too.
 - Sidebar with money, rank, next rank cost, gens, miners and the King. Money shows as 2.47M, 165.8B ...
 
-Commands: `/box /shop /rankup /workers /powers /cosmetics /garage /genbank /dungeon /plot /spawn /bal /pay /baltop`, `/hub` (proxy) for other games.
-Admin (`box.admin`): `/boxadmin give|setrank|orbs|power|golem|resetmines|rebuild|reload|save`. Console
+Commands: `/box /shop /rankup /workers /powers /cosmetics /garage /genbank /pvp /dungeon /plot /spawn /bal /pay /baltop`, `/hub` (proxy) for other games.
+Admin (`box.admin`): `/boxadmin give|setrank|orbs|power|golem|storm|resetmines|rebuild|reload|save`. Console
 commands can be appended to `plugins/ModdedrealmsBox/console.in` (run once a second). All prices are in `config.yml`.
 
 Data: `players.yml` (saved every minute and on stop), `world.yml`. The world `box` is made by the plugin.
