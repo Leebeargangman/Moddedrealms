@@ -78,6 +78,8 @@ final class Profile {
     double robbedLoss; // lost in heists while away (told on next join)
     boolean pvp; // opted into PvP (/pvp), or got put in it for attacking someone
     long pvpCombat; // last PvP hit, given or taken (ms)
+    int stormKills; // Wither Storms helped defeat (5%+ of the damage, or the top fighter)
+    double stormDamage; // all-time damage to Wither Storms
     final List<Gen> gens = new ArrayList<>();
     final List<Worker> workers = new ArrayList<>();
 
@@ -147,6 +149,8 @@ final class Profile {
         s.set("auto-bank", autoBank);
         s.set("robbed-loss", robbedLoss);
         s.set("pvp", pvp);
+        s.set("storm-kills", stormKills);
+        s.set("storm-damage", stormDamage);
         List<String> g = new ArrayList<>();
         for (Gen x : gens) g.add(x.x + "," + x.y + "," + x.z + "," + x.tier + "," + x.stored);
         s.set("gens", g);
@@ -196,6 +200,8 @@ final class Profile {
         p.autoBank = s.getBoolean("auto-bank");
         p.robbedLoss = s.getDouble("robbed-loss");
         p.pvp = s.getBoolean("pvp");
+        p.stormKills = s.getInt("storm-kills");
+        p.stormDamage = s.getDouble("storm-damage");
         for (String line : s.getStringList("gens")) {
             String[] c = line.split(",");
             try {

@@ -85,6 +85,10 @@ seconds, and your own plot with gens and workers that keep earning.
   Power Orbs, Epic keys, and for the top fighter a Legendary key and the Mythical title [Storm Slayer] (can't be
   bought). Admins: `/boxadmin storm`, target it with `@e[tag=box_storm]`. Drawn with the model system; the part you
   hit is an invisible giant mannequin (Box runs on Peaceful, which removes real withers).
+  Fair to fight (1.4.1): it rises over the north side and keeps 32 blocks from the spawn plaza, where it can't
+  target or hurt anyone; you have 15 s of grace after joining or respawning (until you attack it); beams warn for
+  1.5 s and hitting the storm breaks you free; skulls are slow enough to dodge and do 2 + stage damage.
+  **Wither Storm Slayers** board at spawn and `/stormtop`: storms helped defeat (5%+ of the damage) and damage.
 - **/pvp** (1.4.0): `/pvp` (or `/pvp on|off`) lets you fight other PvP players anywhere in Box; players without it
   can't be hurt by anyone. A player not in PvP who attacks another player, or another player's clone or pet, is put
   in PvP. You can't turn it off within 30 s of a fight. A PvP knockout takes 2% of the victim's money, like the
@@ -104,7 +108,7 @@ seconds, and your own plot with gens and workers that keep earning.
   many as you can afford), Workers, My Plot. The nether star (slot 9) opens the same menu; `/box` too.
 - Sidebar with money, rank, next rank cost, gens, miners and the King. Money shows as 2.47M, 165.8B ...
 
-Commands: `/box /shop /rankup /workers /powers /cosmetics /garage /genbank /pvp /dungeon /plot /spawn /bal /pay /baltop`, `/hub` (proxy) for other games.
+Commands: `/box /shop /rankup /workers /powers /cosmetics /garage /genbank /pvp /stormtop /dungeon /plot /spawn /bal /pay /baltop`, `/hub` (proxy) for other games.
 Admin (`box.admin`): `/boxadmin give|setrank|orbs|power|golem|storm|resetmines|rebuild|reload|save`. Console
 commands can be appended to `plugins/ModdedrealmsBox/console.in` (run once a second). All prices are in `config.yml`.
 

@@ -47,6 +47,9 @@ commands:
     aliases: [bank]
   pvp:
     description: Turn PvP on or off (/pvp [on|off])
+  stormtop:
+    description: The Wither Storm Slayers leaderboard
+    aliases: [storms, stormboard]
   boxadmin:
     description: Box admin
     permission: box.admin

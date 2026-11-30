@@ -56,7 +56,11 @@ final class WitherStorm {
     private boolean warned;
     private final Map<UUID, Double> damage = new HashMap<>();
     private final List<UUID> beamed = new ArrayList<>();
-    private long beamUntil;
+    private long beamUntil, beamStart;
+    /** No storm damage for a while after joining or respawning (until you attack it). */
+    private final Map<UUID, Long> grace = new HashMap<>();
+    static final double SAFE = 16, KEEP_AWAY = 32; // the plaza is safe; the storm stays this far from it
+    static final double HOME_X = 0.5, HOME_Z = -20.5; // it rises over the north side, by the Battle Pit
 
     WitherStorm(BoxPlugin plugin) {
         this.plugin = plugin;
@@ -104,11 +108,13 @@ final class WitherStorm {
         staggers = 0;
         tick = 0;
         spawnedAt = System.currentTimeMillis();
-        pos = new Location(plugin.world, 0.5, BoxPlugin.GROUND + 22, 0.5);
+        pos = new Location(plugin.world, HOME_X, BoxPlugin.GROUND + 22, HOME_Z);
         hitbox = plugin.world.spawn(pos, Mannequin.class, m -> {
             m.setPersistent(false);
             m.getPersistentDataContainer().set(plugin.tag, PersistentDataType.STRING, "storm");
             m.addScoreboardTag("box_storm"); // so admins can target it: @e[tag=box_storm]
+            m.customName(Component.text("the Wither Storm", NamedTextColor.DARK_PURPLE)); // for death messages
+            m.setCustomNameVisible(false);
             m.setInvisible(true);
             m.setGravity(false);
             m.setImmovable(true);
@@ -153,13 +159,34 @@ final class WitherStorm {
     }
 
     void hit(Player by, double amount) {
-        if (by != null) damage.merge(by.getUniqueId(), amount, Double::sum);
+        if (by == null) return;
+        damage.merge(by.getUniqueId(), amount, Double::sum);
+        grace.remove(by.getUniqueId()); // fighting it ends your grace...
+        if (beamed.remove(by.getUniqueId())) by.sendActionBar(Component.text("You broke free of the beam!", NamedTextColor.GREEN)); // ...and breaks a beam
+    }
+
+    /** Somewhere the storm leaves you alone: the spawn plaza. */
+    static boolean safe(Location l) {
+        return Math.hypot(l.getX() - 0.5, l.getZ() - Spawn.SPAWN_Z - 0.5) < SAFE;
+    }
+
+    /** Joined or respawned: 15 s before the storm can hurt you. */
+    void protect(Player p) {
+        grace.put(p.getUniqueId(), System.currentTimeMillis() + 15_000);
+    }
+
+    /** Can the storm hurt this player right now? */
+    boolean canHurt(Player p) {
+        if (safe(p.getLocation()) || plugin.medical.isDowned(p)) return false;
+        Long g = grace.get(p.getUniqueId());
+        return g == null || g < System.currentTimeMillis();
     }
 
     private List<Player> targets(double r) {
         List<Player> out = new ArrayList<>();
         for (Player p : plugin.world.getPlayers())
-            if (p.getGameMode() == GameMode.SURVIVAL && p.getLocation().distanceSquared(pos) < r * r && Math.abs(p.getLocation().getX()) < 110 && Math.abs(p.getLocation().getZ()) < 110) out.add(p);
+            if (p.getGameMode() == GameMode.SURVIVAL && canHurt(p) && p.getLocation().distanceSquared(pos) < r * r
+                    && Math.abs(p.getLocation().getX()) < 110 && Math.abs(p.getLocation().getZ()) < 110) out.add(p);
         return out;
     }
 
@@ -179,7 +206,15 @@ final class WitherStorm {
             }
         }
         boolean staggered = System.currentTimeMillis() < coreUntil;
-        Location goal = t == null ? new Location(plugin.world, 0.5, 0, 0.5) : t.getLocation().clone();
+        Location goal = t == null ? new Location(plugin.world, HOME_X, 0, HOME_Z) : t.getLocation().clone();
+        // never over the spawn plaza
+        Vector fromSpawn = new Vector(goal.getX() - 0.5, 0, goal.getZ() - Spawn.SPAWN_Z - 0.5);
+        if (fromSpawn.length() < KEEP_AWAY) {
+            if (fromSpawn.lengthSquared() < 0.01) fromSpawn = new Vector(0, 0, -1);
+            Vector out = fromSpawn.normalize().multiply(KEEP_AWAY);
+            goal.setX(0.5 + out.getX());
+            goal.setZ(Spawn.SPAWN_Z + 0.5 + out.getZ());
+        }
         goal.setY(BoxPlugin.GROUND + (staggered ? 4 : 16 + stage * 3));
         Vector step = goal.toVector().subtract(pos.toVector());
         double len = step.length();
@@ -192,10 +227,20 @@ final class WitherStorm {
         plugin.models.move(model, pos);
         plugin.models.animate(model, 1);
         placeHitbox();
-        // tractor beams
-        if (System.currentTimeMillis() < beamUntil) for (UUID id : beamed) {
+        // tractor beams: 1.5 s of warning (a thin line), then the pull
+        long nowMs = System.currentTimeMillis();
+        boolean warning = nowMs < beamStart;
+        if (nowMs < beamUntil) for (UUID id : new ArrayList<>(beamed)) {
             Player p = Bukkit.getPlayer(id);
-            if (p == null || p.getWorld() != plugin.world) continue;
+            if (p == null || p.getWorld() != plugin.world || !canHurt(p)) continue;
+            if (warning) {
+                Location head = pos.clone().add(0, scale() * 1.3, 0);
+                Vector line = head.toVector().subtract(p.getLocation().toVector());
+                double d = line.length();
+                if (tick % 3 == 0) for (double s = 0; s < d; s += 2.5)
+                    plugin.world.spawnParticle(Particle.WITCH, p.getLocation().add(0, 1, 0).add(line.clone().multiply(s / d)), 1, 0, 0, 0, 0);
+                continue;
+            }
             Location head = pos.clone().add(0, scale() * 1.3, 0);
             Vector pull = head.toVector().subtract(p.getLocation().toVector());
             double d = pull.length();
@@ -203,11 +248,11 @@ final class WitherStorm {
             if (tick % 2 == 0) for (double s = 0; s < d; s += 1.2)
                 plugin.world.spawnParticle(Particle.DUST, p.getLocation().add(0, 1, 0).add(pull.clone().multiply(s / d)), 1, 0.1, 0.1, 0.1,
                         new Particle.DustOptions(Color.fromRGB(150, 40, 220), 1.6f));
-            if (d > 3) {
+            if (d > 6) { // pulled in, but not all the way up: there's time to hit back
                 plugin.antiCheat.exempt(p, 1500);
-                p.setVelocity(pull.normalize().multiply(0.35 + stage * 0.08));
+                p.setVelocity(pull.normalize().multiply(0.25 + stage * 0.05));
             }
-            if (tick % 20 == 0) p.damage(1.5 + stage, hitbox);
+            if (tick % 20 == 0) p.damage(0.5 * stage, hitbox);
         }
     }
 
@@ -253,11 +298,12 @@ final class WitherStorm {
         List<Player> near = targets(55);
         int sec = (int) (age / 1000);
         if (now >= coreUntil) {
-            if (sec % Math.max(2, 4 - stage) == 0) skulls(near);
+            if (sec % (5 - stage) == 0) skulls(near); // every 4 / 3 / 2 s by stage
             if (sec % 7 == 0) beams(near);
             if (sec % 9 == 4) devourMine();
         }
         if (age > 8 * 60_000L) {
+            grace.clear();
             Bukkit.broadcast(Component.text("The Wither Storm tore off into the void. It'll be back...", NamedTextColor.GRAY));
             hitbox.remove();
             finish(false);
@@ -273,7 +319,7 @@ final class WitherStorm {
             plugin.world.spawn(head.add(dir.clone().multiply(2)), WitherSkull.class, s -> {
                 s.setShooter(hitbox);
                 s.setDirection(dir);
-                s.setVelocity(dir.multiply(1.1));
+                s.setVelocity(dir.multiply(0.6)); // slow enough to dodge
                 s.setYield(0);
                 s.setIsIncendiary(false);
                 s.setCharged(stage == 3);
@@ -290,10 +336,11 @@ final class WitherStorm {
             Player p = pool.get(i);
             if (plugin.medical.isDowned(p)) continue;
             beamed.add(p.getUniqueId());
-            p.sendActionBar(Component.text("The Wither Storm's beam has you! Run, or hit it hard!", NamedTextColor.DARK_PURPLE));
-            p.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, 60, 0));
+            p.showTitle(Title.title(Component.empty(), Component.text("⚠ The Wither Storm is locking on - run or hit it!", NamedTextColor.DARK_PURPLE),
+                    Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(1500), java.time.Duration.ofMillis(300))));
         }
-        beamUntil = System.currentTimeMillis() + 3000;
+        beamStart = System.currentTimeMillis() + 1500;
+        beamUntil = beamStart + 2500;
         plugin.world.playSound(pos, Sound.BLOCK_BEACON_POWER_SELECT, 3, 0.5f);
     }
 
@@ -362,6 +409,21 @@ final class WitherStorm {
         }.runTaskTimer(plugin, 2, 2);
     }
 
+    /** A storm skull hit something: our own damage (vanilla wither skulls are tuned for a much harder fight). */
+    boolean skullHit(Entity skull, Entity hit) {
+        if (!(skull instanceof WitherSkull ws) || !(ws.getShooter() instanceof Entity sh) || !is(sh)) return false;
+        Location at = skull.getLocation();
+        skull.remove();
+        plugin.world.spawnParticle(Particle.EXPLOSION, at, 1);
+        plugin.world.playSound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.3f);
+        for (Player p : plugin.world.getPlayers()) {
+            if (p.getLocation().distanceSquared(at) > 2.5 * 2.5 || p.getGameMode() != GameMode.SURVIVAL || !canHurt(p)) continue;
+            p.damage(2 + stage, hitbox);
+            p.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, 40, 0));
+        }
+        return true;
+    }
+
     private void finish(boolean killed) {
         if (bar != null) for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
         bar = null;
@@ -388,6 +450,12 @@ final class WitherStorm {
             Player p = Bukkit.getPlayer(e.getKey());
             double share = e.getValue() / total;
             if (i < 3) Bukkit.broadcast(Component.text(" #" + (i + 1) + " " + (p == null ? "?" : p.getName()) + " - " + Math.round(share * 100) + "%", NamedTextColor.LIGHT_PURPLE));
+            Profile sp = null;
+            for (Profile x : plugin.profiles.all()) if (x.id.equals(e.getKey())) sp = x;
+            if (sp != null) { // the Storm Slayers board
+                sp.stormDamage += e.getValue() * armor;
+                if (share >= 0.05 || i == 0) sp.stormKills++;
+            }
             if (p != null) {
                 Profile pr = plugin.profiles.get(p);
                 double pay = plugin.econ.rankCost(Math.min(plugin.econ.maxRank, pr.rank + 1)) * (0.5 + 1.5 * share) * (1 + 0.25 * (stage - 1));
@@ -412,6 +480,7 @@ final class WitherStorm {
             i++;
         }
         damage.clear();
+        plugin.spawn.updateStormBoard(plugin.profiles.stormTop(10));
     }
 
     void shutdown() {

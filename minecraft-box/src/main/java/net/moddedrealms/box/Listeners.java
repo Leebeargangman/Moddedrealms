@@ -68,6 +68,7 @@ final class Listeners implements Listener {
 
     @EventHandler
     public void onRespawn(PlayerRespawnEvent e) {
+        plugin.storm.protect(e.getPlayer());
         Location d = plugin.dungeon.respawn(e.getPlayer());
         e.setRespawnLocation(d != null ? d : plugin.spawn.spawn(plugin.world));
     }
@@ -445,6 +446,10 @@ final class Listeners implements Listener {
             plugin.medical.damaged(e, victim, damager);
             return;
         }
+        if (damager != null && plugin.storm.isStorm(damager) && !plugin.storm.canHurt(victim)) {
+            e.setCancelled(true); // the plaza is safe, and you get a moment after (re)spawning
+            return;
+        }
         if (damager != null && (plugin.golem.is(damager) || plugin.storm.isStorm(damager))) {
             // the golem's slams and ore rain, the storm's skulls and beams: fine anywhere
         } else if (attacker != null) {
@@ -483,7 +488,8 @@ final class Listeners implements Listener {
         Projectile pr = e.getEntity();
         Location at = e.getHitEntity() != null ? e.getHitEntity().getLocation() : e.getHitBlock() != null
                 ? e.getHitBlock().getLocation().add(0.5, 1, 0.5) : pr.getLocation();
-        if (plugin.guns.hit(pr, e.getHitEntity()) || plugin.powers.projectileHit(pr, e.getHitEntity(), at)) e.setCancelled(true);
+        if (plugin.storm.skullHit(pr, e.getHitEntity()) || plugin.guns.hit(pr, e.getHitEntity()) || plugin.powers.projectileHit(pr, e.getHitEntity(), at))
+            e.setCancelled(true);
     }
 
     @EventHandler

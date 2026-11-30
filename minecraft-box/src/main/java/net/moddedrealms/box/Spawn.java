@@ -31,7 +31,7 @@ final class Spawn {
     static final int SPAWN_Z = 50, HILL_R = 4, ARENA_R = 11, PIT_X = 0, PIT_Z = -62, PIT_R = 12;
 
     private final BoxPlugin plugin;
-    TextDisplay leaderboard;
+    TextDisplay leaderboard, stormBoard;
     TextDisplay golemSign;
 
     Spawn(BoxPlugin plugin) {
@@ -108,6 +108,7 @@ final class Spawn {
         label(new Location(w, PIT_X + 0.5, g + 4.6, PIT_Z + 0.5), Component.text("PvP • Guns • Powers • Clones", NamedTextColor.WHITE), 1.3f);
         label(new Location(w, 0.5, g + 3, -HILL_R - 6.5), Component.text("⚔ Battle Pit this way", NamedTextColor.RED), 1.2f);
         leaderboard = label(new Location(w, 0.5, g + 4.5, SPAWN_Z + 9.5), Component.empty(), 1f);
+        stormBoard = label(new Location(w, -9.5, g + 4.5, SPAWN_Z + 8.5), Component.empty(), 1f);
         npc(w, new Location(w, -6.5, g + 1, SPAWN_Z - 4.5, 225, 0), "shop", "Shop", NamedTextColor.AQUA, "kai", Material.DIAMOND_PICKAXE);
         npc(w, new Location(w, 7.5, g + 1, SPAWN_Z - 4.5, 135, 0), "rankup", "Rank Up", NamedTextColor.LIGHT_PURPLE, "zuri", Material.NETHER_STAR);
         npc(w, new Location(w, -8.5, g + 1, SPAWN_Z + 2.5, 270, 0), "workers", "Workers", NamedTextColor.GREEN, "efe", Material.IRON_PICKAXE);
@@ -181,6 +182,17 @@ final class Spawn {
             c = c.append(Component.text("Wakes up in " + (s / 60) + ":" + String.format("%02d", s % 60), NamedTextColor.GRAY));
         }
         golemSign.text(c);
+    }
+
+    void updateStormBoard(List<Profile> top) {
+        if (stormBoard == null || !stormBoard.isValid()) return;
+        Component c = Component.text("WITHER STORM SLAYERS", NamedTextColor.DARK_PURPLE, TextDecoration.BOLD);
+        int i = 1;
+        for (Profile p : top)
+            c = c.appendNewline().append(Component.text("#" + i++ + " ", NamedTextColor.LIGHT_PURPLE)).append(Component.text(p.name + " ", NamedTextColor.WHITE))
+                    .append(Component.text(p.stormKills + " slain", NamedTextColor.GOLD)).append(Component.text(" • " + Econ.num(p.stormDamage) + " dmg", NamedTextColor.GRAY));
+        if (top.isEmpty()) c = c.appendNewline().append(Component.text("Nobody has beaten it yet!", NamedTextColor.GRAY));
+        stormBoard.text(c);
     }
 
     void updateLeaderboard(List<Profile> top) {

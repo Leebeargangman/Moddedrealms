@@ -197,7 +197,10 @@ public final class BoxPlugin extends JavaPlugin {
             }
         }, 600, 600);
         Bukkit.getScheduler().runTaskTimer(this, this::boards, 20, 20);
-        Bukkit.getScheduler().runTaskTimer(this, () -> spawn.updateLeaderboard(profiles.top(10)), 40, 200);
+        Bukkit.getScheduler().runTaskTimer(this, () -> {
+            spawn.updateLeaderboard(profiles.top(10));
+            spawn.updateStormBoard(profiles.stormTop(10));
+        }, 40, 200);
         Bukkit.getScheduler().runTaskTimer(this, profiles::save, 1200, 1200);
         getLogger().info("Box ready: " + mines.list.size() + " mines, " + profiles.all().size() + " players known");
     }
@@ -253,6 +256,7 @@ public final class BoxPlugin extends JavaPlugin {
         powers.hideFrom(pl);
         golem.join(pl);
         storm.join(pl);
+        storm.protect(pl);
         clones.online(pl);
         machines.online(pl, p);
         models.joined(pl);
@@ -608,6 +612,15 @@ public final class BoxPlugin extends JavaPlugin {
             case "powers" -> menus.powers(pl);
             case "garage" -> menus.garage(pl);
             case "pvp" -> pvpCommand(pl, args);
+            case "stormtop" -> {
+                pl.sendMessage(Component.text("Wither Storm Slayers", NamedTextColor.DARK_PURPLE, TextDecoration.BOLD));
+                int i = 1;
+                for (Profile o : profiles.stormTop(10))
+                    pl.sendMessage(Component.text("#" + i++ + " " + o.name + " ", NamedTextColor.LIGHT_PURPLE).append(Component.text(o.stormKills + " slain", NamedTextColor.GOLD))
+                            .append(Component.text(" • " + Econ.num(o.stormDamage) + " damage", NamedTextColor.GRAY)));
+                if (i == 1) pl.sendMessage(Component.text("Nobody has beaten the Wither Storm yet.", NamedTextColor.GRAY));
+                pl.sendMessage(Component.text("You: " + p.stormKills + " slain, " + Econ.num(p.stormDamage) + " damage", NamedTextColor.WHITE));
+            }
             case "genbank" -> {
                 return bank.command(sender, args);
             }

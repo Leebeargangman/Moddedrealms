@@ -70,6 +70,13 @@ final class Profiles {
         return map.values();
     }
 
+    List<Profile> stormTop(int n) {
+        List<Profile> l = new ArrayList<>(map.values());
+        l.removeIf(p -> p.stormKills <= 0 && p.stormDamage <= 0);
+        l.sort(Comparator.comparingInt((Profile p) -> p.stormKills).thenComparingDouble(p -> p.stormDamage).reversed());
+        return l.subList(0, Math.min(n, l.size()));
+    }
+
     List<Profile> top(int n) {
         List<Profile> l = new ArrayList<>(map.values());
         l.removeIf(p -> p.balance <= 0);
