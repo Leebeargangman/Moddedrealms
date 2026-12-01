@@ -481,7 +481,7 @@ final class Listeners implements Listener {
             plugin.combat(attacker, victim);
             if (damager == attacker && !plugin.hurting() && plugin.isTagged(attacker.getInventory().getItemInMainHand(), "power")) plugin.powers.use(attacker, attacker.isSneaking() ? 3 : 2);
             e.setDamage(plugin.powers.dealing(attacker, victim, e.getDamage()));
-        } else if (!plugin.inPit(victim.getLocation()) && !plugin.storm.alive() && !(plugin.golem.alive() && plugin.golem.entity().getLocation().distanceSquared(victim.getLocation()) < 30 * 30)) {
+        } else if (!plugin.inPit(victim.getLocation()) && !(plugin.storm.alive() && plugin.storm.fighting(victim)) && !(plugin.golem.alive() && plugin.golem.entity().getLocation().distanceSquared(victim.getLocation()) < 30 * 30)) {
             e.setCancelled(true); // no stray damage outside the fighting areas
             return;
         }

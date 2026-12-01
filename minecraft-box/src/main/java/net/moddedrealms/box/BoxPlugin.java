@@ -618,6 +618,13 @@ public final class BoxPlugin extends JavaPlugin {
             case "powers" -> menus.powers(pl);
             case "garage" -> menus.garage(pl);
             case "pvp" -> pvpCommand(pl, args);
+            case "storm" -> {
+                String sub = args.length > 0 ? args[0].toLowerCase() : "";
+                if (sub.equals("fight") || sub.equals("join")) storm.enlist(pl, true);
+                else if (sub.equals("leave") || sub.equals("peace")) storm.leave(pl);
+                else pl.sendMessage(Component.text(storm.fighting(pl) ? "You're fighting the Wither Storm. /storm leave to step out."
+                        : "You're not fighting the Wither Storm, so it leaves you alone. Hit it or /storm fight to join.", NamedTextColor.LIGHT_PURPLE));
+            }
             case "stormtop" -> {
                 pl.sendMessage(Component.text("Wither Storm Slayers", NamedTextColor.DARK_PURPLE, TextDecoration.BOLD));
                 int i = 1;

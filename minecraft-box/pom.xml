@@ -6,7 +6,7 @@
 
   <groupId>net.moddedrealms</groupId>
   <artifactId>moddedrealms-box</artifactId>
-  <version>1.4.4</version>
+  <version>1.4.5</version>
   <packaging>jar</packaging>
   <name>ModdedrealmsBox</name>
 

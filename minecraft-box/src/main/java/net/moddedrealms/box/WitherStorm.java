@@ -59,6 +59,8 @@ final class WitherStorm {
     private long beamUntil, beamStart;
     /** No storm damage for a while after joining or respawning (until you attack it). */
     private final Map<UUID, Long> grace = new HashMap<>();
+    /** Only players who joined the fight (hit it, or /storm fight) get attacked; everyone else is left alone. */
+    private final java.util.Set<UUID> fighters = new java.util.HashSet<>();
     static final double SAFE = 16, KEEP_AWAY = 32; // the plaza is safe; the storm stays this far from it
     static final double HOME_X = 0.5, HOME_Z = -20.5; // it rises over the north side, by the Battle Pit
 
@@ -128,10 +130,11 @@ final class WitherStorm {
         for (Player p : plugin.world.getPlayers()) {
             p.showBossBar(bar);
             p.showTitle(Title.title(Component.text("THE WITHER STORM", NamedTextColor.DARK_PURPLE, TextDecoration.BOLD),
-                    Component.text("has risen over spawn. Bring it down before it grows!", NamedTextColor.GRAY)));
+                    Component.text("Hit it to join the fight - it only attacks players who fight it", NamedTextColor.GRAY)));
         }
-        Bukkit.broadcast(Component.text("☠ THE WITHER STORM has risen over Box spawn! Everyone fight it - it grows stronger the longer it lives.",
+        Bukkit.broadcast(Component.text("☠ THE WITHER STORM has risen over Box spawn! It grows stronger the longer it lives.",
                 NamedTextColor.DARK_PURPLE, TextDecoration.BOLD));
+        Bukkit.broadcast(Component.text("It only attacks players who fight it: hit it (or /storm fight) to join, /storm leave to step out.", NamedTextColor.LIGHT_PURPLE));
         plugin.world.playSound(pos, Sound.ENTITY_WITHER_SPAWN, 4, 0.5f);
     }
 
@@ -161,6 +164,7 @@ final class WitherStorm {
     void hit(Player by, double amount) {
         if (by == null) return;
         damage.merge(by.getUniqueId(), amount, Double::sum);
+        enlist(by, false);
         grace.remove(by.getUniqueId()); // fighting it ends your grace...
         if (beamed.remove(by.getUniqueId())) by.sendActionBar(Component.text("You broke free of the beam!", NamedTextColor.GREEN)); // ...and breaks a beam
     }
@@ -170,6 +174,29 @@ final class WitherStorm {
         return Math.hypot(l.getX() - 0.5, l.getZ() - Spawn.SPAWN_Z - 0.5) < SAFE;
     }
 
+    boolean fighting(Player p) {
+        return fighters.contains(p.getUniqueId());
+    }
+
+    /** Into the fight: hitting the storm does this, or /storm fight. */
+    void enlist(Player p, boolean asked) {
+        if (!fighters.add(p.getUniqueId())) {
+            if (asked) p.sendMessage(Component.text("You're already fighting the Wither Storm. /storm leave to step out.", NamedTextColor.GRAY));
+            return;
+        }
+        p.sendMessage(Component.text("⚔ You joined the fight against the Wither Storm: it can attack you now. /storm leave to step out.", NamedTextColor.DARK_PURPLE));
+    }
+
+    /** Out of the fight: the storm leaves you alone (hitting it again puts you back in). */
+    void leave(Player p) {
+        if (!fighters.remove(p.getUniqueId())) {
+            p.sendMessage(Component.text("You're not fighting the Wither Storm: it leaves you alone.", NamedTextColor.GRAY));
+            return;
+        }
+        beamed.remove(p.getUniqueId());
+        p.sendMessage(Component.text("You stepped out of the Wither Storm fight: it leaves you alone now. Hit it again to rejoin.", NamedTextColor.GREEN));
+    }
+
     /** Joined or respawned: 15 s before the storm can hurt you. */
     void protect(Player p) {
         grace.put(p.getUniqueId(), System.currentTimeMillis() + 15_000);
@@ -177,7 +204,7 @@ final class WitherStorm {
 
     /** Can the storm hurt this player right now? */
     boolean canHurt(Player p) {
-        if (safe(p.getLocation()) || plugin.medical.isDowned(p)) return false;
+        if (!fighters.contains(p.getUniqueId()) || safe(p.getLocation()) || plugin.medical.isDowned(p)) return false;
         Long g = grace.get(p.getUniqueId());
         return g == null || g < System.currentTimeMillis();
     }
@@ -433,6 +460,7 @@ final class WitherStorm {
         hitbox = null;
         warned = false;
         beamed.clear();
+        fighters.clear();
         nextAt = System.currentTimeMillis() + minutes() * 60_000L;
         if (!killed || damage.isEmpty()) {
             damage.clear();

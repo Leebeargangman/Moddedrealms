@@ -47,6 +47,9 @@ commands:
     aliases: [bank]
   pvp:
     description: Turn PvP on or off (/pvp [on|off])
+  storm:
+    description: Join or leave the Wither Storm fight (/storm fight, /storm leave)
+    aliases: [witherstorm]
   stormtop:
     description: The Wither Storm Slayers leaderboard
     aliases: [storms, stormboard]

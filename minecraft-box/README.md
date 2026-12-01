@@ -101,6 +101,9 @@ seconds, and your own plot with gens and workers that keep earning.
   target or hurt anyone; you have 15 s of grace after joining or respawning (until you attack it); beams warn for
   1.5 s and hitting the storm breaks you free; skulls are slow enough to dodge and do 2 + stage damage.
   **Wither Storm Slayers** board at spawn and `/stormtop`: storms helped defeat (5%+ of the damage) and damage.
+  Opt-in (1.4.5): the storm only targets, beams, skulls or hurts players who joined the fight - by hitting it (you
+  or your clones) or `/storm fight`. `/storm leave` steps out (hitting it again rejoins); `/storm` shows which you are.
+  Everyone is out again when a storm ends.
 - **/pvp** (1.4.0): `/pvp` (or `/pvp on|off`) lets you fight other PvP players anywhere in Box; players without it
   can't be hurt by anyone. A player not in PvP who attacks another player, or another player's clone or pet, is put
   in PvP. You can't turn it off within 30 s of a fight. A PvP knockout takes 2% of the victim's money, like the
