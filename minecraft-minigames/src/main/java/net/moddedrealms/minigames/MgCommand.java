@@ -26,7 +26,15 @@ final class MgCommand implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
         Player p = s instanceof Player pl ? pl : null;
-        if (cmd.getName().equalsIgnoreCase("hub")) {
+        if (cmd.getName().equalsIgnoreCase("hub")) { // the network hub (another server)
+            if (p == null) return true;
+            if (plugin.manager().matchOf(p) != null) plugin.manager().leave(p, false, false);
+            String server = plugin.getConfig().getString("network.hub-server", "hub");
+            p.sendMessage(Component.text("Sending you to the hub...", NamedTextColor.GREEN));
+            plugin.sendToServer(p, server);
+            return true;
+        }
+        if (cmd.getName().equalsIgnoreCase("leave")) { // back to the minigames lobby
             if (p != null) plugin.manager().leave(p, false, true);
             return true;
         }
@@ -245,7 +253,7 @@ final class MgCommand implements TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> out = new ArrayList<>();
-        if (cmd.getName().equalsIgnoreCase("hub")) return out;
+        if (cmd.getName().equalsIgnoreCase("hub") || cmd.getName().equalsIgnoreCase("leave")) return out;
         if (a.length == 1) {
             for (String o : new String[] {"tntrun", "murder", "join", "leave", "again", "stats", "top"}) if (o.startsWith(a[0].toLowerCase(Locale.ROOT))) out.add(o);
             if (s.hasPermission("minigames.admin")) for (String o : new String[] {"list", "start", "fill", "end", "map", "rebuild", "reload", "bots"}) if (o.startsWith(a[0].toLowerCase(Locale.ROOT))) out.add(o);

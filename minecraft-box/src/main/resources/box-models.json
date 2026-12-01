@@ -1,0 +1,1373 @@
+{
+  "_about": "Box models. Units are 1/16 block; (8, 0, 8) is the bottom centre and +z is the front. Each cuboid is a vanilla block's texture. The resource pack makes one item model from 'parts' and one from 'anim' (moddedrealms:<id> and <id>_anim); players without the pack (Bedrock, or declined it) see the same cuboids as block displays. 'anim' turns round 'pivot' on 'axis': spin = keeps turning (deg/tick), swing = back and forth (amplitude deg); bob = moves up and down (units). A part may give 't' (a texture path) when the block's texture isn't block/<name>. A model with 'pack' uses another model's item model at its own scale.",
+  "drill_rig": {
+    "scale": 1.5,
+    "parts": [
+      {
+        "m": "SMOOTH_STONE",
+        "from": [
+          -2,
+          0,
+          -2
+        ],
+        "to": [
+          18,
+          3,
+          18
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          -2,
+          3,
+          -2
+        ],
+        "to": [
+          0,
+          26,
+          0
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          16,
+          3,
+          -2
+        ],
+        "to": [
+          18,
+          26,
+          0
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          -2,
+          3,
+          16
+        ],
+        "to": [
+          0,
+          26,
+          18
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          16,
+          3,
+          16
+        ],
+        "to": [
+          18,
+          26,
+          18
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          -2,
+          26,
+          -2
+        ],
+        "to": [
+          18,
+          28,
+          18
+        ]
+      },
+      {
+        "m": "ORANGE_CONCRETE",
+        "from": [
+          3,
+          28,
+          3
+        ],
+        "to": [
+          13,
+          32,
+          13
+        ]
+      },
+      {
+        "m": "YELLOW_CONCRETE",
+        "from": [
+          18,
+          3,
+          4
+        ],
+        "to": [
+          23,
+          14,
+          12
+        ]
+      },
+      {
+        "m": "GRAY_CONCRETE",
+        "from": [
+          -7,
+          3,
+          5
+        ],
+        "to": [
+          -2,
+          11,
+          11
+        ]
+      },
+      {
+        "m": "REDSTONE_BLOCK",
+        "from": [
+          -7,
+          11,
+          7
+        ],
+        "to": [
+          -5,
+          13,
+          9
+        ]
+      }
+    ],
+    "anim": {
+      "type": "spin",
+      "axis": "y",
+      "pivot": [
+        8,
+        14,
+        8
+      ],
+      "speed": 18,
+      "bob": 2,
+      "parts": [
+        {
+          "m": "IRON_BLOCK",
+          "from": [
+            7,
+            8,
+            7
+          ],
+          "to": [
+            9,
+            26,
+            9
+          ]
+        },
+        {
+          "m": "DIAMOND_BLOCK",
+          "from": [
+            5,
+            3,
+            5
+          ],
+          "to": [
+            11,
+            8,
+            11
+          ]
+        },
+        {
+          "m": "DIAMOND_BLOCK",
+          "from": [
+            7,
+            0,
+            7
+          ],
+          "to": [
+            9,
+            3,
+            9
+          ]
+        }
+      ]
+    }
+  },
+  "excavator": {
+    "scale": 1.5,
+    "parts": [
+      {
+        "m": "BLACK_CONCRETE",
+        "from": [
+          -8,
+          0,
+          -2
+        ],
+        "to": [
+          22,
+          5,
+          4
+        ]
+      },
+      {
+        "m": "BLACK_CONCRETE",
+        "from": [
+          -8,
+          0,
+          12
+        ],
+        "to": [
+          22,
+          5,
+          18
+        ]
+      },
+      {
+        "m": "YELLOW_CONCRETE",
+        "from": [
+          -6,
+          5,
+          0
+        ],
+        "to": [
+          18,
+          13,
+          16
+        ]
+      },
+      {
+        "m": "YELLOW_CONCRETE",
+        "from": [
+          -4,
+          13,
+          2
+        ],
+        "to": [
+          8,
+          26,
+          14
+        ]
+      },
+      {
+        "m": "LIGHT_BLUE_STAINED_GLASS",
+        "from": [
+          8,
+          16,
+          3
+        ],
+        "to": [
+          9,
+          24,
+          13
+        ]
+      },
+      {
+        "m": "GRAY_CONCRETE",
+        "from": [
+          -10,
+          6,
+          1
+        ],
+        "to": [
+          -6,
+          13,
+          15
+        ]
+      },
+      {
+        "m": "BLACK_CONCRETE",
+        "from": [
+          14,
+          13,
+          3
+        ],
+        "to": [
+          16,
+          22,
+          5
+        ]
+      }
+    ],
+    "anim": {
+      "type": "swing",
+      "axis": "z",
+      "pivot": [
+        12,
+        14,
+        8
+      ],
+      "amplitude": 22,
+      "speed": 4,
+      "parts": [
+        {
+          "m": "YELLOW_CONCRETE",
+          "from": [
+            10,
+            12,
+            6
+          ],
+          "to": [
+            28,
+            16,
+            10
+          ]
+        },
+        {
+          "m": "YELLOW_CONCRETE",
+          "from": [
+            25,
+            4,
+            6
+          ],
+          "to": [
+            28,
+            14,
+            10
+          ]
+        },
+        {
+          "m": "IRON_BLOCK",
+          "from": [
+            23,
+            -2,
+            4
+          ],
+          "to": [
+            31,
+            5,
+            12
+          ]
+        }
+      ]
+    }
+  },
+  "quarry": {
+    "scale": 1.5,
+    "parts": [
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          -12,
+          0,
+          -12
+        ],
+        "to": [
+          -10,
+          30,
+          -10
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          26,
+          0,
+          -12
+        ],
+        "to": [
+          28,
+          30,
+          -10
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          -12,
+          0,
+          26
+        ],
+        "to": [
+          -10,
+          30,
+          28
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          26,
+          0,
+          26
+        ],
+        "to": [
+          28,
+          30,
+          28
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          -12,
+          30,
+          -12
+        ],
+        "to": [
+          28,
+          32,
+          -10
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          -12,
+          30,
+          26
+        ],
+        "to": [
+          28,
+          32,
+          28
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          -12,
+          30,
+          -10
+        ],
+        "to": [
+          -10,
+          32,
+          26
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          26,
+          30,
+          -10
+        ],
+        "to": [
+          28,
+          32,
+          26
+        ]
+      },
+      {
+        "m": "NETHERITE_BLOCK",
+        "from": [
+          2,
+          0,
+          2
+        ],
+        "to": [
+          14,
+          4,
+          14
+        ]
+      },
+      {
+        "m": "SEA_LANTERN",
+        "from": [
+          -12,
+          26,
+          -12
+        ],
+        "to": [
+          -10,
+          28,
+          -10
+        ]
+      },
+      {
+        "m": "SEA_LANTERN",
+        "from": [
+          26,
+          26,
+          26
+        ],
+        "to": [
+          28,
+          28,
+          28
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          -10,
+          30,
+          7
+        ],
+        "to": [
+          26,
+          31,
+          9
+        ]
+      }
+    ],
+    "anim": {
+      "type": "spin",
+      "axis": "y",
+      "pivot": [
+        8,
+        16,
+        8
+      ],
+      "speed": 24,
+      "bob": 6,
+      "parts": [
+        {
+          "m": "IRON_BLOCK",
+          "from": [
+            7,
+            18,
+            7
+          ],
+          "to": [
+            9,
+            30,
+            9
+          ]
+        },
+        {
+          "m": "NETHERITE_BLOCK",
+          "from": [
+            4,
+            10,
+            4
+          ],
+          "to": [
+            12,
+            18,
+            12
+          ]
+        },
+        {
+          "m": "DIAMOND_BLOCK",
+          "from": [
+            6,
+            4,
+            6
+          ],
+          "to": [
+            10,
+            10,
+            10
+          ]
+        }
+      ]
+    }
+  },
+  "mine_kart": {
+    "scale": 1.0,
+    "parts": [
+      {
+        "m": "BLACK_CONCRETE",
+        "from": [
+          -3,
+          2,
+          -8
+        ],
+        "to": [
+          19,
+          4,
+          24
+        ]
+      },
+      {
+        "m": "COAL_BLOCK",
+        "from": [
+          -5,
+          0,
+          -6
+        ],
+        "to": [
+          -3,
+          6,
+          0
+        ]
+      },
+      {
+        "m": "COAL_BLOCK",
+        "from": [
+          19,
+          0,
+          -6
+        ],
+        "to": [
+          21,
+          6,
+          0
+        ]
+      },
+      {
+        "m": "COAL_BLOCK",
+        "from": [
+          -5,
+          0,
+          16
+        ],
+        "to": [
+          -3,
+          6,
+          22
+        ]
+      },
+      {
+        "m": "COAL_BLOCK",
+        "from": [
+          19,
+          0,
+          16
+        ],
+        "to": [
+          21,
+          6,
+          22
+        ]
+      },
+      {
+        "m": "ORANGE_CONCRETE",
+        "from": [
+          -3,
+          4,
+          -8
+        ],
+        "to": [
+          -1,
+          10,
+          24
+        ]
+      },
+      {
+        "m": "ORANGE_CONCRETE",
+        "from": [
+          17,
+          4,
+          -8
+        ],
+        "to": [
+          19,
+          10,
+          24
+        ]
+      },
+      {
+        "m": "ORANGE_CONCRETE",
+        "from": [
+          -1,
+          4,
+          20
+        ],
+        "to": [
+          17,
+          9,
+          24
+        ]
+      },
+      {
+        "m": "ORANGE_CONCRETE",
+        "from": [
+          -1,
+          4,
+          -8
+        ],
+        "to": [
+          17,
+          12,
+          -6
+        ]
+      },
+      {
+        "m": "DARK_OAK_PLANKS",
+        "from": [
+          2,
+          4,
+          -4
+        ],
+        "to": [
+          14,
+          7,
+          6
+        ]
+      },
+      {
+        "m": "DARK_OAK_PLANKS",
+        "from": [
+          2,
+          7,
+          -6
+        ],
+        "to": [
+          14,
+          16,
+          -4
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          7,
+          6,
+          12
+        ],
+        "to": [
+          9,
+          13,
+          14
+        ]
+      },
+      {
+        "m": "BLACK_CONCRETE",
+        "from": [
+          4,
+          13,
+          12
+        ],
+        "to": [
+          12,
+          15,
+          14
+        ]
+      },
+      {
+        "m": "SEA_LANTERN",
+        "from": [
+          1,
+          6,
+          24
+        ],
+        "to": [
+          4,
+          9,
+          25
+        ]
+      },
+      {
+        "m": "SEA_LANTERN",
+        "from": [
+          12,
+          6,
+          24
+        ],
+        "to": [
+          15,
+          9,
+          25
+        ]
+      }
+    ]
+  },
+  "quad_bike": {
+    "scale": 1.0,
+    "parts": [
+      {
+        "m": "COAL_BLOCK",
+        "from": [
+          -7,
+          0,
+          -8
+        ],
+        "to": [
+          -2,
+          9,
+          1
+        ]
+      },
+      {
+        "m": "COAL_BLOCK",
+        "from": [
+          18,
+          0,
+          -8
+        ],
+        "to": [
+          23,
+          9,
+          1
+        ]
+      },
+      {
+        "m": "COAL_BLOCK",
+        "from": [
+          -7,
+          0,
+          15
+        ],
+        "to": [
+          -2,
+          9,
+          24
+        ]
+      },
+      {
+        "m": "COAL_BLOCK",
+        "from": [
+          18,
+          0,
+          15
+        ],
+        "to": [
+          23,
+          9,
+          24
+        ]
+      },
+      {
+        "m": "GRAY_CONCRETE",
+        "from": [
+          -2,
+          4,
+          -8
+        ],
+        "to": [
+          18,
+          7,
+          24
+        ]
+      },
+      {
+        "m": "YELLOW_CONCRETE",
+        "from": [
+          0,
+          7,
+          -6
+        ],
+        "to": [
+          16,
+          11,
+          22
+        ]
+      },
+      {
+        "m": "YELLOW_CONCRETE",
+        "from": [
+          -3,
+          9,
+          16
+        ],
+        "to": [
+          19,
+          11,
+          25
+        ]
+      },
+      {
+        "m": "YELLOW_CONCRETE",
+        "from": [
+          -3,
+          9,
+          -9
+        ],
+        "to": [
+          19,
+          11,
+          0
+        ]
+      },
+      {
+        "m": "BLACK_CONCRETE",
+        "from": [
+          3,
+          11,
+          -4
+        ],
+        "to": [
+          13,
+          13,
+          8
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          7,
+          11,
+          12
+        ],
+        "to": [
+          9,
+          15,
+          14
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          0,
+          15,
+          12
+        ],
+        "to": [
+          16,
+          16,
+          14
+        ]
+      },
+      {
+        "m": "SEA_LANTERN",
+        "from": [
+          2,
+          8,
+          25
+        ],
+        "to": [
+          6,
+          10,
+          26
+        ]
+      },
+      {
+        "m": "SEA_LANTERN",
+        "from": [
+          10,
+          8,
+          25
+        ],
+        "to": [
+          14,
+          10,
+          26
+        ]
+      }
+    ]
+  },
+  "hover_drill": {
+    "scale": 1.0,
+    "parts": [
+      {
+        "m": "LIGHT_GRAY_CONCRETE",
+        "from": [
+          -4,
+          4,
+          -10
+        ],
+        "to": [
+          20,
+          9,
+          18
+        ]
+      },
+      {
+        "m": "BLUE_CONCRETE",
+        "from": [
+          -8,
+          3,
+          -6
+        ],
+        "to": [
+          -4,
+          8,
+          14
+        ]
+      },
+      {
+        "m": "BLUE_CONCRETE",
+        "from": [
+          20,
+          3,
+          -6
+        ],
+        "to": [
+          24,
+          8,
+          14
+        ]
+      },
+      {
+        "m": "SEA_LANTERN",
+        "from": [
+          -7,
+          1,
+          -5
+        ],
+        "to": [
+          -5,
+          3,
+          13
+        ]
+      },
+      {
+        "m": "SEA_LANTERN",
+        "from": [
+          21,
+          1,
+          -5
+        ],
+        "to": [
+          23,
+          3,
+          13
+        ]
+      },
+      {
+        "m": "LIGHT_BLUE_STAINED_GLASS",
+        "from": [
+          2,
+          9,
+          2
+        ],
+        "to": [
+          14,
+          15,
+          10
+        ]
+      },
+      {
+        "m": "BLACK_CONCRETE",
+        "from": [
+          3,
+          9,
+          -6
+        ],
+        "to": [
+          13,
+          11,
+          2
+        ]
+      },
+      {
+        "m": "IRON_BLOCK",
+        "from": [
+          2,
+          4,
+          18
+        ],
+        "to": [
+          14,
+          9,
+          24
+        ]
+      }
+    ],
+    "anim": {
+      "type": "spin",
+      "axis": "z",
+      "pivot": [
+        8,
+        6.5,
+        27
+      ],
+      "speed": 30,
+      "parts": [
+        {
+          "m": "DIAMOND_BLOCK",
+          "from": [
+            4,
+            3,
+            24
+          ],
+          "to": [
+            12,
+            10,
+            29
+          ]
+        },
+        {
+          "m": "DIAMOND_BLOCK",
+          "from": [
+            6,
+            4.5,
+            29
+          ],
+          "to": [
+            10,
+            8.5,
+            32
+          ]
+        }
+      ]
+    }
+  },
+  "wither_storm": {
+    "scale": 3.0,
+    "parts": [
+      {
+        "m": "CRYING_OBSIDIAN",
+        "from": [
+          2,
+          2,
+          2
+        ],
+        "to": [
+          14,
+          8,
+          14
+        ]
+      },
+      {
+        "m": "OBSIDIAN",
+        "from": [
+          0,
+          8,
+          0
+        ],
+        "to": [
+          16,
+          22,
+          16
+        ]
+      },
+      {
+        "m": "COMMAND_BLOCK",
+        "t": "minecraft:block/command_block_front",
+        "from": [
+          5,
+          11,
+          16
+        ],
+        "to": [
+          11,
+          17,
+          17
+        ]
+      },
+      {
+        "m": "BLACKSTONE",
+        "from": [
+          -7,
+          9,
+          3
+        ],
+        "to": [
+          0,
+          18,
+          13
+        ]
+      },
+      {
+        "m": "BLACKSTONE",
+        "from": [
+          16,
+          9,
+          3
+        ],
+        "to": [
+          23,
+          18,
+          13
+        ]
+      },
+      {
+        "m": "OBSIDIAN",
+        "from": [
+          6,
+          22,
+          3
+        ],
+        "to": [
+          10,
+          28,
+          12
+        ]
+      },
+      {
+        "m": "BLACK_CONCRETE",
+        "from": [
+          4,
+          21,
+          13
+        ],
+        "to": [
+          12,
+          29,
+          21
+        ]
+      },
+      {
+        "m": "BLACK_CONCRETE",
+        "from": [
+          -11,
+          16,
+          9
+        ],
+        "to": [
+          -4,
+          23,
+          16
+        ]
+      },
+      {
+        "m": "BLACK_CONCRETE",
+        "from": [
+          20,
+          16,
+          9
+        ],
+        "to": [
+          27,
+          23,
+          16
+        ]
+      },
+      {
+        "m": "OBSIDIAN",
+        "from": [
+          -4,
+          17,
+          10
+        ],
+        "to": [
+          0,
+          21,
+          14
+        ]
+      },
+      {
+        "m": "OBSIDIAN",
+        "from": [
+          16,
+          17,
+          10
+        ],
+        "to": [
+          20,
+          21,
+          14
+        ]
+      },
+      {
+        "m": "SEA_LANTERN",
+        "from": [
+          5,
+          25,
+          21
+        ],
+        "to": [
+          7,
+          26,
+          21.5
+        ]
+      },
+      {
+        "m": "SEA_LANTERN",
+        "from": [
+          9,
+          25,
+          21
+        ],
+        "to": [
+          11,
+          26,
+          21.5
+        ]
+      },
+      {
+        "m": "SEA_LANTERN",
+        "from": [
+          -10,
+          20,
+          16
+        ],
+        "to": [
+          -8,
+          21,
+          16.5
+        ]
+      },
+      {
+        "m": "SEA_LANTERN",
+        "from": [
+          24,
+          20,
+          16
+        ],
+        "to": [
+          26,
+          21,
+          16.5
+        ]
+      },
+      {
+        "m": "PURPLE_STAINED_GLASS",
+        "from": [
+          -2,
+          6,
+          -2
+        ],
+        "to": [
+          18,
+          9,
+          18
+        ]
+      }
+    ],
+    "anim": {
+      "type": "spin",
+      "axis": "y",
+      "pivot": [
+        8,
+        0,
+        8
+      ],
+      "speed": 3,
+      "parts": [
+        {
+          "m": "PURPLE_CONCRETE",
+          "from": [
+            2,
+            -10,
+            2
+          ],
+          "to": [
+            4,
+            3,
+            4
+          ]
+        },
+        {
+          "m": "PURPLE_CONCRETE",
+          "from": [
+            12,
+            -13,
+            12
+          ],
+          "to": [
+            14,
+            3,
+            14
+          ]
+        },
+        {
+          "m": "PURPLE_CONCRETE",
+          "from": [
+            2,
+            -14,
+            12
+          ],
+          "to": [
+            4,
+            3,
+            14
+          ]
+        },
+        {
+          "m": "PURPLE_CONCRETE",
+          "from": [
+            12,
+            -9,
+            2
+          ],
+          "to": [
+            14,
+            3,
+            4
+          ]
+        },
+        {
+          "m": "OBSIDIAN",
+          "from": [
+            7,
+            -15,
+            7
+          ],
+          "to": [
+            9,
+            3,
+            9
+          ]
+        }
+      ]
+    }
+  },
+  "wither_storm_2": {
+    "pack": "wither_storm",
+    "scale": 4.5,
+    "copy": "wither_storm"
+  },
+  "wither_storm_3": {
+    "pack": "wither_storm",
+    "scale": 6.0,
+    "copy": "wither_storm"
+  }
+}

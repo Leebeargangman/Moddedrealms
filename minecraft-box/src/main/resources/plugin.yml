@@ -1,0 +1,62 @@
+name: ModdedrealmsBox
+version: '${project.version}'
+main: net.moddedrealms.box.BoxPlugin
+api-version: '1.21'
+description: "Box: mines, superpowers, clones, TrenchWar guns and medics, the Dungeon with bosses and crate keys, the Ore Golem, Frostpeak, plots with gens and workers."
+author: Moddedrealms
+softdepend: [LuckPerms, ModdedrealmsGuard, Vulcan]
+commands:
+  box:
+    description: The Box menu
+    aliases: [menu]
+  shop:
+    description: Pickaxe upgrades, gens and gear
+  rankup:
+    description: Rank up to unlock bigger mines
+    aliases: [ru, ranks]
+  workers:
+    description: Hire and upgrade workers and clones
+    aliases: [worker, clones]
+  powers:
+    description: Your superpowers and Power Orbs
+    aliases: [power, orb, orbs]
+  cosmetics:
+    description: Trails, auras, kill effects and titles
+    aliases: [cosmetic, trails]
+  plot:
+    description: Go to your plot
+    aliases: [home, is, myplot]
+  spawn:
+    description: Back to spawn
+  bal:
+    description: Your money
+    aliases: [balance, money]
+  pay:
+    description: Pay another player
+  baltop:
+    description: The richest players
+    aliases: [top, leaderboard]
+  dungeon:
+    description: The Dungeon (admins - /dungeon edit to change it)
+    aliases: [dg, dungeons]
+  garage:
+    description: Mining machines and vehicles
+    aliases: [vehicles, vehicle, machines]
+  genbank:
+    description: The Gen Bank (admins - /genbank to set it up)
+    aliases: [bank]
+  pvp:
+    description: Turn PvP on or off (/pvp [on|off])
+  storm:
+    description: Join or leave the Wither Storm fight (/storm fight, /storm leave)
+    aliases: [witherstorm]
+  stormtop:
+    description: The Wither Storm Slayers leaderboard
+    aliases: [storms, stormboard]
+  boxadmin:
+    description: Box admin
+    permission: box.admin
+permissions:
+  box.admin:
+    description: Box admin commands; can build in creative
+    default: op

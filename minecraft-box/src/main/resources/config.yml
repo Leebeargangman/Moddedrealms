@@ -1,0 +1,48 @@
+# ModdedrealmsBox balance. /boxadmin reload after changing.
+ranks:
+  max: 40
+  base-cost: 600          # cost of Rank 2; each rank after costs `growth` times more
+  growth: 1.85
+  money-bonus-per-rank: 0.10
+mines:
+  block-value: 5          # Mine #1 block (ores pay double); each mine after pays `value-growth` times more
+  value-growth: 3
+gens:
+  base-rate: 4            # Coal Gen money every 5 s; each tier after makes `rate-growth` times more
+  rate-growth: 3.2
+  pays-back-minutes: 15
+  rank-step: 3            # gen tier t needs rank 1 + (t-1) * rank-step
+  base-slots: 4           # gens allowed = base-slots + rank
+workers:
+  miner-cost: 1000        # 2nd miner (the first is free); each after costs `miner-cost-growth` times more
+  miner-cost-growth: 4
+  collector-cost: 5000
+offline:
+  share: 0.5              # workers and gens earn this share while you're offline
+  cap-minutes: 120
+pvp:
+  kill-share: 0.02        # a knockout in the Battle Pit takes this share of the victim's money (at most the killer's next rank cost)
+golem:
+  every-minutes: 15       # the Ore Golem wakes up this often (the first time after half of it)
+  base-health: 300
+  health-per-player: 200  # extra health for each player on the server when it wakes up
+guns:
+  pvp-damage-scale: 0.5   # TrenchWar damage against players in the Battle Pit (mobs, bosses and the Golem take full damage)
+resource-pack:
+  # The Box pack (machine and vehicle models), offered while players join. Optional: without it (and on Bedrock)
+  # players see the fallback models. It must be on a host Minehut allows (raw.githubusercontent.com...).
+  url: "https://raw.githubusercontent.com/Leebeargangman/Moddedrealms/e5a1a61052b80bfc249b437d05a73557915eac6a/minecraft-box/resourcepack/hosted/box-33cc5f2350.zip"
+  sha1: "33cc5f23505d15c211adb0d88956cef60770ea4e"
+  prompt: "<gold>The Box pack shows machines and vehicles as real models. (Optional!)"
+wither-storm:
+  every-minutes: 40       # how often the Wither Storm rises over spawn (the first time after 5/8 of this)
+  base-health: 900
+  health-per-player: 350
+hunger:
+  enabled: true              # false = full food bar always (the old way)
+  food-per-minute: 0.6       # food points (half drumsticks) used per minute while you're active, on top of sprinting/jumping/fighting
+  mining-food-chance: 0.004  # chance per mined block of a snack (apple or baked potato)
+dungeon:
+  mob-health-per-level: 0.25 # dungeon mob health x (1 + this x level); was 0.6
+  mob-damage-per-level: 0.1  # dungeon mob damage x (1 + this x level); was 0.3
+  player-damage-bonus: 1.5   # players' hits on dungeon mobs (not bosses) do this much more

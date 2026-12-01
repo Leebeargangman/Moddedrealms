@@ -1821,6 +1821,21 @@ p:last-child {
   }
 }
 
+/* a split with its media on the left */
+.split--flip .split-media {
+  order: -1;
+}
+
+/* game mode galleries: one big shot, two small ones */
+.gallery--mode {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.gallery--mode .shot--main {
+  grid-column: span 2;
+  aspect-ratio: 1000 / 524;
+}
+
 @media (max-width: 700px) {
   .gallery {
     grid-template-columns: repeat(2, minmax(0, 1fr));

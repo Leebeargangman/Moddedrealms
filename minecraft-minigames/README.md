@@ -59,7 +59,8 @@ turn head and body separately) and each has its own skill, so some are good and 
 | `/mg` | The game menu (also the compass in the hub) |
 | `/mg tntrun`, `/mg murder` | Join a game |
 | `/mg again` | Join the last game again (also the paper when you're out) |
-| `/hub` (or `/mg leave`) | Back to the hub |
+| `/hub` (or `/lobby`) | To the network hub (`network.hub-server`) |
+| `/leave` (or `/spawn`, `/mg leave`) | Back to the minigames lobby |
 | `/mg stats [player]`, `/mg top [game]` | Wins and points; the hub shows the top 10 |
 
 Staff (`minigames.admin`, op by default): `/mg list` (matches running), `/mg start [game]` (start the waiting match

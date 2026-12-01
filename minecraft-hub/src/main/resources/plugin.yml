@@ -1,0 +1,18 @@
+name: ModdedrealmsHub
+version: '${project.version}'
+main: net.moddedrealms.hub.HubPlugin
+api-version: '1.21'
+description: A small hub with one choice per game mode and live player counts from the proxy.
+author: Moddedrealms
+softdepend: [LuckPerms]
+commands:
+  play:
+    description: Choose a game
+    aliases: [games, menu, servers]
+  hubadmin:
+    description: Rebuild the hub (/hubadmin rebuild)
+    permission: hub.admin
+permissions:
+  hub.admin:
+    description: Hub admin commands; ops can also build in creative
+    default: op

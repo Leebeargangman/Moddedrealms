@@ -1,0 +1,3446 @@
+# Copied from TrenchWar (github.com/Leebeargangman/trenchwar) guns.yml. Box reads the infantry guns from here.
+guns:
+
+  # ═══════════════════════ ENTENTE ═══════════════════════
+
+  smle:
+    name: "Lee-Enfield SMLE Mk III"
+    side: Entente
+    category: Rifle
+    material: IRON_HOE
+    model-data: 1001
+    ammo: 303_british
+    action: BOLT
+    cycle-ticks: 14
+    capacity: 10
+    durability: 400
+    jam-chance: 0.005
+    jam-chance-worn: 0.08
+    reload: CLIP
+    clip-size: 5
+    reload-ticks: 24
+    damage: 15.0
+    headshot-multiplier: 2.0
+    falloff-start: 150
+    falloff-end: 400
+    min-damage: 0.7
+    velocity: 744
+    drag: 0.992
+    range: 450
+    spread: 3.0
+    ads-spread: 0.12
+    ads-zoom: 2
+    recoil-pitch: 4.0
+    recoil-yaw: 0.8
+    penetration: 2
+    melee-damage: 5.0
+    bayonet-damage: 9.0
+    hear-range: 240
+    description:
+      - "The fastest bolt on the Western Front."
+      - "Two 5-round stripper clips. Fixed bayonet."
+    sounds:
+      fire: ["@rifle_fire"]
+      distant: ["@rifle_distant"]
+      cycle: ["@bolt_cycle"]
+      reload-step: ["@clip_in"]
+      reload-end: ["@bolt_close"]
+
+  p14_sniper:
+    name: "Pattern 1914 Sniper (Aldis scope)"
+    side: Entente
+    category: Sniper
+    material: IRON_HOE
+    model-data: 1002
+    ammo: 303_british
+    action: BOLT
+    cycle-ticks: 24
+    capacity: 5
+    durability: 300
+    jam-chance: 0.005
+    jam-chance-worn: 0.08
+    reload: CLIP
+    clip-size: 5
+    reload-ticks: 30
+    damage: 18.0
+    headshot-multiplier: 2.2
+    falloff-start: 250
+    falloff-end: 600
+    min-damage: 0.8
+    velocity: 780
+    drag: 0.994
+    range: 650
+    spread: 4.5
+    ads-spread: 0.02
+    ads-zoom: 7
+    recoil-pitch: 5.0
+    recoil-yaw: 0.6
+    penetration: 2
+    melee-damage: 5.0
+    hear-range: 280
+    description:
+      - "Telescopic sight. Hold sneak to look through it."
+      - "Deadly at range, clumsy up close."
+    sounds:
+      fire: ["@rifle_fire"]
+      distant: ["@rifle_distant"]
+      cycle: ["@bolt_cycle_slow"]
+      reload-step: ["@clip_in"]
+      reload-end: ["@bolt_close"]
+
+  lebel:
+    name: "Lebel Mle 1886"
+    side: Entente
+    category: Rifle
+    material: IRON_HOE
+    model-data: 1003
+    ammo: 8mm_lebel
+    action: BOLT
+    cycle-ticks: 18
+    capacity: 8
+    durability: 350
+    jam-chance: 0.01
+    jam-chance-worn: 0.1
+    reload: SINGLE
+    reload-ticks: 11
+    damage: 16.0
+    headshot-multiplier: 2.0
+    falloff-start: 150
+    falloff-end: 420
+    min-damage: 0.7
+    velocity: 700
+    drag: 0.992
+    range: 450
+    spread: 3.0
+    ads-spread: 0.12
+    ads-zoom: 2
+    recoil-pitch: 4.5
+    recoil-yaw: 0.8
+    penetration: 2
+    melee-damage: 5.0
+    bayonet-damage: 10.0
+    hear-range: 240
+    description:
+      - "Tube magazine, loaded one round at a time."
+      - "Rosalie, the long needle bayonet."
+    sounds:
+      fire: ["@rifle_fire"]
+      distant: ["@rifle_distant"]
+      cycle: ["@bolt_cycle"]
+      reload-step: ["@round_in"]
+      reload-end: ["@bolt_close"]
+
+  m1903:
+    name: "M1903 Springfield"
+    side: Entente
+    category: Rifle
+    material: IRON_HOE
+    model-data: 1004
+    ammo: 30_06_springfield
+    action: BOLT
+    cycle-ticks: 16
+    capacity: 5
+    durability: 400
+    jam-chance: 0.005
+    jam-chance-worn: 0.08
+    reload: CLIP
+    clip-size: 5
+    reload-ticks: 26
+    damage: 16.5
+    headshot-multiplier: 2.0
+    falloff-start: 170
+    falloff-end: 450
+    min-damage: 0.75
+    velocity: 823
+    drag: 0.993
+    range: 500
+    spread: 3.0
+    ads-spread: 0.1
+    ads-zoom: 2
+    recoil-pitch: 4.5
+    recoil-yaw: 0.8
+    penetration: 2
+    melee-damage: 5.0
+    bayonet-damage: 9.0
+    hear-range: 240
+    description:
+      - "American rifle with a flat, fast .30-06 round."
+    sounds:
+      fire: ["@rifle_fire"]
+      distant: ["@rifle_distant"]
+      cycle: ["@bolt_cycle"]
+      reload-step: ["@clip_in"]
+      reload-end: ["@bolt_close"]
+
+  lewis:
+    name: "Lewis Gun"
+    side: Entente
+    category: Machine Gun
+    material: NETHERITE_HOE
+    model-data: 1005
+    ammo: 303_british
+    action: AUTO
+    rpm: 550
+    capacity: 47
+    durability: 800
+    jam-chance: 0.03
+    jam-chance-worn: 0.15
+    reload: MAGAZINE
+    reload-ticks: 75
+    damage: 8.0
+    headshot-multiplier: 1.8
+    falloff-start: 120
+    falloff-end: 350
+    min-damage: 0.65
+    velocity: 744
+    drag: 0.992
+    range: 400
+    spread: 5.5
+    ads-spread: 1.4
+    ads-zoom: 1
+    recoil-pitch: 1.1
+    recoil-yaw: 0.9
+    penetration: 2
+    bipod: true
+    carry-slowness: 0
+    tracer-every: 4
+    melee-damage: 5.0
+    hear-range: 260
+    description:
+      - "47-round pan magazine. Sneak to brace on the bipod."
+    sounds:
+      fire: ["@mg_fire"]
+      distant: ["@mg_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@pan_in"]
+
+  chauchat:
+    name: "Chauchat CSRG"
+    side: Entente
+    category: Machine Gun
+    material: NETHERITE_HOE
+    model-data: 1006
+    ammo: 8mm_lebel
+    action: AUTO
+    rpm: 240
+    capacity: 20
+    durability: 400
+    jam-chance: 0.05
+    jam-chance-worn: 0.2
+    reload: MAGAZINE
+    reload-ticks: 50
+    damage: 9.0
+    headshot-multiplier: 1.8
+    falloff-start: 100
+    falloff-end: 300
+    min-damage: 0.65
+    velocity: 700
+    drag: 0.991
+    range: 350
+    spread: 5.0
+    ads-spread: 1.6
+    ads-zoom: 1
+    recoil-pitch: 2.0
+    recoil-yaw: 1.4
+    penetration: 2
+    bipod: true
+    carry-slowness: 0
+    tracer-every: 5
+    melee-damage: 5.0
+    hear-range: 240
+    description:
+      - "Slow, loud, and it jams a lot. Press F to clear a jam."
+    sounds:
+      fire: ["@mg_fire"]
+      distant: ["@mg_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@mag_in"]
+
+  webley:
+    name: "Webley Mk VI Revolver"
+    side: Entente
+    category: Sidearm
+    material: GOLDEN_HOE
+    model-data: 1007
+    ammo: 455_webley
+    action: SEMI
+    rpm: 170
+    capacity: 6
+    durability: 100
+    jam-chance: 0.01
+    jam-chance-worn: 0.1
+    reload: MAGAZINE
+    reload-ticks: 40
+    damage: 8.5
+    headshot-multiplier: 1.8
+    falloff-start: 25
+    falloff-end: 70
+    min-damage: 0.5
+    velocity: 190
+    drag: 0.975
+    range: 110
+    spread: 2.8
+    ads-spread: 0.9
+    ads-zoom: 0
+    recoil-pitch: 5.0
+    recoil-yaw: 1.2
+    penetration: 0
+    melee-damage: 4.0
+    hear-range: 150
+    description:
+      - "Break-top revolver, reloaded with a speed loader."
+    sounds:
+      fire: ["@pistol_fire"]
+      distant: ["@pistol_distant"]
+      reload-start: ["@revolver_open"]
+      reload-end: ["@revolver_close"]
+
+  m1897:
+    name: "Winchester M1897 Trench Gun"
+    side: Entente
+    category: Shotgun
+    material: STONE_HOE
+    model-data: 1008
+    ammo: 12_gauge
+    action: PUMP
+    cycle-ticks: 13
+    capacity: 5
+    durability: 250
+    jam-chance: 0.02
+    jam-chance-worn: 0.12
+    reload: SINGLE
+    reload-ticks: 12
+    pellets: 9
+    damage: 3.4
+    headshot-multiplier: 1.4
+    falloff-start: 8
+    falloff-end: 30
+    min-damage: 0.3
+    velocity: 400
+    drag: 0.95
+    range: 45
+    spread: 6.0
+    ads-spread: 4.0
+    ads-zoom: 0
+    recoil-pitch: 7.0
+    recoil-yaw: 1.5
+    penetration: 0
+    melee-damage: 5.0
+    bayonet-damage: 9.0
+    hear-range: 180
+    description:
+      - "Nine buckshot pellets per shell. A trench sweeper."
+    sounds:
+      fire: ["@shotgun_fire"]
+      distant: ["@rifle_distant"]
+      cycle: ["@pump_cycle"]
+      reload-step: ["@shell_in"]
+      reload-end: ["@pump_cycle"]
+
+  vickers:
+    name: "Vickers Machine Gun"
+    side: Entente
+    category: Machine Gun
+    material: NETHERITE_HOE
+    model-data: 1009
+    ammo: 303_british
+    action: AUTO
+    rpm: 450
+    capacity: 250
+    durability: 2500
+    jam-chance: 0.005
+    jam-chance-worn: 0.06
+    reload: MAGAZINE
+    reload-ticks: 140
+    damage: 8.5
+    headshot-multiplier: 1.8
+    falloff-start: 150
+    falloff-end: 450
+    min-damage: 0.7
+    velocity: 744
+    drag: 0.993
+    range: 500
+    spread: 9.0
+    ads-spread: 0.9
+    ads-zoom: 1
+    recoil-pitch: 0.8
+    recoil-yaw: 0.8
+    penetration: 2
+    bipod: true
+    carry-slowness: 2
+    tracer-every: 4
+    melee-damage: 5.0
+    hear-range: 290
+    description:
+      - "Water-cooled and famously reliable. 250-round belt."
+      - "Almost useless from the hip: sneak to set it on its tripod."
+    sounds:
+      fire: ["@mg_fire"]
+      distant: ["@mg_distant"]
+      reload-start: ["@belt_out"]
+      reload-end: ["@belt_in"]
+
+  ross:
+    name: "Ross Rifle Mk III"
+    side: Entente
+    category: Rifle
+    material: IRON_HOE
+    model-data: 1010
+    ammo: 303_british
+    action: BOLT
+    cycle-ticks: 10
+    capacity: 5
+    durability: 300
+    jam-chance: 0.03
+    jam-chance-worn: 0.20
+    reload: CLIP
+    clip-size: 5
+    reload-ticks: 26
+    damage: 15.5
+    headshot-multiplier: 2.0
+    falloff-start: 170
+    falloff-end: 450
+    min-damage: 0.75
+    velocity: 792
+    drag: 0.993
+    range: 480
+    spread: 3.0
+    ads-spread: 0.07
+    ads-zoom: 2
+    recoil-pitch: 4.2
+    recoil-yaw: 0.8
+    penetration: 2
+    melee-damage: 5.0
+    bayonet-damage: 9.0
+    hear-range: 240
+    description:
+      - "Canadian straight-pull bolt: fast and very accurate..."
+      - "...until mud gets in it. Jams far more than the Lee-Enfield."
+    sounds:
+      fire: ["@rifle_fire"]
+      distant: ["@rifle_distant"]
+      cycle: ["@straight_pull"]
+      reload-step: ["@clip_in"]
+      reload-end: ["@bolt_close"]
+
+  farquhar_hill:
+    name: "Farquhar-Hill Rifle"
+    side: Entente
+    category: Rifle
+    material: IRON_HOE
+    model-data: 1011
+    ammo: 303_british
+    action: SEMI
+    rpm: 180
+    capacity: 19
+    durability: 350
+    jam-chance: 0.02
+    jam-chance-worn: 0.15
+    reload: MAGAZINE
+    reload-ticks: 70
+    damage: 13.0
+    headshot-multiplier: 2.0
+    falloff-start: 140
+    falloff-end: 400
+    min-damage: 0.7
+    velocity: 744
+    drag: 0.992
+    range: 420
+    spread: 3.5
+    ads-spread: 0.3
+    ads-zoom: 2
+    recoil-pitch: 3.2
+    recoil-yaw: 1.0
+    penetration: 2
+    melee-damage: 5.0
+    hear-range: 240
+    description:
+      - "Experimental self-loading rifle with a 19-round drum."
+    sounds:
+      fire: ["@rifle_fire"]
+      distant: ["@rifle_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@pan_in"]
+
+  fosbery:
+    name: "Webley-Fosbery Automatic Revolver"
+    side: Entente
+    category: Sidearm
+    material: GOLDEN_HOE
+    model-data: 1012
+    ammo: 455_webley
+    action: SEMI
+    rpm: 240
+    capacity: 6
+    durability: 150
+    jam-chance: 0.02
+    jam-chance-worn: 0.15
+    reload: MAGAZINE
+    reload-ticks: 40
+    damage: 8.5
+    headshot-multiplier: 1.8
+    falloff-start: 25
+    falloff-end: 70
+    min-damage: 0.5
+    velocity: 180
+    drag: 0.975
+    range: 110
+    spread: 2.6
+    ads-spread: 0.8
+    ads-zoom: 0
+    recoil-pitch: 4.5
+    recoil-yaw: 1.1
+    penetration: 0
+    melee-damage: 4.0
+    hear-range: 150
+    description:
+      - "Recoil re-cocks the hammer for you: fast follow-up shots."
+    sounds:
+      fire: ["@pistol_fire"]
+      distant: ["@pistol_distant"]
+      reload-start: ["@revolver_open"]
+      reload-end: ["@revolver_close"]
+
+  # ═══════════════════════ CENTRAL POWERS ═══════════════════════
+
+  gew98:
+    name: "Gewehr 98"
+    side: Central Powers
+    category: Rifle
+    material: IRON_HOE
+    model-data: 1101
+    ammo: 792_mauser
+    action: BOLT
+    cycle-ticks: 17
+    capacity: 5
+    durability: 400
+    jam-chance: 0.005
+    jam-chance-worn: 0.08
+    reload: CLIP
+    clip-size: 5
+    reload-ticks: 26
+    damage: 16.5
+    headshot-multiplier: 2.0
+    falloff-start: 170
+    falloff-end: 450
+    min-damage: 0.75
+    velocity: 878
+    drag: 0.993
+    range: 500
+    spread: 3.0
+    ads-spread: 0.1
+    ads-zoom: 2
+    recoil-pitch: 4.5
+    recoil-yaw: 0.8
+    penetration: 2
+    melee-damage: 5.0
+    bayonet-damage: 9.0
+    hear-range: 240
+    description:
+      - "Mauser's masterpiece. Five rounds, hits hard."
+    sounds:
+      fire: ["@rifle_fire"]
+      distant: ["@rifle_distant"]
+      cycle: ["@bolt_cycle"]
+      reload-step: ["@clip_in"]
+      reload-end: ["@bolt_close"]
+
+  gew98_sniper:
+    name: "Gewehr 98 Scharfschützen"
+    side: Central Powers
+    category: Sniper
+    material: IRON_HOE
+    model-data: 1102
+    ammo: 792_mauser
+    action: BOLT
+    cycle-ticks: 24
+    capacity: 5
+    durability: 300
+    jam-chance: 0.005
+    jam-chance-worn: 0.08
+    reload: SINGLE
+    reload-ticks: 14
+    damage: 18.5
+    headshot-multiplier: 2.2
+    falloff-start: 260
+    falloff-end: 650
+    min-damage: 0.8
+    velocity: 878
+    drag: 0.994
+    range: 700
+    spread: 4.5
+    ads-spread: 0.02
+    ads-zoom: 7
+    recoil-pitch: 5.0
+    recoil-yaw: 0.6
+    penetration: 2
+    melee-damage: 5.0
+    hear-range: 280
+    description:
+      - "The scope blocks the clip guide: load one round at a time."
+    sounds:
+      fire: ["@rifle_fire"]
+      distant: ["@rifle_distant"]
+      cycle: ["@bolt_cycle_slow"]
+      reload-step: ["@round_in"]
+      reload-end: ["@bolt_close"]
+
+  mg0815:
+    name: "MG 08/15"
+    side: Central Powers
+    category: Machine Gun
+    material: NETHERITE_HOE
+    model-data: 1103
+    ammo: 792_mauser
+    action: AUTO
+    rpm: 500
+    capacity: 100
+    durability: 1500
+    jam-chance: 0.02
+    jam-chance-worn: 0.12
+    reload: MAGAZINE
+    reload-ticks: 110
+    damage: 8.5
+    headshot-multiplier: 1.8
+    falloff-start: 150
+    falloff-end: 450
+    min-damage: 0.7
+    velocity: 878
+    drag: 0.993
+    range: 500
+    spread: 7.0
+    ads-spread: 1.1
+    ads-zoom: 1
+    recoil-pitch: 1.0
+    recoil-yaw: 1.0
+    penetration: 2
+    bipod: true
+    carry-slowness: 1
+    tracer-every: 4
+    melee-damage: 5.0
+    hear-range: 280
+    description:
+      - "100-round belt. Brutally heavy: sneak to deploy the bipod."
+    sounds:
+      fire: ["@mg_fire"]
+      distant: ["@mg_distant"]
+      reload-start: ["@belt_out"]
+      reload-end: ["@belt_in"]
+
+  mp18:
+    name: "Bergmann MP 18"
+    side: Central Powers
+    category: Submachine Gun
+    material: STONE_HOE
+    model-data: 1104
+    ammo: 9mm_parabellum
+    action: AUTO
+    rpm: 500
+    capacity: 32
+    durability: 600
+    jam-chance: 0.05
+    jam-chance-worn: 0.2
+    reload: MAGAZINE
+    reload-ticks: 55
+    damage: 5.5
+    headshot-multiplier: 1.7
+    falloff-start: 30
+    falloff-end: 90
+    min-damage: 0.5
+    velocity: 380
+    drag: 0.98
+    range: 140
+    spread: 4.0
+    ads-spread: 1.5
+    ads-zoom: 1
+    recoil-pitch: 1.3
+    recoil-yaw: 1.0
+    penetration: 1
+    tracer-every: 0
+    melee-damage: 4.0
+    hear-range: 170
+    description:
+      - "Snail-drum fed trench raider. Close quarters king."
+    sounds:
+      fire: ["@smg_fire"]
+      distant: ["@pistol_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@mag_in"]
+
+  c96:
+    name: "Mauser C96"
+    side: Central Powers
+    category: Sidearm
+    material: GOLDEN_HOE
+    model-data: 1105
+    ammo: 763_mauser
+    action: SEMI
+    rpm: 240
+    capacity: 10
+    durability: 200
+    jam-chance: 0.02
+    jam-chance-worn: 0.15
+    reload: CLIP
+    clip-size: 10
+    reload-ticks: 32
+    damage: 6.5
+    headshot-multiplier: 1.8
+    falloff-start: 35
+    falloff-end: 90
+    min-damage: 0.5
+    velocity: 425
+    drag: 0.98
+    range: 130
+    spread: 2.5
+    ads-spread: 0.7
+    ads-zoom: 0
+    recoil-pitch: 3.5
+    recoil-yaw: 1.2
+    penetration: 1
+    melee-damage: 4.0
+    hear-range: 150
+    description:
+      - "The 'Broomhandle'. Loaded from a 10-round stripper clip."
+    sounds:
+      fire: ["@pistol_fire"]
+      distant: ["@pistol_distant"]
+      reload-step: ["@clip_in"]
+      reload-end: ["@bolt_close"]
+
+  p08:
+    name: "Luger P08"
+    side: Central Powers
+    category: Sidearm
+    material: GOLDEN_HOE
+    model-data: 1106
+    ammo: 9mm_parabellum
+    action: SEMI
+    rpm: 260
+    capacity: 8
+    durability: 150
+    jam-chance: 0.05
+    jam-chance-worn: 0.2
+    reload: MAGAZINE
+    reload-ticks: 34
+    damage: 6.0
+    headshot-multiplier: 1.8
+    falloff-start: 30
+    falloff-end: 80
+    min-damage: 0.5
+    velocity: 350
+    drag: 0.98
+    range: 120
+    spread: 2.4
+    ads-spread: 0.7
+    ads-zoom: 0
+    recoil-pitch: 3.2
+    recoil-yaw: 1.0
+    penetration: 1
+    melee-damage: 4.0
+    hear-range: 150
+    description:
+      - "Toggle-lock officer's pistol."
+    sounds:
+      fire: ["@pistol_fire"]
+      distant: ["@pistol_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@mag_in"]
+
+  kar98az:
+    name: "Karabiner 98AZ"
+    side: Central Powers
+    category: Rifle
+    material: IRON_HOE
+    model-data: 1107
+    ammo: 792_mauser
+    action: BOLT
+    cycle-ticks: 15
+    capacity: 5
+    durability: 400
+    jam-chance: 0.005
+    jam-chance-worn: 0.08
+    reload: CLIP
+    clip-size: 5
+    reload-ticks: 24
+    damage: 15.5
+    headshot-multiplier: 2.0
+    falloff-start: 150
+    falloff-end: 420
+    min-damage: 0.72
+    velocity: 785
+    drag: 0.992
+    range: 420
+    spread: 2.6
+    ads-spread: 0.14
+    ads-zoom: 2
+    recoil-pitch: 5.0
+    recoil-yaw: 1.0
+    penetration: 2
+    melee-damage: 5.0
+    bayonet-damage: 9.0
+    hear-range: 240
+    description:
+      - "Short carbine for assault troops. Handier, kicks harder."
+    sounds:
+      fire: ["@rifle_fire"]
+      distant: ["@rifle_distant"]
+      cycle: ["@bolt_cycle"]
+      reload-step: ["@clip_in"]
+      reload-end: ["@bolt_close"]
+
+  mondragon:
+    name: "Mondragón Selbstlader M1908"
+    side: Central Powers
+    category: Rifle
+    material: IRON_HOE
+    model-data: 1108
+    ammo: 792_mauser
+    action: SEMI
+    rpm: 200
+    capacity: 20
+    durability: 300
+    jam-chance: 0.04
+    jam-chance-worn: 0.20
+    reload: MAGAZINE
+    reload-ticks: 60
+    damage: 13.5
+    headshot-multiplier: 2.0
+    falloff-start: 140
+    falloff-end: 420
+    min-damage: 0.7
+    velocity: 760
+    drag: 0.992
+    range: 420
+    spread: 3.4
+    ads-spread: 0.3
+    ads-zoom: 2
+    recoil-pitch: 3.4
+    recoil-yaw: 1.0
+    penetration: 2
+    melee-damage: 5.0
+    hear-range: 240
+    description:
+      - "Early semi-automatic with a 20-round drum. Hates the mud."
+    sounds:
+      fire: ["@rifle_fire"]
+      distant: ["@rifle_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@pan_in"]
+
+  luger_artillery:
+    name: "Luger P08 Artillery"
+    side: Central Powers
+    category: Sidearm
+    material: GOLDEN_HOE
+    model-data: 1109
+    ammo: 9mm_parabellum
+    action: SEMI
+    rpm: 300
+    capacity: 32
+    durability: 250
+    jam-chance: 0.05
+    jam-chance-worn: 0.20
+    reload: MAGAZINE
+    reload-ticks: 50
+    damage: 6.0
+    headshot-multiplier: 1.8
+    falloff-start: 40
+    falloff-end: 110
+    min-damage: 0.5
+    velocity: 390
+    drag: 0.98
+    range: 150
+    spread: 2.2
+    ads-spread: 0.5
+    ads-zoom: 1
+    recoil-pitch: 2.8
+    recoil-yaw: 0.9
+    penetration: 1
+    melee-damage: 4.0
+    hear-range: 150
+    description:
+      - "Long-barrelled Luger with a shoulder stock and a 32-round snail drum."
+    sounds:
+      fire: ["@pistol_fire"]
+      distant: ["@pistol_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@mag_in"]
+
+  mg15:
+    name: "Bergmann MG 15nA"
+    side: Central Powers
+    category: Machine Gun
+    material: NETHERITE_HOE
+    model-data: 1110
+    ammo: 792_mauser
+    action: AUTO
+    rpm: 550
+    capacity: 100
+    durability: 1200
+    jam-chance: 0.02
+    jam-chance-worn: 0.12
+    reload: MAGAZINE
+    reload-ticks: 90
+    damage: 8.3
+    headshot-multiplier: 1.8
+    falloff-start: 140
+    falloff-end: 420
+    min-damage: 0.68
+    velocity: 870
+    drag: 0.993
+    range: 480
+    spread: 6.0
+    ads-spread: 1.2
+    ads-zoom: 1
+    recoil-pitch: 1.1
+    recoil-yaw: 1.0
+    penetration: 2
+    bipod: true
+    carry-slowness: 0
+    tracer-every: 4
+    melee-damage: 5.0
+    hear-range: 270
+    description:
+      - "Lighter than the MG 08/15 and faster-firing, fed from a belt drum."
+    sounds:
+      fire: ["@mg_fire"]
+      distant: ["@mg_distant"]
+      reload-start: ["@belt_out"]
+      reload-end: ["@belt_in"]
+
+  tankgewehr:
+    name: "Mauser Tankgewehr M1918"
+    side: Central Powers
+    category: Anti-tank Rifle
+    material: NETHERITE_HOE
+    model-data: 1111
+    ammo: 132_tuf
+    action: BOLT
+    cycle-ticks: 40
+    capacity: 1
+    durability: 120
+    jam-chance: 0.01
+    jam-chance-worn: 0.10
+    reload: SINGLE
+    reload-ticks: 40
+    damage: 34.0
+    headshot-multiplier: 1.5
+    falloff-start: 250
+    falloff-end: 600
+    min-damage: 0.8
+    velocity: 785
+    drag: 0.995
+    range: 600
+    spread: 6.0
+    ads-spread: 0.1
+    ads-zoom: 3
+    recoil-pitch: 14.0
+    recoil-yaw: 2.5
+    penetration: 5
+    bipod: true
+    carry-slowness: 1
+    melee-damage: 6.0
+    hear-range: 330
+    description:
+      - "13.2mm anti-tank rifle. One round at a time."
+      - "Goes through walls, and through the man behind them."
+    sounds:
+      fire: ["@rifle_fire", "entity.generic.explode 1.0 1.1", "entity.lightning_bolt.thunder 0.3 2.0"]
+      distant: ["@rifle_distant", "entity.generic.explode 0.6 0.6"]
+      cycle: ["@bolt_cycle_slow"]
+      reload-step: ["@round_in"]
+      reload-end: ["@bolt_close"]
+
+  # ═══════════════════════ MODERN: UNITED STATES ═══════════════════════
+  # (modern guns rarely jam, but still wear out)
+
+  m4a1:
+    name: "M4A1 Carbine"
+    side: United States
+    category: Rifle
+    material: IRON_HOE
+    model-data: 1201
+    ammo: 556_nato
+    action: AUTO
+    rpm: 800
+    capacity: 30
+    durability: 3000
+    jam-chance: 0.001
+    jam-chance-worn: 0.03
+    reload: MAGAZINE
+    reload-ticks: 45
+    damage: 6.5
+    headshot-multiplier: 1.8
+    falloff-start: 120
+    falloff-end: 350
+    min-damage: 0.55
+    velocity: 880
+    drag: 0.99
+    range: 380
+    spread: 3.5
+    ads-spread: 0.35
+    ads-zoom: 1
+    recoil-pitch: 1.0
+    recoil-yaw: 0.6
+    penetration: 2
+    melee-damage: 4.5
+    hear-range: 220
+    description:
+      - "Standard US carbine. Red dot sight, fully automatic."
+      - "30-round STANAG magazine."
+    sounds:
+      fire: ["@carbine_fire"]
+      distant: ["@carbine_distant"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+
+  m16a4:
+    name: "M16A4 (ACOG)"
+    side: United States
+    category: Rifle
+    material: IRON_HOE
+    model-data: 1202
+    ammo: 556_nato
+    action: SEMI
+    rpm: 500
+    capacity: 30
+    durability: 3000
+    jam-chance: 0.001
+    jam-chance-worn: 0.03
+    reload: MAGAZINE
+    reload-ticks: 48
+    damage: 8.5
+    headshot-multiplier: 1.9
+    falloff-start: 180
+    falloff-end: 450
+    min-damage: 0.6
+    velocity: 948
+    drag: 0.992
+    range: 480
+    spread: 3.0
+    ads-spread: 0.12
+    ads-zoom: 3
+    recoil-pitch: 1.6
+    recoil-yaw: 0.5
+    penetration: 2
+    melee-damage: 4.5
+    hear-range: 230
+    description:
+      - "Long barrel and a 4x ACOG. Precise, one shot per pull."
+    sounds:
+      fire: ["@carbine_fire"]
+      distant: ["@carbine_distant"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+
+  m249:
+    name: "M249 SAW"
+    side: United States
+    category: Machine Gun
+    material: NETHERITE_HOE
+    model-data: 1203
+    ammo: 556_nato
+    action: AUTO
+    rpm: 800
+    capacity: 200
+    durability: 5000
+    jam-chance: 0.004
+    jam-chance-worn: 0.05
+    reload: MAGAZINE
+    reload-ticks: 120
+    damage: 6.0
+    headshot-multiplier: 1.7
+    falloff-start: 120
+    falloff-end: 350
+    min-damage: 0.55
+    velocity: 915
+    drag: 0.99
+    range: 400
+    spread: 5.0
+    ads-spread: 1.2
+    ads-zoom: 1
+    recoil-pitch: 0.9
+    recoil-yaw: 0.8
+    penetration: 2
+    bipod: true
+    carry-slowness: 0
+    tracer-every: 4
+    melee-damage: 5.0
+    hear-range: 250
+    description:
+      - "Squad automatic weapon. 200-round belt box."
+      - "Sneak to go down on the bipod."
+    sounds:
+      fire: ["@carbine_fire"]
+      distant: ["@mg_distant"]
+      reload-start: ["@belt_out"]
+      reload-end: ["@belt_in"]
+
+  m240b:
+    name: "M240B"
+    side: United States
+    category: Machine Gun
+    material: NETHERITE_HOE
+    model-data: 1204
+    ammo: 762_nato
+    action: AUTO
+    rpm: 650
+    capacity: 100
+    durability: 5000
+    jam-chance: 0.003
+    jam-chance-worn: 0.05
+    reload: MAGAZINE
+    reload-ticks: 130
+    damage: 9.0
+    headshot-multiplier: 1.8
+    falloff-start: 200
+    falloff-end: 500
+    min-damage: 0.65
+    velocity: 853
+    drag: 0.993
+    range: 550
+    spread: 6.0
+    ads-spread: 1.3
+    ads-zoom: 1
+    recoil-pitch: 1.4
+    recoil-yaw: 1.0
+    penetration: 3
+    bipod: true
+    carry-slowness: 0
+    tracer-every: 4
+    melee-damage: 5.0
+    hear-range: 300
+    description:
+      - "General purpose machine gun. 7.62mm, 100-round belts."
+      - "Heavy: slows you while carried. Sneak for the bipod."
+    sounds:
+      fire: ["@gpmg_fire"]
+      distant: ["@mg_distant"]
+      reload-start: ["@belt_out"]
+      reload-end: ["@belt_in"]
+
+  m24:
+    name: "M24 SWS"
+    side: United States
+    category: Sniper
+    material: IRON_HOE
+    model-data: 1205
+    ammo: 762_nato
+    action: BOLT
+    cycle-ticks: 20
+    capacity: 5
+    durability: 2500
+    jam-chance: 0.001
+    jam-chance-worn: 0.03
+    reload: SINGLE
+    reload-ticks: 14
+    damage: 20.0
+    headshot-multiplier: 2.2
+    falloff-start: 300
+    falloff-end: 750
+    min-damage: 0.8
+    velocity: 790
+    drag: 0.995
+    range: 800
+    spread: 4.5
+    ads-spread: 0.01
+    ads-zoom: 7
+    recoil-pitch: 4.5
+    recoil-yaw: 0.5
+    penetration: 3
+    melee-damage: 4.5
+    hear-range: 300
+    description:
+      - "Bolt-action sniper rifle, 10x scope."
+      - "Hold sneak to look through the scope."
+    sounds:
+      fire: ["@sniper_fire"]
+      distant: ["@rifle_distant"]
+      cycle: ["@bolt_cycle"]
+      reload-step: ["@round_in"]
+      reload-end: ["@bolt_close"]
+
+  mk14:
+    name: "Mk 14 EBR"
+    side: United States
+    category: Marksman Rifle
+    material: IRON_HOE
+    model-data: 1206
+    ammo: 762_nato
+    action: SEMI
+    rpm: 300
+    capacity: 20
+    durability: 3000
+    jam-chance: 0.002
+    jam-chance-worn: 0.04
+    reload: MAGAZINE
+    reload-ticks: 50
+    damage: 12.0
+    headshot-multiplier: 2.0
+    falloff-start: 220
+    falloff-end: 550
+    min-damage: 0.7
+    velocity: 850
+    drag: 0.993
+    range: 600
+    spread: 3.5
+    ads-spread: 0.06
+    ads-zoom: 4
+    recoil-pitch: 2.6
+    recoil-yaw: 0.7
+    penetration: 3
+    melee-damage: 4.5
+    hear-range: 260
+    description:
+      - "Designated marksman rifle. Semi-auto 7.62mm with a scope."
+    sounds:
+      fire: ["@sniper_fire"]
+      distant: ["@rifle_distant"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+
+  m1014:
+    name: "Benelli M1014"
+    side: United States
+    category: Shotgun
+    material: STONE_HOE
+    model-data: 1207
+    ammo: 12_gauge
+    action: SEMI
+    rpm: 240
+    capacity: 7
+    durability: 2000
+    jam-chance: 0.004
+    jam-chance-worn: 0.05
+    reload: SINGLE
+    reload-ticks: 10
+    pellets: 9
+    damage: 3.4
+    headshot-multiplier: 1.4
+    falloff-start: 8
+    falloff-end: 30
+    min-damage: 0.3
+    velocity: 400
+    drag: 0.95
+    range: 45
+    spread: 5.5
+    ads-spread: 3.8
+    ads-zoom: 0
+    recoil-pitch: 5.5
+    recoil-yaw: 1.3
+    penetration: 0
+    melee-damage: 4.5
+    hear-range: 200
+    description:
+      - "Semi-automatic combat shotgun. Room clearer."
+    sounds:
+      fire: ["@shotgun_fire"]
+      distant: ["@rifle_distant"]
+      reload-step: ["@shell_in"]
+      reload-end: ["@charging_handle"]
+
+  m17:
+    name: "SIG Sauer M17"
+    side: United States
+    category: Sidearm
+    material: GOLDEN_HOE
+    model-data: 1208
+    ammo: 9mm_parabellum
+    action: SEMI
+    rpm: 450
+    capacity: 17
+    durability: 2000
+    jam-chance: 0.001
+    jam-chance-worn: 0.03
+    reload: MAGAZINE
+    reload-ticks: 32
+    damage: 5.0
+    headshot-multiplier: 1.7
+    falloff-start: 25
+    falloff-end: 70
+    min-damage: 0.45
+    velocity: 375
+    drag: 0.98
+    range: 110
+    spread: 2.5
+    ads-spread: 1.0
+    ads-zoom: 0
+    recoil-pitch: 1.8
+    recoil-yaw: 0.8
+    penetration: 1
+    melee-damage: 3.0
+    hear-range: 150
+    two-handed: false
+    description:
+      - "US Army sidearm. 17-round magazine."
+    sounds:
+      fire: ["@pistol_fire"]
+      distant: ["@pistol_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@mag_in"]
+
+  # ═══════════════════════ MODERN: RUSSIA ═══════════════════════
+
+  ak74m:
+    name: "AK-74M"
+    side: Russia
+    category: Rifle
+    material: STONE_HOE
+    model-data: 1301
+    ammo: 545_soviet
+    action: AUTO
+    rpm: 650
+    capacity: 30
+    durability: 4000
+    jam-chance: 0.0005
+    jam-chance-worn: 0.02
+    reload: MAGAZINE
+    reload-ticks: 48
+    damage: 6.5
+    headshot-multiplier: 1.8
+    falloff-start: 120
+    falloff-end: 350
+    min-damage: 0.55
+    velocity: 900
+    drag: 0.99
+    range: 380
+    spread: 3.8
+    ads-spread: 0.45
+    ads-zoom: 1
+    recoil-pitch: 1.2
+    recoil-yaw: 0.8
+    penetration: 2
+    melee-damage: 4.5
+    hear-range: 220
+    description:
+      - "Standard Russian service rifle. Almost never jams."
+      - "Iron sights, fully automatic."
+    sounds:
+      fire: ["@ak_fire"]
+      distant: ["@carbine_distant"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+
+  ak12:
+    name: "AK-12"
+    side: Russia
+    category: Rifle
+    material: STONE_HOE
+    model-data: 1302
+    ammo: 545_soviet
+    action: AUTO
+    rpm: 700
+    capacity: 30
+    durability: 3500
+    jam-chance: 0.001
+    jam-chance-worn: 0.03
+    reload: MAGAZINE
+    reload-ticks: 45
+    damage: 6.5
+    headshot-multiplier: 1.8
+    falloff-start: 140
+    falloff-end: 380
+    min-damage: 0.55
+    velocity: 880
+    drag: 0.99
+    range: 400
+    spread: 3.5
+    ads-spread: 0.25
+    ads-zoom: 2
+    recoil-pitch: 1.0
+    recoil-yaw: 0.6
+    penetration: 2
+    melee-damage: 4.5
+    hear-range: 220
+    description:
+      - "Modernised Kalashnikov with a magnified optic."
+    sounds:
+      fire: ["@ak_fire"]
+      distant: ["@carbine_distant"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+
+  rpk74:
+    name: "RPK-74M"
+    side: Russia
+    category: Machine Gun
+    material: NETHERITE_HOE
+    model-data: 1303
+    ammo: 545_soviet
+    action: AUTO
+    rpm: 600
+    capacity: 45
+    durability: 4000
+    jam-chance: 0.001
+    jam-chance-worn: 0.03
+    reload: MAGAZINE
+    reload-ticks: 55
+    damage: 6.5
+    headshot-multiplier: 1.8
+    falloff-start: 150
+    falloff-end: 400
+    min-damage: 0.55
+    velocity: 960
+    drag: 0.991
+    range: 420
+    spread: 4.5
+    ads-spread: 0.9
+    ads-zoom: 1
+    recoil-pitch: 0.9
+    recoil-yaw: 0.7
+    penetration: 2
+    bipod: true
+    tracer-every: 4
+    melee-damage: 5.0
+    hear-range: 240
+    description:
+      - "Light machine gun: a long, heavy AK with a 45-round magazine."
+      - "Sneak for the bipod."
+    sounds:
+      fire: ["@ak_fire"]
+      distant: ["@carbine_distant"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+
+  pkm:
+    name: "PKM"
+    side: Russia
+    category: Machine Gun
+    material: NETHERITE_HOE
+    model-data: 1304
+    ammo: 762x54r
+    action: AUTO
+    rpm: 650
+    capacity: 100
+    durability: 5000
+    jam-chance: 0.002
+    jam-chance-worn: 0.04
+    reload: MAGAZINE
+    reload-ticks: 125
+    damage: 9.5
+    headshot-multiplier: 1.8
+    falloff-start: 200
+    falloff-end: 500
+    min-damage: 0.65
+    velocity: 825
+    drag: 0.993
+    range: 550
+    spread: 6.0
+    ads-spread: 1.3
+    ads-zoom: 1
+    recoil-pitch: 1.5
+    recoil-yaw: 1.0
+    penetration: 3
+    bipod: true
+    carry-slowness: 0
+    tracer-every: 4
+    melee-damage: 5.0
+    hear-range: 300
+    description:
+      - "General purpose machine gun. 7.62x54R from a 100-round box."
+      - "Heavy: slows you while carried. Sneak for the bipod."
+    sounds:
+      fire: ["@gpmg_fire"]
+      distant: ["@mg_distant"]
+      reload-start: ["@belt_out"]
+      reload-end: ["@belt_in"]
+
+  svd:
+    name: "SVD Dragunov"
+    side: Russia
+    category: Marksman Rifle
+    material: IRON_HOE
+    model-data: 1305
+    ammo: 762x54r
+    action: SEMI
+    rpm: 250
+    capacity: 10
+    durability: 3000
+    jam-chance: 0.002
+    jam-chance-worn: 0.04
+    reload: MAGAZINE
+    reload-ticks: 50
+    damage: 14.0
+    headshot-multiplier: 2.0
+    falloff-start: 250
+    falloff-end: 600
+    min-damage: 0.7
+    velocity: 830
+    drag: 0.994
+    range: 650
+    spread: 4.0
+    ads-spread: 0.04
+    ads-zoom: 5
+    recoil-pitch: 3.0
+    recoil-yaw: 0.8
+    penetration: 3
+    melee-damage: 4.5
+    hear-range: 280
+    description:
+      - "Semi-automatic marksman rifle with a PSO-1 scope."
+    sounds:
+      fire: ["@sniper_fire"]
+      distant: ["@rifle_distant"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+
+  sv98:
+    name: "SV-98"
+    side: Russia
+    category: Sniper
+    material: IRON_HOE
+    model-data: 1306
+    ammo: 762x54r
+    action: BOLT
+    cycle-ticks: 22
+    capacity: 10
+    durability: 2500
+    jam-chance: 0.001
+    jam-chance-worn: 0.03
+    reload: MAGAZINE
+    reload-ticks: 55
+    damage: 20.0
+    headshot-multiplier: 2.2
+    falloff-start: 300
+    falloff-end: 750
+    min-damage: 0.8
+    velocity: 820
+    drag: 0.995
+    range: 800
+    spread: 4.5
+    ads-spread: 0.01
+    ads-zoom: 7
+    recoil-pitch: 4.5
+    recoil-yaw: 0.5
+    penetration: 3
+    melee-damage: 4.5
+    hear-range: 300
+    description:
+      - "Bolt-action sniper rifle, 10-round magazine."
+      - "Hold sneak to look through the scope."
+    sounds:
+      fire: ["@sniper_fire"]
+      distant: ["@rifle_distant"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+      cycle: ["@bolt_cycle"]
+
+  saiga12:
+    name: "Saiga-12"
+    side: Russia
+    category: Shotgun
+    material: STONE_HOE
+    model-data: 1307
+    ammo: 12_gauge
+    action: SEMI
+    rpm: 220
+    capacity: 8
+    durability: 2000
+    jam-chance: 0.006
+    jam-chance-worn: 0.06
+    reload: MAGAZINE
+    reload-ticks: 50
+    pellets: 9
+    damage: 3.4
+    headshot-multiplier: 1.4
+    falloff-start: 8
+    falloff-end: 30
+    min-damage: 0.3
+    velocity: 400
+    drag: 0.95
+    range: 45
+    spread: 5.5
+    ads-spread: 3.8
+    ads-zoom: 0
+    recoil-pitch: 5.5
+    recoil-yaw: 1.3
+    penetration: 0
+    melee-damage: 4.5
+    hear-range: 200
+    description:
+      - "Kalashnikov-pattern shotgun with a box magazine."
+    sounds:
+      fire: ["@shotgun_fire"]
+      distant: ["@rifle_distant"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+
+  pp19:
+    name: "PP-19 Bizon"
+    side: Russia
+    category: Submachine Gun
+    material: STONE_HOE
+    model-data: 1308
+    ammo: 9x18_makarov
+    action: AUTO
+    rpm: 680
+    capacity: 64
+    durability: 3000
+    jam-chance: 0.002
+    jam-chance-worn: 0.04
+    reload: MAGAZINE
+    reload-ticks: 60
+    damage: 4.5
+    headshot-multiplier: 1.7
+    falloff-start: 30
+    falloff-end: 90
+    min-damage: 0.45
+    velocity: 340
+    drag: 0.98
+    range: 140
+    spread: 3.5
+    ads-spread: 1.3
+    ads-zoom: 1
+    recoil-pitch: 0.8
+    recoil-yaw: 0.7
+    penetration: 1
+    melee-damage: 4.0
+    hear-range: 170
+    description:
+      - "Helical 64-round magazine. Lots of lead, up close."
+    sounds:
+      fire: ["@smg_fire"]
+      distant: ["@pistol_distant"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+
+  mp443:
+    name: "MP-443 Grach"
+    side: Russia
+    category: Sidearm
+    material: GOLDEN_HOE
+    model-data: 1309
+    ammo: 9mm_parabellum
+    action: SEMI
+    rpm: 420
+    capacity: 17
+    durability: 2000
+    jam-chance: 0.001
+    jam-chance-worn: 0.03
+    reload: MAGAZINE
+    reload-ticks: 32
+    damage: 5.0
+    headshot-multiplier: 1.7
+    falloff-start: 25
+    falloff-end: 70
+    min-damage: 0.45
+    velocity: 360
+    drag: 0.98
+    range: 110
+    spread: 2.6
+    ads-spread: 1.0
+    ads-zoom: 0
+    recoil-pitch: 1.9
+    recoil-yaw: 0.8
+    penetration: 1
+    melee-damage: 3.0
+    hear-range: 150
+    two-handed: false
+    description:
+      - "Russian Army sidearm. 17-round magazine."
+    sounds:
+      fire: ["@pistol_fire"]
+      distant: ["@pistol_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@mag_in"]
+
+  # ─────────────── modern launchers and guided missiles ───────────────
+  # guidance: LOCK  - hold SNEAK with the sights on an enemy vehicle until the tone goes high, then fire: it flies
+  #                   itself (top-attack: climbs, then dives on to the tank's thin roof)
+  #           WIRE  - flies wherever its gunner looks until it hits: keep the sights on the target
+  #           HEAT  - heat-seeker: lock on to an aircraft in the air the same way; bursts beside it (fuse: blocks)
+  # lock-ticks: aim time to lock · turn-rate: degrees a tick · motor-ticks: how long the motor holds its speed
+  # cruise-speed: its speed with the motor going (velocity is the launch speed)
+
+  at4:
+    name: "M136 AT4"
+    side: United States
+    category: Launcher
+    material: NETHERITE_HOE
+    model-data: 1209
+    ammo: at4_rocket
+    action: SEMI
+    capacity: 1
+    durability: 400
+    jam-chance: 0.0
+    reload: SINGLE
+    reload-ticks: 60
+    damage: 20.0
+    headshot-multiplier: 1.0
+    falloff-start: 200
+    falloff-end: 300
+    min-damage: 1.0
+    velocity: 140
+    drag: 0.999
+    range: 200
+    gravity: 0.25
+    spread: 2.0
+    ads-spread: 0.5
+    recoil-pitch: 3.0
+    recoil-yaw: 0.5
+    penetration: 0
+    carry-slowness: 1
+    melee-damage: 4.0
+    hear-range: 240
+    special: ROCKET
+    special-power: 2.6
+    vehicle-damage: 190
+    description:
+      - "Unguided 84mm anti-tank rocket. Aim for the side or back."
+      - "Point and shoot: no lock needed."
+    sounds:
+      fire: ["@boom_fire"]
+      distant: ["@explosion_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@clip_in"]
+
+  javelin:
+    name: "FGM-148 Javelin"
+    side: United States
+    category: Launcher
+    material: NETHERITE_HOE
+    model-data: 1210
+    ammo: javelin_missile
+    action: SEMI
+    capacity: 1
+    durability: 300
+    jam-chance: 0.0
+    reload: SINGLE
+    reload-ticks: 120
+    damage: 24.0
+    headshot-multiplier: 1.0
+    falloff-start: 400
+    falloff-end: 500
+    min-damage: 1.0
+    velocity: 50
+    cruise-speed: 95
+    motor-ticks: 80
+    drag: 0.995
+    range: 320
+    gravity: 0.3
+    spread: 1.5
+    ads-spread: 0.3
+    ads-zoom: 2
+    recoil-pitch: 1.5
+    recoil-yaw: 0.3
+    penetration: 0
+    carry-slowness: 1
+    melee-damage: 4.0
+    hear-range: 240
+    special: MISSILE
+    special-power: 3.0
+    vehicle-damage: 360
+    guidance: LOCK
+    lock-ticks: 50
+    turn-rate: 11
+    top-attack: true
+    description:
+      - "Fire-and-forget anti-tank missile."
+      - "Hold SNEAK on an enemy vehicle until it locks, then fire:"
+      - "it climbs and dives on to the tank's thin roof."
+    sounds:
+      fire: ["@boom_fire"]
+      distant: ["@explosion_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@clip_in"]
+
+  stinger:
+    name: "FIM-92 Stinger"
+    side: United States
+    category: Launcher
+    material: NETHERITE_HOE
+    model-data: 1211
+    ammo: stinger_missile
+    action: SEMI
+    capacity: 1
+    durability: 300
+    jam-chance: 0.0
+    reload: SINGLE
+    reload-ticks: 110
+    damage: 16.0
+    headshot-multiplier: 1.0
+    falloff-start: 400
+    falloff-end: 500
+    min-damage: 1.0
+    velocity: 60
+    cruise-speed: 150
+    motor-ticks: 60
+    drag: 0.995
+    range: 280
+    gravity: 0.3
+    spread: 1.5
+    ads-spread: 0.3
+    ads-zoom: 2
+    recoil-pitch: 1.5
+    recoil-yaw: 0.3
+    penetration: 0
+    carry-slowness: 1
+    melee-damage: 4.0
+    hear-range: 240
+    special: MISSILE
+    special-power: 1.6
+    vehicle-damage: 260
+    guidance: HEAT
+    lock-ticks: 30
+    turn-rate: 10
+    fuse: 4
+    description:
+      - "Heat-seeking anti-aircraft missile."
+      - "Hold SNEAK on an enemy aircraft until it locks, then fire."
+      - "Flares can draw it off."
+    sounds:
+      fire: ["@boom_fire"]
+      distant: ["@explosion_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@clip_in"]
+
+  rpg7:
+    name: "RPG-7"
+    side: Russia
+    category: Launcher
+    material: NETHERITE_HOE
+    model-data: 1310
+    ammo: pg7_rocket
+    action: SEMI
+    capacity: 1
+    durability: 400
+    jam-chance: 0.0
+    reload: SINGLE
+    reload-ticks: 60
+    damage: 20.0
+    headshot-multiplier: 1.0
+    falloff-start: 200
+    falloff-end: 300
+    min-damage: 1.0
+    velocity: 115
+    drag: 0.999
+    range: 200
+    gravity: 0.3
+    spread: 2.2
+    ads-spread: 0.6
+    recoil-pitch: 3.0
+    recoil-yaw: 0.5
+    penetration: 0
+    carry-slowness: 1
+    melee-damage: 4.0
+    hear-range: 240
+    special: ROCKET
+    special-power: 2.6
+    vehicle-damage: 180
+    description:
+      - "Unguided anti-tank rocket. Aim for the side or back."
+      - "Point and shoot: no lock needed."
+    sounds:
+      fire: ["@boom_fire"]
+      distant: ["@explosion_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@clip_in"]
+
+  kornet:
+    name: "9M133 Kornet"
+    side: Russia
+    category: Launcher
+    material: NETHERITE_HOE
+    model-data: 1311
+    ammo: kornet_missile
+    action: SEMI
+    capacity: 1
+    durability: 300
+    jam-chance: 0.0
+    reload: SINGLE
+    reload-ticks: 120
+    damage: 24.0
+    headshot-multiplier: 1.0
+    falloff-start: 400
+    falloff-end: 500
+    min-damage: 1.0
+    velocity: 60
+    cruise-speed: 110
+    motor-ticks: 100
+    drag: 0.995
+    range: 320
+    gravity: 0.3
+    spread: 1.5
+    ads-spread: 0.3
+    ads-zoom: 2
+    recoil-pitch: 1.5
+    recoil-yaw: 0.3
+    penetration: 0
+    carry-slowness: 2
+    melee-damage: 4.0
+    hear-range: 240
+    special: MISSILE
+    special-power: 3.2
+    vehicle-damage: 340
+    guidance: WIRE
+    turn-rate: 6
+    description:
+      - "Beam-riding anti-tank missile."
+      - "It flies where you look: keep your sights on the target"
+      - "until it hits. Heavy - you move slowly with it."
+    sounds:
+      fire: ["@boom_fire"]
+      distant: ["@explosion_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@clip_in"]
+
+  igla:
+    name: "9K38 Igla"
+    side: Russia
+    category: Launcher
+    material: NETHERITE_HOE
+    model-data: 1312
+    ammo: igla_missile
+    action: SEMI
+    capacity: 1
+    durability: 300
+    jam-chance: 0.0
+    reload: SINGLE
+    reload-ticks: 110
+    damage: 16.0
+    headshot-multiplier: 1.0
+    falloff-start: 400
+    falloff-end: 500
+    min-damage: 1.0
+    velocity: 60
+    cruise-speed: 140
+    motor-ticks: 60
+    drag: 0.995
+    range: 260
+    gravity: 0.3
+    spread: 1.5
+    ads-spread: 0.3
+    ads-zoom: 2
+    recoil-pitch: 1.5
+    recoil-yaw: 0.3
+    penetration: 0
+    carry-slowness: 1
+    melee-damage: 4.0
+    hear-range: 240
+    special: MISSILE
+    special-power: 1.6
+    vehicle-damage: 240
+    guidance: HEAT
+    lock-ticks: 30
+    turn-rate: 10
+    fuse: 4
+    description:
+      - "Heat-seeking anti-aircraft missile."
+      - "Hold SNEAK on an enemy aircraft until it locks, then fire."
+      - "Flares can draw it off."
+    sounds:
+      fire: ["@boom_fire"]
+      distant: ["@explosion_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@clip_in"]
+
+  # ═══════════════════════ ARCADE ═══════════════════════
+  # special: FIRE | KNOCKBACK | EXPLOSIVE | FREEZE | LIGHTNING | LEVITATE, with special-power:
+  #   FIRE seconds alight · KNOCKBACK push · EXPLOSIVE blast size · FREEZE seconds slowed
+  #   LIGHTNING extra damage around the hit · LEVITATE seconds floating
+  # All arcade guns share Energy Cells, never jam and never wear out.
+
+  inferno_blaster:
+    name: "Inferno Blaster"
+    side: Arcade
+    category: Arcade Rifle
+    material: DIAMOND_HOE
+    model-data: 1401
+    ammo: arcade_cell
+    action: AUTO
+    rpm: 600
+    capacity: 30
+    durability: 0
+    jam-chance: 0
+    jam-chance-worn: 0
+    reload: MAGAZINE
+    reload-ticks: 40
+    damage: 3.5
+    headshot-multiplier: 1.6
+    headshot-kill-chance: 0.5
+    falloff-start: 40
+    falloff-end: 90
+    min-damage: 0.5
+    velocity: 260
+    drag: 0.99
+    range: 90
+    spread: 3.5
+    ads-spread: 1.5
+    ads-zoom: 1
+    recoil-pitch: 0.6
+    recoil-yaw: 0.5
+    penetration: 0
+    melee-damage: 4.0
+    hear-range: 160
+    special: FIRE
+    special-power: 4
+    description:
+      - "Every round sets the target alight."
+    sounds:
+      fire: ["@blaster_fire"]
+      distant: ["@pistol_distant"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+
+  knockback_cannon:
+    name: "Knockback Cannon"
+    side: Arcade
+    category: Arcade Launcher
+    material: DIAMOND_HOE
+    model-data: 1402
+    ammo: arcade_cell
+    action: SEMI
+    rpm: 90
+    capacity: 6
+    durability: 0
+    jam-chance: 0
+    jam-chance-worn: 0
+    reload: MAGAZINE
+    reload-ticks: 50
+    damage: 2.0
+    headshot-multiplier: 1.6
+    headshot-kill-chance: 0.5
+    falloff-start: 30
+    falloff-end: 60
+    min-damage: 0.5
+    velocity: 200
+    drag: 0.99
+    range: 60
+    spread: 1.5
+    ads-spread: 0.6
+    ads-zoom: 0
+    recoil-pitch: 5
+    recoil-yaw: 1
+    penetration: 0
+    melee-damage: 4.0
+    hear-range: 160
+    special: KNOCKBACK
+    special-power: 3.2
+    description:
+      - "Barely hurts. Sends them flying."
+      - "Great near cliffs and the void."
+    sounds:
+      fire: ["@cannon_fire"]
+      distant: ["@rifle_distant"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+
+  boom_stick:
+    name: "Boom Stick"
+    side: Arcade
+    category: Arcade Launcher
+    material: DIAMOND_HOE
+    model-data: 1403
+    ammo: arcade_cell
+    action: BOLT
+    cycle-ticks: 16
+    capacity: 4
+    durability: 0
+    jam-chance: 0
+    jam-chance-worn: 0
+    reload: MAGAZINE
+    reload-ticks: 50
+    damage: 6.0
+    headshot-multiplier: 1.6
+    headshot-kill-chance: 0.5
+    falloff-start: 60
+    falloff-end: 140
+    min-damage: 0.5
+    velocity: 180
+    drag: 0.99
+    range: 140
+    spread: 2.0
+    ads-spread: 0.4
+    ads-zoom: 1
+    recoil-pitch: 5
+    recoil-yaw: 1
+    penetration: 0
+    melee-damage: 4.0
+    hear-range: 160
+    special: EXPLOSIVE
+    special-power: 1.6
+    description:
+      - "Explosive rounds that blow up on impact."
+      - "Doesn't break the map."
+    sounds:
+      fire: ["@boom_fire"]
+      distant: ["@explosion_distant"]
+      cycle: ["@pump_cycle"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+
+  freeze_ray:
+    name: "Freeze Ray"
+    side: Arcade
+    category: Arcade Rifle
+    material: DIAMOND_HOE
+    model-data: 1404
+    ammo: arcade_cell
+    action: AUTO
+    rpm: 500
+    capacity: 40
+    durability: 0
+    jam-chance: 0
+    jam-chance-worn: 0
+    reload: MAGAZINE
+    reload-ticks: 45
+    damage: 2.5
+    headshot-multiplier: 1.6
+    headshot-kill-chance: 0.5
+    falloff-start: 40
+    falloff-end: 100
+    min-damage: 0.5
+    velocity: 240
+    drag: 0.99
+    range: 100
+    spread: 3.0
+    ads-spread: 1.2
+    ads-zoom: 1
+    recoil-pitch: 0.4
+    recoil-yaw: 0.3
+    penetration: 0
+    melee-damage: 4.0
+    hear-range: 160
+    special: FREEZE
+    special-power: 3
+    description:
+      - "Slows and frosts whoever it hits."
+    sounds:
+      fire: ["@freeze_fire"]
+      distant: ["@pistol_distant"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+
+  storm_rifle:
+    name: "Storm Rifle"
+    side: Arcade
+    category: Arcade Rifle
+    material: DIAMOND_HOE
+    model-data: 1405
+    ammo: arcade_cell
+    action: SEMI
+    rpm: 150
+    capacity: 8
+    durability: 0
+    jam-chance: 0
+    jam-chance-worn: 0
+    reload: MAGAZINE
+    reload-ticks: 50
+    damage: 8.0
+    headshot-multiplier: 1.6
+    headshot-kill-chance: 0.5
+    falloff-start: 150
+    falloff-end: 350
+    min-damage: 0.5
+    velocity: 500
+    drag: 0.99
+    range: 350
+    spread: 2.5
+    ads-spread: 0.1
+    ads-zoom: 3
+    recoil-pitch: 2.5
+    recoil-yaw: 0.6
+    penetration: 0
+    melee-damage: 4.0
+    hear-range: 160
+    special: LIGHTNING
+    special-power: 4
+    description:
+      - "Calls lightning down where it hits."
+      - "Shocks everyone close by."
+    sounds:
+      fire: ["@zap_fire"]
+      distant: ["@rifle_distant"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+
+  sky_launcher:
+    name: "Sky Launcher"
+    side: Arcade
+    category: Arcade Rifle
+    material: DIAMOND_HOE
+    model-data: 1406
+    ammo: arcade_cell
+    action: SEMI
+    rpm: 240
+    capacity: 12
+    durability: 0
+    jam-chance: 0
+    jam-chance-worn: 0
+    reload: MAGAZINE
+    reload-ticks: 45
+    damage: 3.0
+    headshot-multiplier: 1.6
+    headshot-kill-chance: 0.5
+    falloff-start: 40
+    falloff-end: 100
+    min-damage: 0.5
+    velocity: 260
+    drag: 0.99
+    range: 100
+    spread: 2.0
+    ads-spread: 0.8
+    ads-zoom: 1
+    recoil-pitch: 1.2
+    recoil-yaw: 0.5
+    penetration: 0
+    melee-damage: 4.0
+    hear-range: 160
+    special: LEVITATE
+    special-power: 1.5
+    description:
+      - "Lifts targets into the air."
+      - "Shoot them again on the way down."
+    sounds:
+      fire: ["@zap_fire"]
+      distant: ["@pistol_distant"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+
+  scatter_blaster:
+    name: "Scatter Blaster"
+    side: Arcade
+    category: Arcade Shotgun
+    material: DIAMOND_HOE
+    model-data: 1407
+    ammo: arcade_cell
+    action: SEMI
+    rpm: 150
+    capacity: 6
+    durability: 0
+    jam-chance: 0
+    jam-chance-worn: 0
+    reload: MAGAZINE
+    reload-ticks: 45
+    pellets: 8
+    damage: 2.6
+    headshot-multiplier: 1.6
+    headshot-kill-chance: 0.5
+    falloff-start: 8
+    falloff-end: 26
+    min-damage: 0.5
+    velocity: 220
+    drag: 0.99
+    range: 35
+    spread: 7
+    ads-spread: 5
+    ads-zoom: 0
+    recoil-pitch: 5
+    recoil-yaw: 1.5
+    penetration: 0
+    melee-damage: 4.0
+    hear-range: 160
+    special: FIRE
+    special-power: 2
+    description:
+      - "Fiery buckshot. Up close only."
+    sounds:
+      fire: ["@shotgun_fire", "@blaster_fire"]
+      distant: ["@rifle_distant"]
+      reload-start: ["@mag_out_modern"]
+      reload-end: ["@mag_in_modern", "@charging_handle"]
+
+  # ═════════════════════════════ WORLD WAR II ═════════════════════════════
+
+  m1_garand:
+    name: "M1 Garand"
+    side: United States
+    category: Rifle
+    material: IRON_HOE
+    model-data: 1501
+    ammo: 30_06_springfield
+    action: SEMI
+    capacity: 8
+    durability: 1500
+    jam-chance: 0.002
+    jam-chance-worn: 0.04
+    reload: CLIP
+    clip-size: 8
+    reload-ticks: 40
+    damage: 15.0
+    headshot-multiplier: 2.0
+    falloff-start: 150
+    falloff-end: 400
+    min-damage: 0.7
+    velocity: 853
+    drag: 0.992
+    range: 450
+    spread: 3.0
+    ads-spread: 0.2
+    ads-zoom: 1
+    recoil-pitch: 3.0
+    recoil-yaw: 0.7
+    penetration: 2
+    melee-damage: 5.0
+    bayonet-damage: 9.0
+    hear-range: 240
+    description:
+      - "The greatest battle implement ever devised."
+      - "8-round en-bloc clip. Ping!"
+    sounds:
+      fire: ["@rifle_fire"]
+      distant: ["@rifle_distant"]
+      reload-end: ["@clip_in", "@bolt_close"]
+
+  m1_carbine:
+    name: "M1 Carbine"
+    side: United States
+    category: Rifle
+    material: STONE_HOE
+    model-data: 1502
+    ammo: 30_carbine
+    action: SEMI
+    capacity: 15
+    durability: 1500
+    jam-chance: 0.003
+    jam-chance-worn: 0.05
+    reload: MAGAZINE
+    reload-ticks: 40
+    damage: 9.0
+    headshot-multiplier: 1.8
+    falloff-start: 80
+    falloff-end: 220
+    min-damage: 0.55
+    velocity: 600
+    drag: 0.99
+    range: 260
+    spread: 3.2
+    ads-spread: 0.45
+    ads-zoom: 1
+    recoil-pitch: 1.5
+    recoil-yaw: 0.6
+    penetration: 1
+    melee-damage: 4.0
+    hear-range: 190
+    description:
+      - "Light, handy carbine for officers, crews and paratroopers."
+      - "15-round magazine."
+    sounds:
+      fire: ["@carbine_fire"]
+      distant: ["@carbine_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@mag_in"]
+
+  thompson:
+    name: "Thompson M1A1"
+    side: United States
+    category: Submachine Gun
+    material: STONE_HOE
+    model-data: 1503
+    ammo: 45_acp
+    action: AUTO
+    rpm: 700
+    capacity: 30
+    durability: 1500
+    jam-chance: 0.004
+    jam-chance-worn: 0.06
+    reload: MAGAZINE
+    reload-ticks: 50
+    damage: 7.0
+    headshot-multiplier: 1.7
+    falloff-start: 30
+    falloff-end: 90
+    min-damage: 0.5
+    velocity: 285
+    drag: 0.98
+    range: 140
+    spread: 4.0
+    ads-spread: 1.4
+    ads-zoom: 1
+    recoil-pitch: 1.4
+    recoil-yaw: 1.0
+    penetration: 1
+    melee-damage: 4.0
+    hear-range: 170
+    light-round: true
+    description:
+      - "The Tommy gun. Heavy .45 slugs at 700 rounds a minute."
+      - "30-round stick magazine."
+    sounds:
+      fire: ["@smg_fire"]
+      distant: ["@pistol_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@mag_in"]
+
+  m3_grease:
+    name: "M3 Grease Gun"
+    side: United States
+    category: Submachine Gun
+    material: STONE_HOE
+    model-data: 1504
+    ammo: 45_acp
+    action: AUTO
+    rpm: 450
+    capacity: 30
+    durability: 1200
+    jam-chance: 0.006
+    jam-chance-worn: 0.08
+    reload: MAGAZINE
+    reload-ticks: 50
+    damage: 7.0
+    headshot-multiplier: 1.7
+    falloff-start: 25
+    falloff-end: 80
+    min-damage: 0.5
+    velocity: 280
+    drag: 0.98
+    range: 120
+    spread: 3.6
+    ads-spread: 1.3
+    ads-zoom: 1
+    recoil-pitch: 1.0
+    recoil-yaw: 0.7
+    penetration: 1
+    melee-damage: 3.5
+    hear-range: 160
+    light-round: true
+    description:
+      - "Cheap, stamped, slow-firing and steady."
+      - "Tank crews carry it."
+    sounds:
+      fire: ["@smg_fire"]
+      distant: ["@pistol_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@mag_in"]
+
+  bar:
+    name: "M1918A2 BAR"
+    side: United States
+    category: Machine Gun
+    material: NETHERITE_HOE
+    model-data: 1505
+    ammo: 30_06_springfield
+    action: AUTO
+    rpm: 550
+    capacity: 20
+    durability: 1800
+    jam-chance: 0.004
+    jam-chance-worn: 0.06
+    reload: MAGAZINE
+    reload-ticks: 50
+    damage: 12.0
+    headshot-multiplier: 1.8
+    falloff-start: 120
+    falloff-end: 350
+    min-damage: 0.65
+    velocity: 853
+    drag: 0.992
+    range: 400
+    spread: 4.5
+    ads-spread: 1.0
+    ads-zoom: 1
+    recoil-pitch: 1.8
+    recoil-yaw: 1.0
+    penetration: 2
+    bipod: true
+    tracer-every: 5
+    melee-damage: 5.0
+    hear-range: 250
+    description:
+      - "Browning Automatic Rifle: the squad's firepower."
+      - "20-round magazine. Sneak to brace on the bipod."
+    sounds:
+      fire: ["@mg_fire"]
+      distant: ["@mg_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@mag_in"]
+
+  m1919:
+    name: "Browning M1919A4"
+    side: United States
+    category: Machine Gun
+    material: NETHERITE_HOE
+    model-data: 1506
+    ammo: 30_06_springfield
+    action: AUTO
+    rpm: 500
+    capacity: 250
+    durability: 4000
+    jam-chance: 0.002
+    jam-chance-worn: 0.03
+    reload: MAGAZINE
+    reload-ticks: 90
+    damage: 11.0
+    headshot-multiplier: 1.8
+    falloff-start: 150
+    falloff-end: 450
+    min-damage: 0.65
+    velocity: 853
+    drag: 0.992
+    range: 500
+    spread: 5.0
+    ads-spread: 1.2
+    ads-zoom: 1
+    recoil-pitch: 1.5
+    recoil-yaw: 1.0
+    penetration: 2
+    bipod: true
+    carry-slowness: 1
+    tracer-every: 4
+    melee-damage: 5.0
+    hear-range: 280
+    description:
+      - "Air-cooled belt-fed machine gun."
+      - "On tripods, jeeps and in tank hulls."
+    sounds:
+      fire: ["@mg_fire"]
+      distant: ["@mg_distant"]
+      reload-start: ["@belt_out"]
+      reload-end: ["@belt_in"]
+
+  springfield_sniper:
+    name: "M1903A4 Springfield"
+    side: United States
+    category: Sniper
+    material: IRON_HOE
+    model-data: 1507
+    ammo: 30_06_springfield
+    action: BOLT
+    cycle-ticks: 16
+    capacity: 5
+    durability: 1200
+    jam-chance: 0.002
+    jam-chance-worn: 0.04
+    reload: CLIP
+    clip-size: 5
+    reload-ticks: 30
+    damage: 17.0
+    headshot-multiplier: 2.2
+    falloff-start: 250
+    falloff-end: 600
+    min-damage: 0.75
+    velocity: 853
+    drag: 0.994
+    range: 600
+    spread: 3.0
+    ads-spread: 0.05
+    ads-zoom: 4
+    recoil-pitch: 4.5
+    recoil-yaw: 0.8
+    penetration: 2
+    melee-damage: 5.0
+    hear-range: 260
+    description:
+      - "Scoped Springfield for the company sniper."
+    sounds:
+      fire: ["@sniper_fire"]
+      distant: ["@rifle_distant"]
+      cycle: ["@bolt_cycle"]
+      reload-step: ["@clip_in"]
+      reload-end: ["@bolt_close"]
+
+  m1911:
+    name: "Colt M1911A1"
+    side: United States
+    category: Sidearm
+    material: GOLDEN_HOE
+    model-data: 1508
+    ammo: 45_acp
+    action: SEMI
+    capacity: 7
+    durability: 1500
+    jam-chance: 0.003
+    jam-chance-worn: 0.05
+    reload: MAGAZINE
+    reload-ticks: 32
+    damage: 8.0
+    headshot-multiplier: 1.7
+    falloff-start: 20
+    falloff-end: 60
+    min-damage: 0.5
+    velocity: 253
+    drag: 0.98
+    range: 90
+    spread: 3.0
+    ads-spread: 1.4
+    ads-zoom: 0
+    recoil-pitch: 2.5
+    recoil-yaw: 1.0
+    penetration: 0
+    melee-damage: 3.5
+    hear-range: 140
+    light-round: true
+    two-handed: false
+    description:
+      - ".45 ACP, seven in the magazine."
+    sounds:
+      fire: ["@pistol_fire"]
+      distant: ["@pistol_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@mag_in"]
+
+  bazooka:
+    name: "M1A1 Bazooka"
+    side: United States
+    category: Launcher
+    material: NETHERITE_HOE
+    model-data: 1509
+    ammo: bazooka_rocket
+    action: SEMI
+    capacity: 1
+    durability: 400
+    jam-chance: 0.0
+    jam-chance-worn: 0.02
+    reload: SINGLE
+    reload-ticks: 70
+    damage: 20.0
+    headshot-multiplier: 1.0
+    falloff-start: 200
+    falloff-end: 300
+    min-damage: 1.0
+    velocity: 82
+    drag: 0.999
+    range: 180
+    gravity: 0.35
+    spread: 2.0
+    ads-spread: 0.6
+    ads-zoom: 1
+    recoil-pitch: 3.0
+    recoil-yaw: 0.5
+    penetration: 0
+    carry-slowness: 1
+    melee-damage: 4.0
+    hear-range: 220
+    special: ROCKET
+    special-power: 2.6
+    vehicle-damage: 170
+    description:
+      - "Anti-tank rocket launcher. Hit a tank's side or back."
+      - "One rocket at a time; blows up on impact."
+    sounds:
+      fire: ["@boom_fire"]
+      distant: ["@explosion_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@clip_in"]
+
+  kar98k:
+    name: "Karabiner 98k"
+    side: Germany
+    category: Rifle
+    material: IRON_HOE
+    model-data: 1551
+    ammo: 792_mauser
+    action: BOLT
+    cycle-ticks: 15
+    capacity: 5
+    durability: 1500
+    jam-chance: 0.002
+    jam-chance-worn: 0.04
+    reload: CLIP
+    clip-size: 5
+    reload-ticks: 28
+    damage: 16.0
+    headshot-multiplier: 2.0
+    falloff-start: 160
+    falloff-end: 420
+    min-damage: 0.7
+    velocity: 760
+    drag: 0.992
+    range: 450
+    spread: 3.0
+    ads-spread: 0.12
+    ads-zoom: 1
+    recoil-pitch: 4.0
+    recoil-yaw: 0.8
+    penetration: 2
+    melee-damage: 5.0
+    bayonet-damage: 9.0
+    hear-range: 240
+    description:
+      - "The Wehrmacht's bolt-action rifle."
+      - "5-round stripper clip."
+    sounds:
+      fire: ["@rifle_fire"]
+      distant: ["@rifle_distant"]
+      cycle: ["@bolt_cycle"]
+      reload-step: ["@clip_in"]
+      reload-end: ["@bolt_close"]
+
+  g43:
+    name: "Gewehr 43"
+    side: Germany
+    category: Rifle
+    material: IRON_HOE
+    model-data: 1552
+    ammo: 792_mauser
+    action: SEMI
+    capacity: 10
+    durability: 1300
+    jam-chance: 0.004
+    jam-chance-worn: 0.06
+    reload: MAGAZINE
+    reload-ticks: 45
+    damage: 14.0
+    headshot-multiplier: 2.0
+    falloff-start: 150
+    falloff-end: 400
+    min-damage: 0.7
+    velocity: 760
+    drag: 0.992
+    range: 430
+    spread: 3.2
+    ads-spread: 0.25
+    ads-zoom: 1
+    recoil-pitch: 3.2
+    recoil-yaw: 0.8
+    penetration: 2
+    melee-damage: 5.0
+    hear-range: 240
+    description:
+      - "Semi-automatic rifle with a 10-round magazine."
+    sounds:
+      fire: ["@rifle_fire"]
+      distant: ["@rifle_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@mag_in", "@bolt_close"]
+
+  mp40:
+    name: "MP 40"
+    side: Germany
+    category: Submachine Gun
+    material: STONE_HOE
+    model-data: 1553
+    ammo: 9mm_parabellum
+    action: AUTO
+    rpm: 500
+    capacity: 32
+    durability: 1500
+    jam-chance: 0.004
+    jam-chance-worn: 0.06
+    reload: MAGAZINE
+    reload-ticks: 48
+    damage: 6.0
+    headshot-multiplier: 1.7
+    falloff-start: 30
+    falloff-end: 90
+    min-damage: 0.5
+    velocity: 400
+    drag: 0.98
+    range: 140
+    spread: 3.6
+    ads-spread: 1.2
+    ads-zoom: 1
+    recoil-pitch: 1.1
+    recoil-yaw: 0.8
+    penetration: 1
+    melee-damage: 4.0
+    hear-range: 170
+    light-round: true
+    description:
+      - "Folding-stock machine pistol. Steady and controllable."
+      - "32-round magazine."
+    sounds:
+      fire: ["@smg_fire"]
+      distant: ["@pistol_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@mag_in"]
+
+  stg44:
+    name: "StG 44"
+    side: Germany
+    category: Rifle
+    material: STONE_HOE
+    model-data: 1554
+    ammo: 792_kurz
+    action: AUTO
+    rpm: 550
+    capacity: 30
+    durability: 1500
+    jam-chance: 0.004
+    jam-chance-worn: 0.06
+    reload: MAGAZINE
+    reload-ticks: 50
+    damage: 9.0
+    headshot-multiplier: 1.8
+    falloff-start: 100
+    falloff-end: 280
+    min-damage: 0.6
+    velocity: 685
+    drag: 0.99
+    range: 320
+    spread: 3.6
+    ads-spread: 0.6
+    ads-zoom: 1
+    recoil-pitch: 1.5
+    recoil-yaw: 0.9
+    penetration: 2
+    melee-damage: 4.5
+    hear-range: 220
+    description:
+      - "The first assault rifle: intermediate rounds, full auto."
+      - "30-round magazine."
+    sounds:
+      fire: ["@carbine_fire"]
+      distant: ["@carbine_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@mag_in"]
+
+  mg42:
+    name: "MG 42"
+    side: Germany
+    category: Machine Gun
+    material: NETHERITE_HOE
+    model-data: 1555
+    ammo: 792_mauser
+    action: AUTO
+    rpm: 1200
+    capacity: 50
+    durability: 3500
+    jam-chance: 0.002
+    jam-chance-worn: 0.03
+    reload: MAGAZINE
+    reload-ticks: 75
+    damage: 10.0
+    headshot-multiplier: 1.8
+    falloff-start: 150
+    falloff-end: 450
+    min-damage: 0.65
+    velocity: 755
+    drag: 0.992
+    range: 480
+    spread: 6.0
+    ads-spread: 1.6
+    ads-zoom: 1
+    recoil-pitch: 1.4
+    recoil-yaw: 1.1
+    penetration: 2
+    bipod: true
+    carry-slowness: 1
+    tracer-every: 4
+    melee-damage: 5.0
+    hear-range: 300
+    description:
+      - "Hitler's buzzsaw: 1,200 rounds a minute."
+      - "50-round drum. Sneak to brace on the bipod."
+    sounds:
+      fire: ["@gpmg_fire"]
+      distant: ["@mg_distant"]
+      reload-start: ["@belt_out"]
+      reload-end: ["@belt_in"]
+
+  kar98k_sniper:
+    name: "Kar 98k Zf.39"
+    side: Germany
+    category: Sniper
+    material: IRON_HOE
+    model-data: 1556
+    ammo: 792_mauser
+    action: BOLT
+    cycle-ticks: 16
+    capacity: 5
+    durability: 1200
+    jam-chance: 0.002
+    jam-chance-worn: 0.04
+    reload: CLIP
+    clip-size: 5
+    reload-ticks: 30
+    damage: 17.0
+    headshot-multiplier: 2.2
+    falloff-start: 250
+    falloff-end: 600
+    min-damage: 0.75
+    velocity: 760
+    drag: 0.994
+    range: 600
+    spread: 3.0
+    ads-spread: 0.05
+    ads-zoom: 4
+    recoil-pitch: 4.5
+    recoil-yaw: 0.8
+    penetration: 2
+    melee-damage: 5.0
+    hear-range: 260
+    description:
+      - "Scoped Kar 98k for the Scharfschütze."
+    sounds:
+      fire: ["@sniper_fire"]
+      distant: ["@rifle_distant"]
+      cycle: ["@bolt_cycle"]
+      reload-step: ["@clip_in"]
+      reload-end: ["@bolt_close"]
+
+  p38:
+    name: "Walther P38"
+    side: Germany
+    category: Sidearm
+    material: GOLDEN_HOE
+    model-data: 1557
+    ammo: 9mm_parabellum
+    action: SEMI
+    capacity: 8
+    durability: 1500
+    jam-chance: 0.003
+    jam-chance-worn: 0.05
+    reload: MAGAZINE
+    reload-ticks: 32
+    damage: 6.5
+    headshot-multiplier: 1.7
+    falloff-start: 20
+    falloff-end: 60
+    min-damage: 0.5
+    velocity: 365
+    drag: 0.98
+    range: 90
+    spread: 3.0
+    ads-spread: 1.3
+    ads-zoom: 0
+    recoil-pitch: 2.0
+    recoil-yaw: 0.9
+    penetration: 0
+    melee-damage: 3.5
+    hear-range: 140
+    light-round: true
+    two-handed: false
+    description:
+      - "Double-action 9mm service pistol."
+    sounds:
+      fire: ["@pistol_fire"]
+      distant: ["@pistol_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@mag_in"]
+
+  panzerschreck:
+    name: "Panzerschreck"
+    side: Germany
+    category: Launcher
+    material: NETHERITE_HOE
+    model-data: 1558
+    ammo: panzerschreck_rocket
+    action: SEMI
+    capacity: 1
+    durability: 400
+    jam-chance: 0.0
+    jam-chance-worn: 0.02
+    reload: SINGLE
+    reload-ticks: 75
+    damage: 22.0
+    headshot-multiplier: 1.0
+    falloff-start: 200
+    falloff-end: 300
+    min-damage: 1.0
+    velocity: 110
+    drag: 0.999
+    range: 180
+    gravity: 0.35
+    spread: 2.0
+    ads-spread: 0.6
+    ads-zoom: 1
+    recoil-pitch: 3.0
+    recoil-yaw: 0.5
+    penetration: 0
+    carry-slowness: 1
+    melee-damage: 4.0
+    hear-range: 220
+    special: ROCKET
+    special-power: 2.9
+    vehicle-damage: 200
+    description:
+      - "88mm anti-tank rocket launcher. Stove-pipe."
+      - "One rocket at a time; blows up on impact."
+    sounds:
+      fire: ["@boom_fire"]
+      distant: ["@explosion_distant"]
+      reload-start: ["@mag_out"]
+      reload-end: ["@clip_in"]
+
+  tank_75mm:
+    name: "75mm tank gun"
+    side: Vehicle
+    category: Vehicle Cannon
+    material: NETHERITE_HOE
+    model-data: 1591
+    ammo: tank_shell
+    action: SEMI
+    capacity: 1
+    durability: 0
+    jam-chance: 0.0
+    jam-chance-worn: 0.0
+    reload: SINGLE
+    reload-ticks: 80
+    damage: 30.0
+    headshot-multiplier: 1.0
+    falloff-start: 400
+    falloff-end: 600
+    min-damage: 1.0
+    velocity: 620
+    drag: 0.998
+    range: 500
+    gravity: 0.5
+    spread: 0.4
+    ads-spread: 0.3
+    ads-zoom: 0
+    recoil-pitch: 0
+    recoil-yaw: 0
+    penetration: 0
+    melee-damage: 0
+    hear-range: 400
+    special: SHELL
+    special-power: 3.2
+    vehicle-damage: 160
+    description:
+      - "Main gun of the Sherman and Panzer IV."
+    sounds:
+      fire: ["@mortar_fire", "@cannon_fire"]
+      distant: ["@mortar_distant"]
+
+  naval_127mm:
+    name: "127mm naval gun"
+    side: Vehicle
+    category: Vehicle Cannon
+    material: NETHERITE_HOE
+    model-data: 1592
+    ammo: tank_shell
+    action: SEMI
+    capacity: 1
+    durability: 0
+    jam-chance: 0.0
+    jam-chance-worn: 0.0
+    reload: SINGLE
+    reload-ticks: 60
+    damage: 40.0
+    headshot-multiplier: 1.0
+    falloff-start: 600
+    falloff-end: 900
+    min-damage: 1.0
+    velocity: 790
+    drag: 0.999
+    range: 800
+    gravity: 0.6
+    spread: 0.8
+    ads-spread: 0.6
+    ads-zoom: 0
+    recoil-pitch: 0
+    recoil-yaw: 0
+    penetration: 0
+    melee-damage: 0
+    hear-range: 600
+    special: SHELL
+    special-power: 4.2
+    vehicle-damage: 220
+    description:
+      - "A destroyer's main battery."
+    sounds:
+      fire: ["@mortar_fire", "@cannon_fire", "@explosion"]
+      distant: ["@mortar_distant"]
+
+  aa_40mm:
+    name: "40mm Bofors"
+    side: Vehicle
+    category: Vehicle Cannon
+    material: NETHERITE_HOE
+    model-data: 1593
+    ammo: tank_shell
+    action: AUTO
+    rpm: 120
+    capacity: 4
+    durability: 0
+    jam-chance: 0.0
+    jam-chance-worn: 0.0
+    reload: MAGAZINE
+    reload-ticks: 40
+    damage: 16.0
+    headshot-multiplier: 1.0
+    falloff-start: 300
+    falloff-end: 500
+    min-damage: 1.0
+    velocity: 880
+    drag: 0.997
+    range: 500
+    spread: 1.5
+    ads-spread: 1.0
+    ads-zoom: 0
+    recoil-pitch: 0
+    recoil-yaw: 0
+    penetration: 0
+    tracer-every: 1
+    melee-damage: 0
+    hear-range: 400
+    special: FLAK
+    special-power: 1.4
+    vehicle-damage: 45
+    description:
+      - "Anti-aircraft gun: bursts near planes."
+    sounds:
+      fire: ["@cannon_fire"]
+      distant: ["@mg_distant"]
+
+  m2_browning:
+    name: ".50 cal M2 Browning"
+    side: Vehicle
+    category: Vehicle Gun
+    material: NETHERITE_HOE
+    model-data: 1594
+    ammo: 50_bmg
+    action: AUTO
+    rpm: 750
+    capacity: 400
+    durability: 0
+    jam-chance: 0.0
+    jam-chance-worn: 0.0
+    reload: MAGAZINE
+    reload-ticks: 200
+    damage: 14.0
+    headshot-multiplier: 1.6
+    falloff-start: 200
+    falloff-end: 500
+    min-damage: 0.7
+    velocity: 890
+    drag: 0.995
+    range: 500
+    spread: 2.2
+    ads-spread: 1.5
+    ads-zoom: 0
+    recoil-pitch: 0
+    recoil-yaw: 0
+    penetration: 3
+    tracer-every: 3
+    melee-damage: 0
+    hear-range: 320
+    vehicle-damage: 6
+    description:
+      - "Aircraft and PT boat heavy machine gun."
+    sounds:
+      fire: ["@gpmg_fire"]
+      distant: ["@mg_distant"]
+
+  mg151:
+    name: "MG 151/20 cannon"
+    side: Vehicle
+    category: Vehicle Gun
+    material: NETHERITE_HOE
+    model-data: 1595
+    ammo: 20mm
+    action: AUTO
+    rpm: 700
+    capacity: 300
+    durability: 0
+    jam-chance: 0.0
+    jam-chance-worn: 0.0
+    reload: MAGAZINE
+    reload-ticks: 200
+    damage: 16.0
+    headshot-multiplier: 1.6
+    falloff-start: 200
+    falloff-end: 500
+    min-damage: 0.7
+    velocity: 800
+    drag: 0.995
+    range: 500
+    spread: 2.4
+    ads-spread: 1.6
+    ads-zoom: 0
+    recoil-pitch: 0
+    recoil-yaw: 0
+    penetration: 3
+    tracer-every: 3
+    melee-damage: 0
+    hear-range: 320
+    vehicle-damage: 9
+    description:
+      - "Bf 109 and S-boot cannon."
+    sounds:
+      fire: ["@gpmg_fire"]
+      distant: ["@mg_distant"]
+
+  # ── modern vehicle guns ──
+  # ap-rounds: armour-piercing - its vehicle-damage isn't cut down by a vehicle's armour
+
+  tank_120mm:
+    name: "120mm M256 tank gun"
+    side: Vehicle
+    category: Vehicle Cannon
+    material: NETHERITE_HOE
+    model-data: 1596
+    ammo: tank_shell
+    action: SEMI
+    capacity: 1
+    durability: 0
+    reload: SINGLE
+    reload-ticks: 100
+    damage: 34.0
+    headshot-multiplier: 1.0
+    falloff-start: 600
+    falloff-end: 900
+    min-damage: 1.0
+    velocity: 1100
+    drag: 0.999
+    range: 700
+    gravity: 0.3
+    spread: 0.25
+    ads-spread: 0.2
+    ads-zoom: 0
+    recoil-pitch: 0
+    recoil-yaw: 0
+    penetration: 0
+    melee-damage: 0
+    hear-range: 500
+    special: SHELL
+    special-power: 3.6
+    vehicle-damage: 280
+    description:
+      - "Main gun of the M1 Abrams."
+    sounds:
+      fire: ["@mortar_fire", "@cannon_fire", "@explosion"]
+      distant: ["@mortar_distant"]
+
+  tank_125mm:
+    name: "125mm 2A46M tank gun"
+    side: Vehicle
+    category: Vehicle Cannon
+    material: NETHERITE_HOE
+    model-data: 1597
+    ammo: tank_shell
+    action: SEMI
+    capacity: 1
+    durability: 0
+    reload: SINGLE
+    reload-ticks: 110
+    damage: 34.0
+    headshot-multiplier: 1.0
+    falloff-start: 600
+    falloff-end: 900
+    min-damage: 1.0
+    velocity: 1050
+    drag: 0.999
+    range: 700
+    gravity: 0.3
+    spread: 0.3
+    ads-spread: 0.2
+    ads-zoom: 0
+    recoil-pitch: 0
+    recoil-yaw: 0
+    penetration: 0
+    melee-damage: 0
+    hear-range: 500
+    special: SHELL
+    special-power: 3.8
+    vehicle-damage: 280
+    description:
+      - "Main gun of the T-90, fed by an autoloader."
+    sounds:
+      fire: ["@mortar_fire", "@cannon_fire", "@explosion"]
+      distant: ["@mortar_distant"]
+
+  gau8:
+    name: "30mm GAU-8 Avenger"
+    side: Vehicle
+    category: Vehicle Gun
+    material: NETHERITE_HOE
+    model-data: 1598
+    ammo: 30mm
+    action: AUTO
+    rpm: 3900
+    capacity: 300
+    durability: 0
+    reload: MAGAZINE
+    reload-ticks: 300
+    damage: 20.0
+    headshot-multiplier: 1.4
+    falloff-start: 250
+    falloff-end: 500
+    min-damage: 0.7
+    velocity: 1000
+    drag: 0.996
+    range: 500
+    spread: 1.6
+    ads-spread: 1.2
+    ads-zoom: 0
+    recoil-pitch: 0
+    recoil-yaw: 0
+    penetration: 4
+    tracer-every: 4
+    melee-damage: 0
+    hear-range: 500
+    vehicle-damage: 9
+    ap-rounds: true
+    description:
+      - "The A-10's rotary cannon: armour-piercing, it hurts even tanks."
+    sounds:
+      fire: ["@gpmg_fire", "@cannon_fire"]
+      distant: ["@mg_distant"]
+
+  m61:
+    name: "20mm M61 Vulcan"
+    side: Vehicle
+    category: Vehicle Gun
+    material: NETHERITE_HOE
+    model-data: 1599
+    ammo: 20mm
+    action: AUTO
+    rpm: 6000
+    capacity: 500
+    durability: 0
+    reload: MAGAZINE
+    reload-ticks: 240
+    damage: 16.0
+    headshot-multiplier: 1.4
+    falloff-start: 250
+    falloff-end: 500
+    min-damage: 0.7
+    velocity: 1030
+    drag: 0.996
+    range: 500
+    spread: 1.8
+    ads-spread: 1.4
+    ads-zoom: 0
+    recoil-pitch: 0
+    recoil-yaw: 0
+    penetration: 3
+    tracer-every: 4
+    melee-damage: 0
+    hear-range: 450
+    vehicle-damage: 9
+    description:
+      - "Rotary cannon of the F-16, and of a destroyer's Phalanx."
+    sounds:
+      fire: ["@gpmg_fire"]
+      distant: ["@mg_distant"]
+
+  gsh30:
+    name: "30mm GSh-30"
+    side: Vehicle
+    category: Vehicle Gun
+    material: NETHERITE_HOE
+    model-data: 1600
+    ammo: 30mm
+    action: AUTO
+    rpm: 1800
+    capacity: 250
+    durability: 0
+    reload: MAGAZINE
+    reload-ticks: 260
+    damage: 20.0
+    headshot-multiplier: 1.4
+    falloff-start: 250
+    falloff-end: 500
+    min-damage: 0.7
+    velocity: 870
+    drag: 0.996
+    range: 500
+    spread: 1.8
+    ads-spread: 1.4
+    ads-zoom: 0
+    recoil-pitch: 0
+    recoil-yaw: 0
+    penetration: 4
+    tracer-every: 4
+    melee-damage: 0
+    hear-range: 450
+    vehicle-damage: 8
+    ap-rounds: true
+    description:
+      - "Cannon of the Su-25 and MiG-29."
+    sounds:
+      fire: ["@gpmg_fire", "@cannon_fire"]
+      distant: ["@mg_distant"]
+
+  kord:
+    name: "12.7mm Kord"
+    side: Vehicle
+    category: Vehicle Gun
+    material: NETHERITE_HOE
+    model-data: 1601
+    ammo: 50_bmg
+    action: AUTO
+    rpm: 650
+    capacity: 300
+    durability: 0
+    reload: MAGAZINE
+    reload-ticks: 200
+    damage: 14.0
+    headshot-multiplier: 1.6
+    falloff-start: 200
+    falloff-end: 500
+    min-damage: 0.7
+    velocity: 860
+    drag: 0.995
+    range: 500
+    spread: 2.2
+    ads-spread: 1.5
+    ads-zoom: 0
+    recoil-pitch: 0
+    recoil-yaw: 0
+    penetration: 3
+    tracer-every: 3
+    melee-damage: 0
+    hear-range: 320
+    vehicle-damage: 6
+    description:
+      - "Heavy machine gun on Russian tanks, Tigrs and boats."
+    sounds:
+      fire: ["@gpmg_fire"]
+      distant: ["@mg_distant"]
+
+  naval_100mm:
+    name: "100mm AK-100 naval gun"
+    side: Vehicle
+    category: Vehicle Cannon
+    material: NETHERITE_HOE
+    model-data: 1602
+    ammo: tank_shell
+    action: SEMI
+    capacity: 1
+    durability: 0
+    reload: SINGLE
+    reload-ticks: 40
+    damage: 36.0
+    headshot-multiplier: 1.0
+    falloff-start: 600
+    falloff-end: 900
+    min-damage: 1.0
+    velocity: 880
+    drag: 0.999
+    range: 800
+    gravity: 0.6
+    spread: 0.8
+    ads-spread: 0.6
+    ads-zoom: 0
+    recoil-pitch: 0
+    recoil-yaw: 0
+    penetration: 0
+    melee-damage: 0
+    hear-range: 600
+    special: SHELL
+    special-power: 3.8
+    vehicle-damage: 190
+    description:
+      - "Quick-firing main gun of the Udaloy-class destroyer."
+    sounds:
+      fire: ["@mortar_fire", "@cannon_fire", "@explosion"]
+      distant: ["@mortar_distant"]
+
+
+# ─────────────────────────────── AMMUNITION ───────────────────────────────
+# Ammo is individual cartridges. A reload pulls rounds from the inventory.
+
+ammo:
+  303_british:    { name: ".303 British",       material: GOLD_NUGGET,  model-data: 2001 }
+  8mm_lebel:      { name: "8mm Lebel",          material: GOLD_NUGGET,  model-data: 2002 }
+  30_06_springfield: { name: ".30-06 Springfield", material: GOLD_NUGGET,  model-data: 2003 }
+  792_mauser:     { name: "7.92x57mm Mauser",   material: GOLD_NUGGET,  model-data: 2101 }
+  9mm_parabellum: { name: "9mm Parabellum",     material: IRON_NUGGET,  model-data: 2102 }
+  763_mauser:     { name: "7.63mm Mauser",      material: IRON_NUGGET,  model-data: 2103 }
+  455_webley:     { name: ".455 Webley",        material: IRON_NUGGET,  model-data: 2004 }
+  12_gauge:       { name: "12 Gauge Buckshot",  material: BRICK,        model-data: 2005 }
+  132_tuf:        { name: "13.2mm TuF",         material: GOLD_NUGGET,  model-data: 2104 }
+  556_nato:       { name: "5.56x45mm NATO",     material: GOLD_NUGGET,  model-data: 2201 }
+  762_nato:       { name: "7.62x51mm NATO",     material: GOLD_NUGGET,  model-data: 2202 }
+  545_soviet:     { name: "5.45x39mm",          material: GOLD_NUGGET,  model-data: 2301 }
+  762x54r:        { name: "7.62x54mmR",         material: GOLD_NUGGET,  model-data: 2302 }
+  9x18_makarov:   { name: "9x18mm Makarov",     material: IRON_NUGGET,  model-data: 2303 }
+  arcade_cell:    { name: "Energy Cell",        material: IRON_NUGGET,  model-data: 2401 }
+  30_carbine:     { name: ".30 Carbine",        material: IRON_NUGGET,  model-data: 2501 }
+  45_acp:         { name: ".45 ACP",            material: IRON_NUGGET,  model-data: 2502 }
+  792_kurz:       { name: "7.92x33mm Kurz",     material: GOLD_NUGGET,  model-data: 2503 }
+  bazooka_rocket: { name: "M6A1 Rocket",        material: BLAZE_ROD,     model-data: 2504 }
+  panzerschreck_rocket: { name: "RPzB Gr. 4322 Rocket", material: BLAZE_ROD,     model-data: 2505 }
+  tank_shell:     { name: "Shell",              material: IRON_NUGGET,  model-data: 2506 }
+  50_bmg:         { name: ".50 BMG",            material: GOLD_NUGGET,  model-data: 2507 }
+  20mm:           { name: "20mm",               material: GOLD_NUGGET,  model-data: 2508 }
+  at4_rocket:     { name: "AT4 Rocket",         material: BLAZE_ROD,    model-data: 2509 }
+  javelin_missile: { name: "Javelin Missile",   material: BLAZE_ROD,    model-data: 2510 }
+  stinger_missile: { name: "Stinger Missile",   material: BLAZE_ROD,    model-data: 2511 }
+  pg7_rocket:     { name: "PG-7 Rocket",        material: BLAZE_ROD,    model-data: 2512 }
+  kornet_missile: { name: "Kornet Missile",     material: BLAZE_ROD,    model-data: 2513 }
+  igla_missile:   { name: "Igla Missile",       material: BLAZE_ROD,    model-data: 2514 }
+  30mm:           { name: "30mm",               material: GOLD_NUGGET,  model-data: 2515 }
