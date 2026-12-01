@@ -76,6 +76,11 @@ final class Dungeon {
     private final List<TextDisplay> markers = new ArrayList<>();
     private final Map<UUID, Integer> inElevator = new HashMap<>();
     private final Map<UUID, Long> arrivedAt = new HashMap<>();
+    /** No dungeon mob may enter this radius around the entrance (and the exit and Rift next to it). */
+    static final double SAFE = 10;
+    /** At most this many dungeon mobs close to one player before the spawners nearby wait. */
+    static final int CROWD = 5;
+    private final Map<UUID, Long> graceUntil = new HashMap<>();
     private final Set<UUID> diedHere = new HashSet<>();
     private final File file;
     private int nextId = 1;
@@ -87,6 +92,29 @@ final class Dungeon {
 
     boolean isDungeon(World w) {
         return w != null && w.equals(world);
+    }
+
+    /** In the safe area round the entrance. */
+    boolean inSafe(Location l) {
+        if (!isDungeon(l.getWorld()) || entrance == null) return false;
+        double dx = l.getX() - entrance.getX(), dz = l.getZ() - entrance.getZ();
+        return dx * dx + dz * dz < SAFE * SAFE && Math.abs(l.getY() - entrance.getY()) < 8;
+    }
+
+    /** A few seconds where dungeon mobs leave you alone: after the elevator down and after respawning. */
+    void protect(Player p, long ms) {
+        graceUntil.put(p.getUniqueId(), System.currentTimeMillis() + ms);
+    }
+
+    /** Dungeon mobs can't target or hurt this player right now. */
+    boolean shielded(Player p) {
+        return isDungeon(p.getWorld()) && (inSafe(p.getLocation()) || System.currentTimeMillis() < graceUntil.getOrDefault(p.getUniqueId(), 0L));
+    }
+
+    /** The dungeon mob behind a hit: the mob itself or whoever shot the projectile. */
+    Entity mobBehind(Entity damager) {
+        if (damager instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Entity sh) damager = sh;
+        return damager != null && isMob(damager) ? damager : null;
     }
 
     boolean isMob(Entity e) {
@@ -374,6 +402,28 @@ final class Dungeon {
         return false;
     }
 
+    /** The nearest player a spawner may spawn for: in survival, not shielded, within r. */
+    private Player fighterNear(Location l, double r) {
+        Player best = null;
+        double bd = r * r;
+        for (Player p : world.getPlayers()) {
+            if (p.getGameMode() != GameMode.SURVIVAL && p.getGameMode() != GameMode.ADVENTURE) continue;
+            if (shielded(p) || plugin.medical.isDowned(p)) continue;
+            double d = p.getLocation().distanceSquared(l);
+            if (d < bd) {
+                bd = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    private int mobsNear(Location l, double r) {
+        int n = 0;
+        for (Entity e : l.getWorld().getNearbyEntities(l, r, 6, r)) if (isMob(e) && !e.isDead()) n++;
+        return n;
+    }
+
     /** Every second. */
     void second(int tick) {
         long now = System.currentTimeMillis();
@@ -382,16 +432,44 @@ final class Dungeon {
                 Entity e = Bukkit.getEntity(id);
                 return e == null || !e.isValid() || e.isDead();
             });
-            if (s.alive.size() >= s.max || now < s.next || !anyPlayerNear(s.at, 24)) continue;
+            if (s.alive.size() >= s.max || now < s.next) continue;
+            Player near = fighterNear(s.at, 24);
+            if (near == null || mobsNear(near.getLocation(), 12) >= CROWD) continue; // nobody to fight, or they're busy enough
             s.next = now + 3500;
             LivingEntity mob = spawnMob(s.type, s.at.clone().add(ThreadLocalRandom.current().nextDouble(-2.5, 2.5), 0, ThreadLocalRandom.current().nextDouble(-2.5, 2.5)),
                     s.level, s.id);
             if (mob != null) s.alive.add(mob.getUniqueId());
         }
+        keepSafe();
         if (tick % 20 == 0) // mobs nobody is near any more go away (they come back when someone does)
             for (Entity e : world.getEntities())
                 if (isMob(e) && !anyPlayerNear(e.getLocation(), 48)) e.remove();
         elevators();
+    }
+
+    /** Every second: dungeon mobs in the safe area go back to their spawner, and none chase a shielded player. */
+    private void keepSafe() {
+        if (entrance == null) return;
+        for (Entity e : world.getNearbyEntities(entrance, SAFE + 2, 8, SAFE + 2)) {
+            if (!isMob(e) || !inSafe(e.getLocation()) || plugin.bosses.isBoss(e)) continue;
+            Location home = homeOf(e);
+            if (e instanceof Mob m) m.setTarget(null);
+            if (home != null) {
+                world.spawnParticle(org.bukkit.Particle.SMOKE, e.getLocation().add(0, 1, 0), 10, 0.3, 0.5, 0.3, 0.02);
+                e.teleport(home);
+            } else e.remove();
+        }
+        for (Entity e : world.getEntities())
+            if (e instanceof Mob m && isMob(e) && m.getTarget() instanceof Player p && shielded(p)) m.setTarget(null);
+    }
+
+    /** The spawner a dungeon mob came from. */
+    private Location homeOf(Entity e) {
+        String tag = e.getPersistentDataContainer().get(plugin.dmobKey, PersistentDataType.STRING);
+        if (tag == null) return null;
+        String id = tag.substring(0, Math.max(0, tag.indexOf(':')));
+        for (Spawner s : spawners) if (s.id.equals(id)) return s.at.clone();
+        return null;
     }
 
     LivingEntity spawnMob(EntityType type, Location at, int level, String spawner) {
@@ -420,7 +498,7 @@ final class Dungeon {
             Player near = null;
             double best = 24 * 24;
             for (Player p : world.getPlayers())
-                if (p.getGameMode() == GameMode.SURVIVAL && p.getLocation().distanceSquared(at) < best) {
+                if (p.getGameMode() == GameMode.SURVIVAL && !shielded(p) && p.getLocation().distanceSquared(at) < best) {
                     best = p.getLocation().distanceSquared(at);
                     near = p;
                 }
@@ -511,12 +589,14 @@ final class Dungeon {
 
     void enter(Player p) {
         arrivedAt.put(p.getUniqueId(), System.currentTimeMillis());
+        protect(p, 8000);
         p.teleport(entrance());
         p.showTitle(Title.title(Component.text("THE DEEP DUNGEON", NamedTextColor.DARK_RED, TextDecoration.BOLD),
                 Component.text("Mobs, bosses and crate keys. Stay together.", NamedTextColor.GRAY)));
         p.sendMessage(Component.text("✚ Down here hits wound and bleed. Field Dressings stop bleeding, teammates can revive you when you're down.",
                 NamedTextColor.RED));
         p.sendMessage(Component.text("⚷ Mobs drop Rare keys; bosses drop Epic and Legendary ones. Open crates at Box spawn.", NamedTextColor.GOLD));
+        p.sendMessage(Component.text("⛨ The area round the elevator is safe: mobs can't follow you in.", NamedTextColor.GREEN));
         plugin.clones.online(p);
     }
 
@@ -528,7 +608,9 @@ final class Dungeon {
 
     /** Where to respawn: back at the entrance if you died down here. */
     Location respawn(Player p) {
-        return diedHere.remove(p.getUniqueId()) ? entrance() : null;
+        if (!diedHere.remove(p.getUniqueId())) return null;
+        protect(p, 8000);
+        return entrance();
     }
 
     void died(Player p) {

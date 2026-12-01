@@ -33,6 +33,9 @@ seconds, and your own plot with gens and workers that keep earning.
   (or Epic); bosses give everyone who did 5%+ of the damage keys: Brood Mother Rare (+Epic sometimes), Bone King
   Epic (+Legendary sometimes), Lich Legendary + Epic; the top fighter gets a second roll. No PvP down there.
   Elevators in the entrance hall and the Lich's room go back up.
+  Since 1.4.2 the 10 blocks round the entrance are a **safe area**: dungeon mobs that walk in are sent back to their
+  spawner, mobs can't target or hurt players there (or for 8 s after arriving or respawning), and players can't hit
+  mobs from inside it. Spawners wait while 5 or more dungeon mobs are already within 12 blocks of the player.
 - **Crates** at Box spawn: Rare, Epic and Legendary. Right-click with the key to spin, left-click to see the odds.
   Money, Power Orbs, TrenchWar guns (Rare: sidearms/SMGs, Epic: rifles/shotguns, Legendary: machine guns/snipers),
   bullets, medical supplies, cosmetics.

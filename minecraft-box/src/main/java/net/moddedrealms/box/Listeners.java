@@ -334,6 +334,15 @@ final class Listeners implements Listener {
             e.setCancelled(true);
             return;
         }
+        if (v instanceof Player vp && plugin.dungeon.shielded(vp) && plugin.dungeon.mobBehind(damager) != null) { // safe area / arrival grace
+            e.setCancelled(true);
+            return;
+        }
+        if (plugin.dungeon.isMob(v) && source(damager) instanceof Player sp && plugin.dungeon.inSafe(sp.getLocation())) { // no farming from the safe area
+            e.setCancelled(true);
+            sp.sendActionBar(net.kyori.adventure.text.Component.text("Step out of the safe area to fight", net.kyori.adventure.text.format.NamedTextColor.YELLOW));
+            return;
+        }
         if (plugin.clones.isClone(v)) {
             e.setCancelled(true);
             Player by = source(damager);
@@ -538,7 +547,7 @@ final class Listeners implements Listener {
 
     @EventHandler
     public void onTarget(org.bukkit.event.entity.EntityTargetLivingEntityEvent e) {
-        if (e.getTarget() instanceof Player p && plugin.medical.isDowned(p)) e.setCancelled(true);
+        if (e.getTarget() instanceof Player p && (plugin.medical.isDowned(p) || plugin.dungeon.isMob(e.getEntity()) && plugin.dungeon.shielded(p))) e.setCancelled(true);
     }
 
     @EventHandler
