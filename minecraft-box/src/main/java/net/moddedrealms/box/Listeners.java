@@ -96,6 +96,7 @@ final class Listeners implements Listener {
             p.add(v);
             p.blocks++;
             m.left--;
+            plugin.hunger.mined(pl);
             pl.sendActionBar(Component.text("+" + Econ.money(v), NamedTextColor.GREEN).append(Component.text("   " + Econ.money(p.balance), NamedTextColor.GRAY)));
             return;
         }
@@ -414,6 +415,7 @@ final class Listeners implements Listener {
                 }
                 if (by != null && damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.use(by, by.isSneaking() ? 3 : 2);
                 if (by != null && damager == by) e.setDamage(plugin.dgear.blade(by, e.getDamage()));
+                if (by != null && !plugin.bosses.isBoss(v)) e.setDamage(e.getDamage() * plugin.getConfig().getDouble("dungeon.player-damage-bonus", 1.5)); // most Box players fight with pickaxes
                 if (by != null) e.setDamage(plugin.powers.dealing(by, (LivingEntity) v, e.getDamage()) / plugin.bosses.armor(v));
                 if (by != null) plugin.bosses.hit(v, by, e.getFinalDamage());
                 return;
@@ -596,6 +598,7 @@ final class Listeners implements Listener {
 
     @EventHandler
     public void onHunger(FoodLevelChangeEvent e) {
+        if (plugin.hunger.enabled()) return; // eating works; Hunger drains food in the Box world, vanilla in the Dungeon
         e.setCancelled(true);
         e.getEntity().setFoodLevel(20);
     }

@@ -38,6 +38,13 @@ seconds, and your own plot with gens and workers that keep earning.
   mobs from inside it. Spawners wait while 5 or more dungeon mobs are already within 12 blocks of the player.
   Admins can switch the TrenchWar medical system off down there with `/dungeon medical off` (and back with `on`;
   `/dungeon medical` shows it). It's saved in dungeon.yml; switching off gets everyone downed back up and stops bleeding.
+  Dungeon mobs (1.4.4) are easier: health x(1 + 0.25 x level), damage x(1 + 0.1 x level), Normal difficulty, and
+  players' hits on them (not bosses) do 1.5x; all three numbers are in config.yml under `dungeon:`.
+- **Hunger** (1.4.4): food drains while you play (`hunger.food-per-minute`, plus sprinting/jumping/fighting), you heal
+  only when fed (18+), starving takes you down to one heart but never kills. Box is Peaceful, so the plugin runs
+  this itself (natural regeneration is off in the Box world); the Dungeon uses vanilla hunger. Food: 16 bread to
+  start, Bread / Steak / Golden Carrots in /shop, snacks while mining, cooked meat from dungeon mobs.
+  `hunger.enabled: false` brings back the always-full food bar.
 - **Crates** at Box spawn: Rare, Epic and Legendary. Right-click with the key to spin, left-click to see the odds.
   Money, Power Orbs, TrenchWar guns (Rare: sidearms/SMGs, Epic: rifles/shotguns, Legendary: machine guns/snipers),
   bullets, medical supplies, cosmetics.

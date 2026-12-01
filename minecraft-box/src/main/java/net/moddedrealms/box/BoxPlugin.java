@@ -62,6 +62,7 @@ public final class BoxPlugin extends JavaPlugin {
     Train train;
     Ballistics ballistics;
     Medical medical;
+    Hunger hunger;
     Dungeon dungeon;
     Bosses bosses;
     Crates crates;
@@ -104,6 +105,7 @@ public final class BoxPlugin extends JavaPlugin {
         dmobKey = new NamespacedKey(this, "dmob");
         ballistics = new Ballistics(this);
         medical = new Medical(this);
+        hunger = new Hunger(this);
         bosses = new Bosses(this);
         crates = new Crates(this);
         dungeon = new Dungeon(this);
@@ -126,6 +128,7 @@ public final class BoxPlugin extends JavaPlugin {
         world.setGameRule(GameRule.DO_IMMEDIATE_RESPAWN, true);
         world.setGameRule(GameRule.ANNOUNCE_ADVANCEMENTS, false);
         world.setGameRule(GameRule.DO_FIRE_TICK, false);
+        hunger.setup();
         world.setTime(6000);
         world.setSpawnLocation(spawn.spawn(world));
         // keep the whole shared area loaded, so the signs and NPCs (which aren't saved) never get unloaded
@@ -172,6 +175,7 @@ public final class BoxPlugin extends JavaPlugin {
             rifts.second();
             storm.second();
             bank.second(ticks / 20);
+            hunger.second();
             for (Player p : dungeon.world.getPlayers()) dgear.second(p);
         }, 40, 20);
         Bukkit.getScheduler().runTaskTimer(this, () -> {
@@ -242,6 +246,7 @@ public final class BoxPlugin extends JavaPlugin {
             plots.respawnWorkers(world, p);
             pl.getInventory().clear();
             pl.getInventory().addItem(plots.genItem(1));
+            pl.setFoodLevel(20);
         } else if (p.lastSeen > 0) {
             double made = plots.offline(p, System.currentTimeMillis() - p.lastSeen);
             if (made > 0) Bukkit.getScheduler().runTaskLater(this, () -> pl.sendMessage(Component.text("While you were away your workers and gens made ",
@@ -250,7 +255,7 @@ public final class BoxPlugin extends JavaPlugin {
         givePickaxe(pl);
         giveMenuItem(pl);
         pl.teleport(spawn.spawn(world));
-        pl.setFoodLevel(20);
+        hunger.starter(pl, p);
         perms.refresh(pl);
         listName(pl);
         powers.hideFrom(pl);
@@ -289,6 +294,7 @@ public final class BoxPlugin extends JavaPlugin {
         p.lastSeen = System.currentTimeMillis();
         plots.ownerOffline(world, p);
         powers.quit(pl);
+        hunger.quit(pl);
         clones.offline(pl);
         medical.clear(pl);
         guns.quit(pl);

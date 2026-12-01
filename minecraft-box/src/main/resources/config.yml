@@ -38,3 +38,11 @@ wither-storm:
   every-minutes: 40       # how often the Wither Storm rises over spawn (the first time after 5/8 of this)
   base-health: 900
   health-per-player: 350
+hunger:
+  enabled: true              # false = full food bar always (the old way)
+  food-per-minute: 0.6       # food points (half drumsticks) used per minute while you're active, on top of sprinting/jumping/fighting
+  mining-food-chance: 0.004  # chance per mined block of a snack (apple or baked potato)
+dungeon:
+  mob-health-per-level: 0.25 # dungeon mob health x (1 + this x level); was 0.6
+  mob-damage-per-level: 0.1  # dungeon mob damage x (1 + this x level); was 0.3
+  player-damage-bonus: 1.5   # players' hits on dungeon mobs (not bosses) do this much more

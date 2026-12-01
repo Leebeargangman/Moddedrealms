@@ -132,7 +132,7 @@ final class Dungeon {
     void load() {
         world = Bukkit.getWorld(WORLD);
         if (world == null) world = new WorldCreator(WORLD).generator(new Void()).createWorld();
-        world.setDifficulty(Difficulty.HARD);
+        world.setDifficulty(Difficulty.NORMAL); // Hard made zombies call in reinforcements and hit much harder
         world.setGameRule(GameRule.DO_MOB_SPAWNING, false);
         world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
         world.setGameRule(GameRule.DO_WEATHER_CYCLE, false);
@@ -487,14 +487,14 @@ final class Dungeon {
         le.getPersistentDataContainer().set(plugin.dmobKey, PersistentDataType.STRING, spawner + ":" + level);
         AttributeInstance hp = le.getAttribute(Attribute.MAX_HEALTH);
         if (hp != null) {
-            hp.setBaseValue(hp.getBaseValue() * (1 + 0.6 * level));
+            hp.setBaseValue(hp.getBaseValue() * (1 + plugin.getConfig().getDouble("dungeon.mob-health-per-level", 0.25) * level));
             le.setHealth(hp.getValue());
         }
         AttributeInstance atk = le.getAttribute(Attribute.ATTACK_DAMAGE);
-        if (atk != null) atk.setBaseValue(atk.getBaseValue() * (1 + 0.3 * level));
+        if (atk != null) atk.setBaseValue(atk.getBaseValue() * (1 + plugin.getConfig().getDouble("dungeon.mob-damage-per-level", 0.1) * level));
         le.customName(Component.text("Lv " + level + " ", NamedTextColor.RED).append(Component.text(nice(type), NamedTextColor.WHITE)));
         le.setCustomNameVisible(false);
-        if (le.getEquipment() != null && type == EntityType.ZOMBIE && level >= 1) {
+        if (le.getEquipment() != null && type == EntityType.ZOMBIE && level >= 2) {
             le.getEquipment().setItem(EquipmentSlot.HAND, new ItemStack(level >= 3 ? Material.IRON_SWORD : Material.STONE_SWORD));
             le.getEquipment().setItemInMainHandDropChance(0);
         }
@@ -542,6 +542,7 @@ final class Dungeon {
         if (r.nextDouble() < 0.003 * level) drop(killer, at, plugin.crates.key(Power.Rarity.EPIC, 1), "an Epic Crate Key");
         if (r.nextDouble() < 0.08) drop(killer, at, plugin.medical.item(Medical.Kind.BANDAGE, 1), null);
         if (r.nextDouble() < 0.06) drop(killer, at, plugin.guns.bullets(Math.min(5, level), 8), null);
+        if (r.nextDouble() < 0.10) drop(killer, at, new ItemStack(r.nextBoolean() ? Material.COOKED_CHICKEN : Material.COOKED_PORKCHOP, 1), null);
     }
 
     void drop(Player to, Location at, ItemStack it, String announce) {

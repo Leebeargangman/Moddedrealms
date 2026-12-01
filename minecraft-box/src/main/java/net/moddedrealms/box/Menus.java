@@ -137,6 +137,14 @@ final class Menus {
             if (buy(pl, p, sword)) plugin.giveKit(pl, p);
             shop(pl);
         });
+        set(m, 13, item(Material.BREAD, t("Bread x16", NamedTextColor.GOLD), List.of(t("Box has hunger: eat to heal", NamedTextColor.GRAY), price(p, 20))), c -> {
+            if (buy(pl, p, 20)) pl.getInventory().addItem(new ItemStack(Material.BREAD, 16));
+            shop(pl);
+        });
+        set(m, 17, item(Material.GOLDEN_CARROT, t("Golden Carrots x16", NamedTextColor.GOLD), List.of(t("Fills you up for longest", NamedTextColor.GRAY), price(p, 150))), c -> {
+            if (buy(pl, p, 150)) pl.getInventory().addItem(new ItemStack(Material.GOLDEN_CARROT, 16));
+            shop(pl);
+        });
         set(m, 15, item(Material.COOKED_BEEF, t("Steak x16", NamedTextColor.GOLD), List.of(price(p, 50))), c -> {
             if (buy(pl, p, 50)) pl.getInventory().addItem(new ItemStack(Material.COOKED_BEEF, 16));
             shop(pl);

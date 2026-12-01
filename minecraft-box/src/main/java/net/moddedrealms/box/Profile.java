@@ -65,6 +65,7 @@ final class Profile {
     long blocks;
     int kills;
     boolean welcomed;
+    boolean fed; // got the starter bread when hunger came in
     String power; // active power id, null = none yet
     final Map<String, Integer> powers = new LinkedHashMap<>(); // owned power -> level
     int orbs; // unopened Power Orbs
@@ -130,6 +131,7 @@ final class Profile {
         s.set("blocks", blocks);
         s.set("kills", kills);
         s.set("welcomed", welcomed);
+        s.set("fed", fed);
         s.set("power", power);
         s.set("orbs", orbs);
         s.set("clones", clones);
@@ -172,6 +174,7 @@ final class Profile {
         p.blocks = s.getLong("blocks");
         p.kills = s.getInt("kills");
         p.welcomed = s.getBoolean("welcomed");
+        p.fed = s.getBoolean("fed");
         p.power = s.getString("power");
         p.orbs = s.getInt("orbs");
         p.clones = s.getInt("clones");
