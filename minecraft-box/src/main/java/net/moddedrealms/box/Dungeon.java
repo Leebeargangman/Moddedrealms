@@ -81,6 +81,8 @@ final class Dungeon {
     /** At most this many dungeon mobs close to one player before the spawners nearby wait. */
     static final int CROWD = 5;
     private final Map<UUID, Long> graceUntil = new HashMap<>();
+    /** TrenchWar medical (wounds, bleeding, downed) down here; admins switch it with /dungeon medical on|off. */
+    boolean medical = true;
     private final Set<UUID> diedHere = new HashSet<>();
     private final File file;
     private int nextId = 1;
@@ -175,6 +177,7 @@ final class Dungeon {
         exits.clear();
         plugin.bosses.spots.clear();
         entrance = loc(y.getString("entrance", "0.5," + (F + 1) + ",2.5,180"));
+        medical = y.getBoolean("medical", true);
         rift = y.contains("rift") ? loc(y.getString("rift")) : null;
         for (String line : y.getStringList("exits")) exits.add(loc(line));
         ConfigurationSection sp = y.getConfigurationSection("spawners");
@@ -218,6 +221,7 @@ final class Dungeon {
     void save() {
         YamlConfiguration y = new YamlConfiguration();
         y.set("built", true);
+        y.set("medical", medical);
         y.set("entrance", str(entrance));
         if (rift != null) y.set("rift", str(rift));
         List<String> ex = new ArrayList<>();
@@ -593,7 +597,7 @@ final class Dungeon {
         p.teleport(entrance());
         p.showTitle(Title.title(Component.text("THE DEEP DUNGEON", NamedTextColor.DARK_RED, TextDecoration.BOLD),
                 Component.text("Mobs, bosses and crate keys. Stay together.", NamedTextColor.GRAY)));
-        p.sendMessage(Component.text("✚ Down here hits wound and bleed. Field Dressings stop bleeding, teammates can revive you when you're down.",
+        if (medical) p.sendMessage(Component.text("✚ Down here hits wound and bleed. Field Dressings stop bleeding, teammates can revive you when you're down.",
                 NamedTextColor.RED));
         p.sendMessage(Component.text("⚷ Mobs drop Rare keys; bosses drop Epic and Legendary ones. Open crates at Box spawn.", NamedTextColor.GOLD));
         p.sendMessage(Component.text("⛨ The area round the elevator is safe: mobs can't follow you in.", NamedTextColor.GREEN));
@@ -651,11 +655,11 @@ final class Dungeon {
                 return true;
             }
             s.sendMessage(Component.text("/dungeon tp | edit | setentrance | addspawner <mob> <max> <level> | addboss <"
-                    + java.util.Arrays.toString(Bosses.Type.values()) + "> [respawn-min] | addexit | setrift | remove | list | reload | rebuildmap confirm", NamedTextColor.GRAY));
+                    + java.util.Arrays.toString(Bosses.Type.values()) + "> [respawn-min] | addexit | setrift | remove | list | medical [on|off] | reload | rebuildmap confirm", NamedTextColor.GRAY));
             return true;
         }
         String sub = a[0].toLowerCase();
-        if (p == null && !List.of("list", "reload").contains(sub)) {
+        if (p == null && !List.of("list", "reload", "medical").contains(sub)) {
             s.sendMessage("Players only.");
             return true;
         }
@@ -775,6 +779,26 @@ final class Dungeon {
                 read(YamlConfiguration.loadConfiguration(file));
                 if (!editors.isEmpty()) showMarkers();
                 s.sendMessage("dungeon.yml reloaded.");
+            }
+            case "medical" -> {
+                if (a.length < 2 || !List.of("on", "off").contains(a[1].toLowerCase())) {
+                    s.sendMessage(Component.text("Dungeon medical is " + (medical ? "ON" : "OFF") + ". /dungeon medical on|off", NamedTextColor.GRAY));
+                    return true;
+                }
+                boolean on = a[1].equalsIgnoreCase("on");
+                if (on == medical) {
+                    s.sendMessage(Component.text("Dungeon medical is already " + (on ? "on" : "off") + ".", NamedTextColor.GRAY));
+                    return true;
+                }
+                medical = on;
+                save();
+                for (Player x : world.getPlayers()) {
+                    if (!on) plugin.medical.reset(x);
+                    x.sendMessage(Component.text(on ? "✚ Medical is back on in the Dungeon: hits wound and bleed, and teammates can revive you when you're down."
+                            : "✚ Medical is off in the Dungeon for now: no bleeding or downed state, you just take normal damage.", on ? NamedTextColor.RED : NamedTextColor.GREEN));
+                }
+                plugin.getLogger().info("Dungeon medical switched " + (on ? "on" : "off") + " by " + s.getName());
+                s.sendMessage(Component.text("Dungeon medical is now " + (on ? "ON" : "OFF") + " (saved; stays like this after restarts).", NamedTextColor.GREEN));
             }
             case "rebuildmap" -> {
                 if (a.length < 2 || !a[1].equals("confirm")) {

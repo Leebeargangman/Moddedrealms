@@ -170,7 +170,7 @@ final class Clones {
     private void think(Player p, Profile pr, Clone c) {
         Location pl = p.getLocation();
         LivingEntity golem = plugin.golem.entity();
-        if (golem != null && golem.getLocation().distanceSquared(pl) < 30 * 30) {
+        if (golem != null && golem.getWorld() == pl.getWorld() && golem.getLocation().distanceSquared(pl) < 30 * 30) {
             c.mode = "golem";
             c.target = golem;
             double a = (c.index * 1.05) + (tick / 200.0);
@@ -253,6 +253,11 @@ final class Clones {
         Location goal = c.mode.equals("fight") && c.target != null && c.target.isValid() ? c.target.getLocation() : c.goal;
         if (goal == null) return;
         Location at = c.body.getLocation();
+        if (goal.getWorld() != at.getWorld()) { // left over from before the owner changed world
+            c.goal = null;
+            c.target = null;
+            return;
+        }
         Vector d = goal.toVector().subtract(at.toVector()).setY(0);
         double dist = d.length();
         double stop = c.mode.equals("fight") ? 1.6 : c.mode.equals("mine") ? 0.1 : 1.0;
@@ -273,12 +278,14 @@ final class Clones {
         Location at = c.body.getLocation();
         switch (c.mode) {
             case "golem", "fight" -> {
+                if (c.target != null && c.target.getWorld() != at.getWorld()) c.target = null; // owner changed world
                 if (c.target == null || !c.target.isValid() || c.target.getLocation().distanceSquared(at) > (c.mode.equals("golem") ? 30 : 9)) return;
                 c.swing = 0;
                 c.body.swingMainHand();
                 plugin.hurt(p, c.target, 2 + pr.rank * 0.15);
             }
             case "mine" -> {
+                if (c.mining != null && c.mining.getWorld() != at.getWorld()) c.mining = null;
                 if (c.mining == null || c.mining.getLocation().add(0.5, 1, 0.5).distanceSquared(at) > 2.5) return;
                 c.swing = 0;
                 Mines.Mine m = plugin.mines.at(c.mining.getX(), c.mining.getY(), c.mining.getZ());

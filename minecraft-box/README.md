@@ -36,6 +36,8 @@ seconds, and your own plot with gens and workers that keep earning.
   Since 1.4.2 the 10 blocks round the entrance are a **safe area**: dungeon mobs that walk in are sent back to their
   spawner, mobs can't target or hurt players there (or for 8 s after arriving or respawning), and players can't hit
   mobs from inside it. Spawners wait while 5 or more dungeon mobs are already within 12 blocks of the player.
+  Admins can switch the TrenchWar medical system off down there with `/dungeon medical off` (and back with `on`;
+  `/dungeon medical` shows it). It's saved in dungeon.yml; switching off gets everyone downed back up and stops bleeding.
 - **Crates** at Box spawn: Rare, Epic and Legendary. Right-click with the key to spin, left-click to see the odds.
   Money, Power Orbs, TrenchWar guns (Rare: sidearms/SMGs, Epic: rifles/shotguns, Legendary: machine guns/snipers),
   bullets, medical supplies, cosmetics.

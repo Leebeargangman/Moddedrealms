@@ -139,7 +139,7 @@ final class Medical {
 
     /** Medical only counts in the dungeon, for players in survival. */
     boolean active(Player p) {
-        return plugin.dungeon != null && plugin.dungeon.isDungeon(p.getWorld()) && (p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE);
+        return plugin.dungeon != null && plugin.dungeon.medical && plugin.dungeon.isDungeon(p.getWorld()) && (p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE);
     }
 
     private Wounds w(Player p) {
@@ -367,6 +367,13 @@ final class Medical {
     }
 
     /** Everything healed (leaving the dungeon, dying). */
+    /** Medical switched off: anyone downed gets up, and all wounds and bleeding go. */
+    void reset(Player p) {
+        Wounds x = wounds.get(p.getUniqueId());
+        if (x != null && x.downed) revive(p, x, 6);
+        clear(p);
+    }
+
     void clear(Player p) {
         Wounds x = wounds.remove(p.getUniqueId());
         if (x != null && x.bar != null) p.hideBossBar(x.bar);
