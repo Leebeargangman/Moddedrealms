@@ -2,7 +2,7 @@ name: ModdedrealmsBox
 version: '${project.version}'
 main: net.moddedrealms.box.BoxPlugin
 api-version: '1.21'
-description: "Box: mines, superpowers, clones, TrenchWar guns and medics, the Dungeon with bosses and crate keys, the Ore Golem, Frostpeak, plots with gens and workers."
+description: "Box: mines, daily rewards, quests, pickaxe enchants, rebirths, pets, boosters, events, superpowers, clones, TrenchWar guns and medics, the Dungeon with bosses and crate keys, the Ore Golem, Frostpeak, plots with gens and workers."
 author: Moddedrealms
 softdepend: [LuckPerms, ModdedrealmsGuard, Vulcan]
 commands:
@@ -53,6 +53,36 @@ commands:
   stormtop:
     description: The Wither Storm Slayers leaderboard
     aliases: [storms, stormboard]
+  daily:
+    description: Claim your daily reward
+    aliases: [reward, rewards]
+  quests:
+    description: Daily and weekly quests
+    aliases: [quest, missions]
+  enchants:
+    description: Enchant your pickaxe with tokens
+    aliases: [enchant, ench, pickaxe]
+  rebirth:
+    description: Rebirth for a permanent money and token boost
+    aliases: [prestige, rebirths]
+  pets:
+    description: Hatch and equip pets
+    aliases: [pet, eggs]
+  boosters:
+    description: Your boosters and the next event
+    aliases: [booster, boost, events]
+  thanks:
+    description: Thank whoever started a global booster (+tokens for both)
+    aliases: [thank, ty]
+  travel:
+    description: Go to spawn, your plot, the mines, the Dungeon and more
+    aliases: [warp, warps]
+  settings:
+    description: Simple or classic controls, PvP and the guide
+    aliases: [options, controls]
+  tokens:
+    description: How many tokens you have
+    aliases: [token]
   boxadmin:
     description: Box admin
     permission: box.admin

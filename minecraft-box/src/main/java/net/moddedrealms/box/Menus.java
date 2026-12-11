@@ -54,7 +54,7 @@ final class Menus {
         return Component.text(s, c);
     }
 
-    private Menu open(Player p, int rows, String title) {
+    Menu open(Player p, int rows, String title) {
         Menu m = new Menu();
         m.inv = Bukkit.createInventory(m, rows * 9, Component.text(title));
         ItemStack pane = item(Material.GRAY_STAINED_GLASS_PANE, Component.text(" "), List.of());
@@ -62,37 +62,66 @@ final class Menus {
         return m;
     }
 
-    private void set(Menu m, int slot, ItemStack it, Consumer<ClickType> action) {
+    void set(Menu m, int slot, ItemStack it, Consumer<ClickType> action) {
         m.inv.setItem(slot, it);
         if (action != null) m.actions.put(slot, action);
     }
 
     // ---------------------------------------------------------------- main
 
+    /** The one menu everything is in: big tiles in rows, so it's easy to tap on a phone. */
     void main(Player pl) {
         Profile p = plugin.profiles.get(pl);
-        Menu m = open(pl, 3, "Box");
-        set(m, 10, item(Material.DIAMOND_PICKAXE, t("Shop", NamedTextColor.AQUA).decorate(TextDecoration.BOLD),
-                List.of(t("Pickaxe, gens, guns, Power Orbs", NamedTextColor.GRAY))), c -> shop(pl));
-        set(m, 11, item(Material.NETHER_STAR, t("Rank Up", NamedTextColor.LIGHT_PURPLE).decorate(TextDecoration.BOLD),
-                List.of(t("Rank " + p.rank + " → " + (p.rank + 1), NamedTextColor.GRAY))), c -> rankup(pl));
-        set(m, 12, item(Material.IRON_PICKAXE, t("Workers & Clones", NamedTextColor.GREEN).decorate(TextDecoration.BOLD),
-                List.of(t("Miners, a collector, and copies of you", NamedTextColor.GRAY))), c -> workers(pl));
+        Menu m = open(pl, 5, "Box");
+        ItemStack head = item(Material.PLAYER_HEAD, t(pl.getName(), NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
+                List.of(t("Money: " + Econ.money(p.balance), NamedTextColor.GREEN), t("Tokens: " + Enchants.tokens(p.tokens), NamedTextColor.AQUA),
+                        t("Rank " + p.rank + (p.rebirths > 0 ? " • Rebirth " + p.rebirths : ""), NamedTextColor.LIGHT_PURPLE),
+                        t("Blocks mined: " + Econ.num(p.mined), NamedTextColor.GRAY)));
+        head.editMeta(org.bukkit.inventory.meta.SkullMeta.class, sm -> sm.setOwningPlayer(pl));
+        set(m, 4, head, null);
+        boolean daily = plugin.quests.dailyReady(p);
+        int claim = plugin.quests.claimable(p);
+        set(m, 10, glow(item(Material.CHEST, t("Daily Reward", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
+                List.of(t(daily ? "Ready to claim!" : "Claimed today ✔", daily ? NamedTextColor.GREEN : NamedTextColor.GRAY),
+                        t("Streak: " + p.dailyStreak + " day" + (p.dailyStreak == 1 ? "" : "s"), NamedTextColor.GRAY))), daily), c -> plugin.quests.dailyMenu(pl));
+        set(m, 12, glow(item(Material.WRITABLE_BOOK, t("Quests", NamedTextColor.AQUA).decorate(TextDecoration.BOLD),
+                List.of(t(claim > 0 ? claim + " ready to claim!" : "Daily and weekly tasks", claim > 0 ? NamedTextColor.GREEN : NamedTextColor.GRAY))), claim > 0),
+                c -> plugin.quests.questMenu(pl));
+        Pets.Pet pet = Pets.Pet.byId(p.pet);
+        set(m, 14, glow(item(pet == null ? Material.TURTLE_EGG : pet.icon, t("Pets", NamedTextColor.GREEN).decorate(TextDecoration.BOLD),
+                List.of(t(pet == null ? "No pet out" : "Out: " + pet.label, NamedTextColor.GRAY), t("Pet Eggs: " + p.petEggs, NamedTextColor.GRAY))), p.petEggs > 0),
+                c -> plugin.pets.menu(pl));
+        int boosts = p.boosters("money") + p.boosters("tokens") + p.boosters("global");
+        set(m, 16, item(Material.BEACON, t("Boosters & Events", NamedTextColor.YELLOW).decorate(TextDecoration.BOLD),
+                List.of(t("Boosters: " + boosts, NamedTextColor.GRAY), t("Next event " + plugin.events.sidebar(), NamedTextColor.GRAY))), c -> boosters(pl));
+        set(m, 19, item(Material.DIAMOND_PICKAXE, t("Shop", NamedTextColor.AQUA).decorate(TextDecoration.BOLD),
+                List.of(t("Pickaxe, gens, gear, food, Token Shop", NamedTextColor.GRAY))), c -> shop(pl));
+        boolean reb = plugin.enchants.canRebirth(p);
+        set(m, 21, glow(item(Material.NETHER_STAR, t(reb ? "Rank Up / REBIRTH" : "Rank Up", NamedTextColor.LIGHT_PURPLE).decorate(TextDecoration.BOLD),
+                List.of(t(p.rank >= plugin.econ.maxRank ? "Max rank!" : "Rank " + p.rank + " → " + (p.rank + 1) + ": " + Econ.money(plugin.econ.rankCost(p.rank + 1)), NamedTextColor.GRAY),
+                        t(reb ? "You can rebirth!" : "Rebirth at Rank " + plugin.enchants.rebirthRank(p), reb ? NamedTextColor.GOLD : NamedTextColor.DARK_GRAY))), reb), c -> rankup(pl));
+        set(m, 23, item(Material.ENCHANTED_BOOK, t("Enchants", NamedTextColor.DARK_AQUA).decorate(TextDecoration.BOLD),
+                List.of(t("Explosive, Laser, Jackhammer...", NamedTextColor.GRAY), t("Tokens: " + Enchants.tokens(p.tokens), NamedTextColor.AQUA))), c -> plugin.enchants.menu(pl));
         Power pw = Power.byId(p.power);
-        set(m, 13, item(pw == null ? Material.ENDER_EYE : pw.icon, t("Powers", NamedTextColor.DARK_PURPLE).decorate(TextDecoration.BOLD),
-                List.of(t(pw == null ? "No power yet" : pw.label + " (" + pw.rarity.label + ")", NamedTextColor.GRAY),
-                        t("Power Orbs: " + p.orbs, NamedTextColor.LIGHT_PURPLE))), c -> powers(pl));
-        set(m, 14, item(Material.FIREWORK_ROCKET, t("Cosmetics", NamedTextColor.LIGHT_PURPLE).decorate(TextDecoration.BOLD),
-                List.of(t("Trails, auras, kill effects, titles", NamedTextColor.GRAY))), c -> cosmetics(pl, null));
-        set(m, 15, item(Material.GOLD_BLOCK, t("My Plot", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
-                List.of(t("Your gens and workers", NamedTextColor.GRAY))), c -> plugin.toPlot(pl));
-        set(m, 16, item(Material.COMPASS, t("Spawn", NamedTextColor.YELLOW).decorate(TextDecoration.BOLD),
-                List.of(t("The mines, the Ore Golem, the Battle Pit", NamedTextColor.GRAY))), c -> plugin.toSpawn(pl));
-        set(m, 20, item(Material.MINECART, t("Garage", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
+        set(m, 25, item(pw == null ? Material.ENDER_EYE : pw.icon, t("Powers", NamedTextColor.DARK_PURPLE).decorate(TextDecoration.BOLD),
+                List.of(t(pw == null ? "No power yet" : pw.label + " (" + pw.rarity.label + ")", NamedTextColor.GRAY), t("Power Orbs: " + p.orbs, NamedTextColor.LIGHT_PURPLE))),
+                c -> powers(pl));
+        set(m, 28, item(Material.IRON_PICKAXE, t("Workers & Clones", NamedTextColor.GREEN).decorate(TextDecoration.BOLD),
+                List.of(t("Miners, a collector, copies of you", NamedTextColor.GRAY))), c -> workers(pl));
+        set(m, 30, item(Material.COMPASS, t("Travel", NamedTextColor.YELLOW).decorate(TextDecoration.BOLD),
+                List.of(t("Spawn, your plot, mines, the Dungeon...", NamedTextColor.GRAY))), c -> travel(pl));
+        set(m, 32, item(Material.MINECART, t("Garage", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
                 List.of(t("Mining machines and vehicles", NamedTextColor.GRAY))), c -> garage(pl));
-        set(m, 24, item(Material.GOLD_INGOT, t("Gen Bank", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
-                List.of(t("In the bank: " + Econ.money(p.bank), NamedTextColor.GRAY), t(plugin.bank.open() ? "Visit the Bank Teller to deposit" : "Not open yet", NamedTextColor.DARK_GRAY))), null);
-        set(m, 22, item(Material.ENDER_PEARL, t("Other games", NamedTextColor.WHITE).decorate(TextDecoration.BOLD),
+        set(m, 34, item(Material.FIREWORK_ROCKET, t("Cosmetics", NamedTextColor.LIGHT_PURPLE).decorate(TextDecoration.BOLD),
+                List.of(t("Trails, auras, kill effects, titles", NamedTextColor.GRAY))), c -> cosmetics(pl, null));
+        set(m, 38, item(Material.COMPARATOR, t("Settings", NamedTextColor.WHITE).decorate(TextDecoration.BOLD),
+                List.of(t("Controls, PvP, the guide", NamedTextColor.GRAY))), c -> settings(pl));
+        set(m, 40, item(Material.TNT, t("Minigames", NamedTextColor.RED).decorate(TextDecoration.BOLD),
+                List.of(t("TNT Run, Murder Mystery,", NamedTextColor.GRAY), t("Hide and Seek, Sky Islands", NamedTextColor.GRAY))), c -> {
+            pl.closeInventory();
+            plugin.toServer(pl, "minigames");
+        });
+        set(m, 42, item(Material.ENDER_PEARL, t("Other games", NamedTextColor.WHITE).decorate(TextDecoration.BOLD),
                 List.of(t("Back to the hub", NamedTextColor.GRAY))), c -> {
             pl.closeInventory();
             plugin.toHub(pl);
@@ -100,16 +129,125 @@ final class Menus {
         pl.openInventory(m.inv);
     }
 
+    static ItemStack glow(ItemStack it, boolean on) {
+        if (on) it.editMeta(x -> x.setEnchantmentGlintOverride(true));
+        return it;
+    }
+
+    // ---------------------------------------------------------------- travel
+
+    void travel(Player pl) {
+        Profile p = plugin.profiles.get(pl);
+        Menu m = open(pl, 3, "Travel");
+        set(m, 10, item(Material.GRASS_BLOCK, t("Spawn", NamedTextColor.YELLOW).decorate(TextDecoration.BOLD),
+                List.of(t("NPCs, crates, the Ore Golem", NamedTextColor.GRAY))), c -> plugin.toSpawn(pl));
+        set(m, 11, item(Material.GOLD_BLOCK, t("My Plot", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
+                List.of(t("Your gens and workers", NamedTextColor.GRAY))), c -> plugin.toPlot(pl));
+        Mines.Mine best = plugin.mines.best(p.rank);
+        set(m, 12, item(Material.DIAMOND_ORE, t("My best mine: #" + best.n, best.color).decorate(TextDecoration.BOLD),
+                List.of(t(best.ore, NamedTextColor.GRAY), t("On top of the cube", NamedTextColor.DARK_GRAY))), c -> {
+            pl.closeInventory();
+            plugin.vehicles.despawn(pl);
+            pl.teleport(new org.bukkit.Location(plugin.world, best.cx + 0.5, best.y + Mines.HEIGHT + 0.1, best.cz + 0.5));
+        });
+        set(m, 13, item(Material.CHISELED_STONE_BRICKS, t("The Dungeon", NamedTextColor.DARK_RED).decorate(TextDecoration.BOLD),
+                List.of(t("Mobs, bosses, crate keys, Rifts", NamedTextColor.GRAY))), c -> {
+            pl.closeInventory();
+            plugin.vehicles.despawn(pl);
+            plugin.dungeon.enter(pl);
+        });
+        boolean frost = p.rank >= Train.RANK;
+        set(m, 14, item(frost ? Material.PACKED_ICE : Material.BARRIER, t("Frostpeak", NamedTextColor.AQUA).decorate(TextDecoration.BOLD),
+                List.of(t("Mines #11-15 and the Frost Shop", NamedTextColor.GRAY), frost ? t("Rank 20+ ✔", NamedTextColor.GREEN) : t("Needs Rank " + Train.RANK, NamedTextColor.RED))), c -> {
+            if (!frost) {
+                plugin.deny(pl, "Frostpeak opens at Rank " + Train.RANK);
+                return;
+            }
+            pl.closeInventory();
+            plugin.vehicles.despawn(pl);
+            pl.teleport(plugin.train.frostSpawn());
+        });
+        set(m, 15, item(Material.RED_NETHER_BRICKS, t("Battle Pit", NamedTextColor.RED).decorate(TextDecoration.BOLD),
+                List.of(t("The PvP arena", NamedTextColor.GRAY))), c -> {
+            pl.closeInventory();
+            plugin.vehicles.despawn(pl);
+            pl.teleport(new org.bukkit.Location(plugin.world, Spawn.PIT_X + 0.5, BoxPlugin.GROUND + 1, Spawn.PIT_Z + Spawn.PIT_R + 2.5, 180, 0));
+        });
+        set(m, 16, item(Material.GOLD_INGOT, t("Gen Bank", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
+                List.of(t("In the bank: " + Econ.money(p.bank), NamedTextColor.GRAY), t(plugin.bank.open() ? "Visit the Bank Teller to deposit" : "Not open yet", NamedTextColor.DARK_GRAY))), null);
+        set(m, 22, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> main(pl));
+        pl.openInventory(m.inv);
+    }
+
+    // ---------------------------------------------------------------- settings
+
+    void settings(Player pl) {
+        Profile p = plugin.profiles.get(pl);
+        Menu m = open(pl, 3, "Settings");
+        boolean simple = p.simple();
+        set(m, 11, item(simple ? Material.LIME_DYE : Material.GRAY_DYE, t("Power controls: " + (simple ? "SIMPLE" : "CLASSIC"), NamedTextColor.WHITE).decorate(TextDecoration.BOLD),
+                List.of(t("Simple: tap or hold with your power to use", NamedTextColor.GRAY), t("your abilities one after another (phones!)", NamedTextColor.GRAY),
+                        t("Classic: right/left click, with or without sneak,", NamedTextColor.GRAY), t("picks the ability (PC)", NamedTextColor.GRAY), t("Tap to switch", NamedTextColor.YELLOW))), c -> {
+            p.controls = simple ? "classic" : "simple";
+            plugin.powers.givePowerItem(pl);
+            settings(pl);
+        });
+        set(m, 13, item(p.pvp ? Material.IRON_SWORD : Material.SHIELD, t("PvP: " + (p.pvp ? "ON" : "OFF"), p.pvp ? NamedTextColor.RED : NamedTextColor.GREEN).decorate(TextDecoration.BOLD),
+                List.of(t("ON: fight other PvP players anywhere in Box", NamedTextColor.GRAY), t("OFF: nobody can hurt you outside the Battle Pit", NamedTextColor.GRAY),
+                        t("Tap to switch", NamedTextColor.YELLOW))), c -> {
+            pl.performCommand("pvp");
+            settings(pl);
+        });
+        boolean guide = p.guide >= 0;
+        set(m, 15, item(guide ? Material.MAP : Material.FILLED_MAP, t("The guide: " + (guide ? "ON" : "OFF"), NamedTextColor.LIGHT_PURPLE).decorate(TextDecoration.BOLD),
+                List.of(t("The steps at the top of the screen for new players", NamedTextColor.GRAY), t(guide ? "Tap to hide it" : "Tap to start it again", NamedTextColor.YELLOW))), c -> {
+            if (guide) plugin.quests.skipGuide(pl);
+            else plugin.quests.startGuide(p, 0);
+            settings(pl);
+        });
+        set(m, 22, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> main(pl));
+        pl.openInventory(m.inv);
+    }
+
+    // ---------------------------------------------------------------- boosters and events
+
+    void boosters(Player pl) {
+        Profile p = plugin.profiles.get(pl);
+        Menu m = open(pl, 4, "Boosters & Events");
+        long now = System.currentTimeMillis();
+        int slot = 11;
+        for (String kind : new String[]{"money", "tokens", "global"}) {
+            int n = p.boosters(kind);
+            long until = kind.equals("money") ? p.moneyBoostUntil : kind.equals("tokens") ? p.tokenBoostUntil : plugin.events.globalOn() ? plugin.events.globalUntil : 0;
+            List<Component> lore = new ArrayList<>();
+            lore.add(t("You have " + n, NamedTextColor.GRAY));
+            if (until > now) lore.add(t("ON: " + Events.mins(until) + " left", NamedTextColor.GREEN));
+            lore.add(n > 0 ? t("Tap to start one", NamedTextColor.YELLOW) : t("From daily rewards, quests and the Token Shop", NamedTextColor.DARK_GRAY));
+            set(m, slot, glow(item(Events.icon(kind), t(Events.boosterLabel(kind), NamedTextColor.GREEN).decorate(TextDecoration.BOLD), lore), until > now), n <= 0 ? null : c -> {
+                plugin.events.activate(pl, kind);
+                boosters(pl);
+            });
+            slot += 2;
+        }
+        List<Component> ev = new ArrayList<>();
+        if (plugin.events.event != null) ev.add(t("ON NOW: " + plugin.events.event.label + " (" + Events.mins(plugin.events.eventUntil) + ")", NamedTextColor.GREEN));
+        else ev.add(t("Next event in " + Events.mins(plugin.events.nextEventAt()), NamedTextColor.GRAY));
+        for (Events.Kind k : Events.Kind.values()) ev.add(t("• " + k.label + ": " + k.what, NamedTextColor.DARK_GRAY));
+        set(m, 22, item(Material.CLOCK, t("Events", NamedTextColor.GOLD).decorate(TextDecoration.BOLD), ev), null);
+        set(m, 31, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> main(pl));
+        pl.openInventory(m.inv);
+    }
+
     // ---------------------------------------------------------------- shop
 
+    /** The shop's front page: one tile per kind of thing, each its own page. */
     void shop(Player pl) {
         Profile p = plugin.profiles.get(pl);
         Econ e = plugin.econ;
-        Menu m = open(pl, 6, "Shop - " + Econ.money(p.balance));
-        // pickaxe
+        Menu m = open(pl, 4, "Shop - " + Econ.money(p.balance));
         if (p.eff < e.maxEff) {
             double cost = e.effCost(p.eff);
-            set(m, 11, item(Material.GOLDEN_PICKAXE, t("Efficiency " + (p.eff + 1), NamedTextColor.AQUA),
+            set(m, 10, item(Material.GOLDEN_PICKAXE, t("Efficiency " + (p.eff + 1), NamedTextColor.AQUA).decorate(TextDecoration.BOLD),
                     List.of(t("Mine faster", NamedTextColor.GRAY), price(p, cost))), c -> {
                 if (buy(pl, p, cost)) {
                     p.eff++;
@@ -117,10 +255,10 @@ final class Menus {
                 }
                 shop(pl);
             });
-        } else set(m, 11, item(Material.GOLDEN_PICKAXE, t("Efficiency MAX", NamedTextColor.AQUA), List.of()), null);
+        } else set(m, 10, item(Material.GOLDEN_PICKAXE, t("Efficiency MAX", NamedTextColor.AQUA), List.of()), null);
         if (p.fortune < e.maxFortune) {
             double cost = e.fortuneCost(p.fortune);
-            set(m, 12, item(Material.EMERALD, t("Fortune " + (p.fortune + 1), NamedTextColor.GREEN),
+            set(m, 11, item(Material.EMERALD, t("Fortune " + (p.fortune + 1), NamedTextColor.GREEN).decorate(TextDecoration.BOLD),
                     List.of(t("+20% money per block (now +" + p.fortune * 20 + "%)", NamedTextColor.GRAY), price(p, cost))), c -> {
                 if (buy(pl, p, cost)) {
                     p.fortune++;
@@ -128,30 +266,56 @@ final class Menus {
                 }
                 shop(pl);
             });
-        } else set(m, 12, item(Material.EMERALD, t("Fortune MAX", NamedTextColor.GREEN), List.of()), null);
-        // gear for King of the Hill
-        double sword = Math.max(500, e.rankCost(p.rank + 1) * 0.25);
-        set(m, 14, item(Material.NETHERITE_SWORD, t("Fighter kit", NamedTextColor.RED),
-                List.of(t("Sword + armour for King of the Hill", NamedTextColor.GRAY), t("Gets better with your rank", NamedTextColor.GRAY),
-                        price(p, sword))), c -> {
-            if (buy(pl, p, sword)) plugin.giveKit(pl, p);
+        } else set(m, 11, item(Material.EMERALD, t("Fortune MAX", NamedTextColor.GREEN), List.of()), null);
+        set(m, 12, item(Material.ENCHANTED_BOOK, t("Enchants", NamedTextColor.DARK_AQUA).decorate(TextDecoration.BOLD),
+                List.of(t("Pickaxe enchants for tokens", NamedTextColor.GRAY), t("You have " + Enchants.tokens(p.tokens) + " tokens", NamedTextColor.AQUA))), c -> plugin.enchants.menu(pl));
+        double orb = Math.max(2500, e.rankCost(Math.min(e.maxRank, p.rank + 1)) * 0.35);
+        set(m, 14, item(Material.ENDER_EYE, t("Power Orb", NamedTextColor.LIGHT_PURPLE).decorate(TextDecoration.BOLD),
+                List.of(t("A random superpower: Common to Mythical", NamedTextColor.GRAY), t("Same power again = it levels up", NamedTextColor.GRAY),
+                        t("You have " + p.orbs, NamedTextColor.LIGHT_PURPLE), price(p, orb))), c -> {
+            if (buy(pl, p, orb)) {
+                p.orbs++;
+                pl.sendMessage(t("Bought a Power Orb! Open it in the Powers menu.", NamedTextColor.LIGHT_PURPLE));
+            }
             shop(pl);
         });
-        set(m, 13, item(Material.BREAD, t("Bread x16", NamedTextColor.GOLD), List.of(t("Box has hunger: eat to heal", NamedTextColor.GRAY), price(p, 20))), c -> {
-            if (buy(pl, p, 20)) pl.getInventory().addItem(new ItemStack(Material.BREAD, 16));
-            shop(pl);
-        });
-        set(m, 17, item(Material.GOLDEN_CARROT, t("Golden Carrots x16", NamedTextColor.GOLD), List.of(t("Fills you up for longest", NamedTextColor.GRAY), price(p, 150))), c -> {
-            if (buy(pl, p, 150)) pl.getInventory().addItem(new ItemStack(Material.GOLDEN_CARROT, 16));
-            shop(pl);
-        });
-        set(m, 15, item(Material.COOKED_BEEF, t("Steak x16", NamedTextColor.GOLD), List.of(price(p, 50))), c -> {
-            if (buy(pl, p, 50)) pl.getInventory().addItem(new ItemStack(Material.COOKED_BEEF, 16));
-            shop(pl);
-        });
-        // gens
+        set(m, 15, item(Material.PRISMARINE_CRYSTALS, t("Token Shop", NamedTextColor.AQUA).decorate(TextDecoration.BOLD),
+                List.of(t("Pet Eggs, boosters, keys, orbs", NamedTextColor.GRAY), t("You have " + Enchants.tokens(p.tokens) + " tokens", NamedTextColor.AQUA))), c -> plugin.enchants.tokenShop(pl));
+        set(m, 16, item(Material.BREAD, t("Food", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
+                List.of(t("Box has hunger: eat to heal", NamedTextColor.GRAY))), c -> food(pl));
+        set(m, 20, item(Material.COAL_BLOCK, t("Gens", NamedTextColor.YELLOW).decorate(TextDecoration.BOLD),
+                List.of(t("Money makers for your plot", NamedTextColor.GRAY), t("Gens: " + p.gens.size() + "/" + e.maxGens(p), NamedTextColor.GRAY))), c -> gens(pl));
+        set(m, 22, item(Material.IRON_HOE, t("Guns", NamedTextColor.RED).decorate(TextDecoration.BOLD),
+                List.of(t("TrenchWar guns and bullets", NamedTextColor.GRAY))), c -> guns(pl));
+        set(m, 24, item(Material.NETHERITE_SWORD, t("Fighter kit & medical", NamedTextColor.RED).decorate(TextDecoration.BOLD),
+                List.of(t("Sword, armour, Dungeon medical supplies", NamedTextColor.GRAY))), c -> gear(pl));
+        set(m, 31, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> main(pl));
+        pl.openInventory(m.inv);
+    }
+
+    void food(Player pl) {
+        Profile p = plugin.profiles.get(pl);
+        Menu m = open(pl, 3, "Food - " + Econ.money(p.balance));
+        Object[][] food = {{11, Material.BREAD, "Bread x16", "Cheap and filling", 20.0}, {13, Material.COOKED_BEEF, "Steak x16", "Fills you up well", 50.0},
+                {15, Material.GOLDEN_CARROT, "Golden Carrots x16", "Fills you up for longest", 150.0}};
+        for (Object[] f : food) {
+            double cost = (double) f[4];
+            set(m, (int) f[0], item((Material) f[1], t((String) f[2], NamedTextColor.GOLD).decorate(TextDecoration.BOLD), List.of(t((String) f[3], NamedTextColor.GRAY), price(p, cost))), c -> {
+                if (buy(pl, p, cost)) pl.getInventory().addItem(new ItemStack((Material) f[1], 16));
+                food(pl);
+            });
+        }
+        set(m, 22, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> shop(pl));
+        pl.openInventory(m.inv);
+    }
+
+    void gens(Player pl) {
+        Profile p = plugin.profiles.get(pl);
+        Econ e = plugin.econ;
+        Menu m = open(pl, 3, "Gens - " + Econ.money(p.balance));
         for (int tier = 1; tier <= 8; tier++) {
-            int slot = 27 + tier - 1 + (tier > 4 ? 1 : 0);
+            int slot = 9 + tier;
+            if (tier > 4) slot += 1;
             int tt = tier;
             double cost = e.genCost(tier);
             boolean locked = p.rank < e.genRank(tier);
@@ -173,47 +337,25 @@ final class Menus {
                     pl.getInventory().addItem(plugin.plots.genItem(tt));
                     pl.sendMessage(t("Bought a " + Plots.GEN_NAMES[tt - 1] + " Gen! Place it on your plot: /plot", NamedTextColor.GREEN));
                 }
-                shop(pl);
+                gens(pl);
             });
         }
-        // medical supplies (they work in the Dungeon)
-        double rc = Math.max(1, e.rankCost(Math.min(e.maxRank, p.rank + 1)));
-        int ms = 19;
-        for (Medical.Kind k : Medical.Kind.values()) {
-            double cost = Math.max(60, rc * switch (k) {
-                case BANDAGE, TOURNIQUET -> 0.01;
-                case MORPHINE -> 0.02;
-                case TRANSFUSION -> 0.04;
-                case MEDKIT -> 0.05;
-            });
-            int amount = k == Medical.Kind.BANDAGE ? 4 : 1;
-            set(m, ms++, item(k.material, t(k.label + (amount > 1 ? " x" + amount : ""), NamedTextColor.RED).decorate(TextDecoration.BOLD),
-                    List.of(t(k.description, NamedTextColor.GRAY), t("For the Dungeon", NamedTextColor.DARK_GRAY), price(p, cost))), c -> {
-                if (buy(pl, p, cost)) pl.getInventory().addItem(plugin.medical.item(k, amount));
-                shop(pl);
-            });
-        }
-        // power orbs
-        double orb = Math.max(2500, e.rankCost(Math.min(e.maxRank, p.rank + 1)) * 0.35);
-        set(m, 16, item(Material.ENDER_EYE, t("Power Orb", NamedTextColor.LIGHT_PURPLE).decorate(TextDecoration.BOLD),
-                List.of(t("A random superpower: Common to Mythical", NamedTextColor.GRAY), t("Same power again = it levels up", NamedTextColor.GRAY),
-                        t("You have " + p.orbs, NamedTextColor.LIGHT_PURPLE), price(p, orb))), c -> {
-            if (buy(pl, p, orb)) {
-                p.orbs++;
-                pl.sendMessage(t("Bought a Power Orb! Open it in the Powers menu.", NamedTextColor.LIGHT_PURPLE));
-            }
-            shop(pl);
-        });
-        // guns and bullets
+        set(m, 22, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> shop(pl));
+        pl.openInventory(m.inv);
+    }
+
+    void guns(Player pl) {
+        Profile p = plugin.profiles.get(pl);
+        Menu m = open(pl, 3, "Guns - " + Econ.money(p.balance));
         for (int g = 0; g < Guns.TIERS.length; g++) {
             Guns.Tier tier = Guns.TIERS[g];
             int gg = g;
             boolean locked = p.rank < tier.rank();
             double gc = plugin.guns.gunCost(g), bc = plugin.guns.bulletCost(g);
-            set(m, 37 + g + (g > 2 ? 1 : 0) - 1 + 1, item(locked ? Material.BARRIER : tier.gun(), t(tier.name() + " Gun", tier.color()).decorate(TextDecoration.BOLD),
+            set(m, 10 + g + (g > 2 ? 1 : 0), item(locked ? Material.BARRIER : tier.gun(), t(tier.name() + " Gun", tier.color()).decorate(TextDecoration.BOLD),
                     List.of(t("Fires like a " + (plugin.guns.defs.containsKey(tier.twGun()) ? plugin.guns.defs.get(tier.twGun()).name : tier.twGun()), NamedTextColor.GRAY),
                             locked ? t("Needs Rank " + tier.rank(), NamedTextColor.RED) : price(p, gc),
-                            t("Right-click: buy gun • Shift-click: 32 bullets (" + Econ.money(bc * 32) + ")", NamedTextColor.DARK_GRAY))), c -> {
+                            t("Tap: buy gun • Shift-tap: 32 bullets (" + Econ.money(bc * 32) + ")", NamedTextColor.DARK_GRAY))), c -> {
                 if (locked) {
                     plugin.deny(pl, "The " + tier.name() + " Gun needs Rank " + tier.rank());
                     return;
@@ -225,10 +367,40 @@ final class Menus {
                     pl.getInventory().addItem(plugin.guns.bullets(gg, 32));
                     pl.sendMessage(t("Bought a " + tier.name() + " Gun (+32 bullets)! Q to load it, right-click to shoot, sneak to aim.", tier.color()));
                 }
-                shop(pl);
+                guns(pl);
             });
         }
-        set(m, 49, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> main(pl));
+        set(m, 22, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> shop(pl));
+        pl.openInventory(m.inv);
+    }
+
+    void gear(Player pl) {
+        Profile p = plugin.profiles.get(pl);
+        Econ e = plugin.econ;
+        Menu m = open(pl, 3, "Kit & medical - " + Econ.money(p.balance));
+        double sword = Math.max(500, e.rankCost(p.rank + 1) * 0.25);
+        set(m, 10, item(Material.NETHERITE_SWORD, t("Fighter kit", NamedTextColor.RED).decorate(TextDecoration.BOLD),
+                List.of(t("Sword + armour for the Battle Pit", NamedTextColor.GRAY), t("Gets better with your rank", NamedTextColor.GRAY), price(p, sword))), c -> {
+            if (buy(pl, p, sword)) plugin.giveKit(pl, p);
+            gear(pl);
+        });
+        double rc = Math.max(1, e.rankCost(Math.min(e.maxRank, p.rank + 1)));
+        int ms = 12;
+        for (Medical.Kind k : Medical.Kind.values()) {
+            double cost = Math.max(60, rc * switch (k) {
+                case BANDAGE, TOURNIQUET -> 0.01;
+                case MORPHINE -> 0.02;
+                case TRANSFUSION -> 0.04;
+                case MEDKIT -> 0.05;
+            });
+            int amount = k == Medical.Kind.BANDAGE ? 4 : 1;
+            set(m, ms++, item(k.material, t(k.label + (amount > 1 ? " x" + amount : ""), NamedTextColor.RED).decorate(TextDecoration.BOLD),
+                    List.of(t(k.description, NamedTextColor.GRAY), t("For the Dungeon", NamedTextColor.DARK_GRAY), price(p, cost))), c -> {
+                if (buy(pl, p, cost)) pl.getInventory().addItem(plugin.medical.item(k, amount));
+                gear(pl);
+            });
+        }
+        set(m, 22, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> shop(pl));
         pl.openInventory(m.inv);
     }
 
@@ -416,11 +588,11 @@ final class Menus {
         return n;
     }
 
-    private Component price(Profile p, double cost) {
+    Component price(Profile p, double cost) {
         return t("Cost: " + Econ.money(cost), p.balance >= cost ? NamedTextColor.GREEN : NamedTextColor.RED);
     }
 
-    private boolean buy(Player pl, Profile p, double cost) {
+    boolean buy(Player pl, Profile p, double cost) {
         if (!p.take(cost)) {
             plugin.deny(pl, "You need " + Econ.money(cost - p.balance) + " more.");
             return false;
@@ -461,6 +633,10 @@ final class Menus {
                 rankup(pl);
             });
         }
+        boolean reb = plugin.enchants.canRebirth(p);
+        set(m, 16, glow(item(Material.TOTEM_OF_UNDYING, t("Rebirth", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
+                List.of(t("Start over with x" + Enchants.fmt(1 + 0.5 * (p.rebirths + 1)) + " money forever", NamedTextColor.GRAY),
+                        reb ? t("You can rebirth! Tap", NamedTextColor.GREEN) : t("Needs Rank " + plugin.enchants.rebirthRank(p), NamedTextColor.RED))), reb), c -> plugin.enchants.rebirthMenu(pl));
         set(m, 22, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> main(pl));
         pl.openInventory(m.inv);
     }

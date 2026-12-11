@@ -92,12 +92,17 @@ final class Listeners implements Listener {
             }
             e.setDropItems(false);
             e.setExpToDrop(0);
-            double v = plugin.mines.value(m, b.getType()) * plugin.econ.sellMult(p) * plugin.econ.fortuneMult(p) * plugin.powers.mineMult(pl) * plugin.dgear.pickaxe(pl);
+            double v = plugin.blockPay(pl, p, m, b.getType());
             p.add(v);
             p.blocks++;
+            p.mined++;
             m.left--;
             plugin.hunger.mined(pl);
-            pl.sendActionBar(Component.text("+" + Econ.money(v), NamedTextColor.GREEN).append(Component.text("   " + Econ.money(p.balance), NamedTextColor.GRAY)));
+            double[] tok = new double[1];
+            v += plugin.enchants.afterBreak(pl, p, m, b, tok);
+            Component bar = Component.text("+" + Econ.money(v), NamedTextColor.GREEN);
+            if (tok[0] > 0) bar = bar.append(Component.text("  +" + Enchants.tokens(tok[0]) + " tokens", NamedTextColor.AQUA));
+            pl.sendActionBar(bar.append(Component.text("   " + Econ.money(p.balance), NamedTextColor.GRAY)));
             return;
         }
         int plot = Plots.plotAt(b.getX(), b.getZ());
@@ -151,6 +156,7 @@ final class Listeners implements Listener {
         if (gen.stored <= 0) return;
         double v = gen.stored;
         gen.stored = 0;
+        p.genCollects++;
         plugin.bank.income(p, v);
         plugin.plots.genLabel(plugin.world, p, gen);
         pl.playSound(pl.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.4f);
@@ -217,7 +223,7 @@ final class Listeners implements Listener {
         }
         if (plugin.isTagged(e.getItem(), "power")) {
             e.setCancelled(true);
-            plugin.powers.use(pl, (right ? 0 : 2) + (pl.isSneaking() ? 1 : 0));
+            plugin.powers.click(pl, (right ? 0 : 2) + (pl.isSneaking() ? 1 : 0));
             return;
         }
         if (plugin.guns.gunTier(e.getItem()) != null) {
@@ -279,7 +285,7 @@ final class Listeners implements Listener {
                 plugin.medical.startTreatment(pl, patient, med);
             } else if (plugin.isTagged(pl.getInventory().getItemInMainHand(), "power")) {
                 e.setCancelled(true);
-                plugin.powers.use(pl, pl.isSneaking() ? 1 : 0);
+                plugin.powers.click(pl, pl.isSneaking() ? 1 : 0);
             } else if (plugin.guns.gunTier(pl.getInventory().getItemInMainHand()) != null) {
                 e.setCancelled(true);
                 plugin.guns.trigger(pl, pl.getInventory().getItemInMainHand());
@@ -297,6 +303,8 @@ final class Listeners implements Listener {
             case "npc:rankup" -> plugin.menus.rankup(pl);
             case "npc:workers" -> plugin.menus.workers(pl);
             case "npc:plot" -> plugin.toPlot(pl);
+            case "npc:rewards" -> plugin.quests.dailyMenu(pl);
+            case "npc:pets" -> plugin.pets.menu(pl);
             case "npc:powers" -> plugin.menus.powers(pl);
             case "npc:cosmetics" -> plugin.menus.cosmetics(pl, null);
             case "npc:frostshop" -> plugin.menus.frostShop(pl);
@@ -352,7 +360,7 @@ final class Listeners implements Listener {
                 plugin.flagPvp(by, "attacked " + cloneOwner.getName() + "'s clone");
             if (by != null && plugin.canTarget(by, (LivingEntity) v)) {
                 plugin.combat(by, cloneOwner);
-                if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.use(by, by.isSneaking() ? 3 : 2);
+                if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.click(by, by.isSneaking() ? 3 : 2);
                 plugin.clones.damage(v, plugin.powers.dealing(by, (LivingEntity) v, e.getDamage()), by);
             }
             return;
@@ -362,7 +370,7 @@ final class Listeners implements Listener {
             e.setCancelled(true);
             Player by = source(damager);
             if (by == disguised) {
-                if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.use(by, by.isSneaking() ? 3 : 2);
+                if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.click(by, by.isSneaking() ? 3 : 2);
             } else if (e.getCause() != EntityDamageEvent.DamageCause.SUFFOCATION) disguised.damage(e.getDamage(), by != null ? by : damager);
             return;
         }
@@ -372,7 +380,7 @@ final class Listeners implements Listener {
                 if (e.getCause() != EntityDamageEvent.DamageCause.FIRE_TICK && e.getCause() != EntityDamageEvent.DamageCause.LIGHTNING) e.setCancelled(true);
                 return;
             }
-            if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.use(by, by.isSneaking() ? 3 : 2);
+            if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.click(by, by.isSneaking() ? 3 : 2);
             e.setDamage(plugin.powers.dealing(by, (LivingEntity) v, e.getDamage()) / plugin.golem.armor());
             plugin.golem.hit(by, e.getFinalDamage());
             return;
@@ -384,7 +392,7 @@ final class Listeners implements Listener {
                 e.setCancelled(true);
                 return;
             }
-            if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.use(by, by.isSneaking() ? 3 : 2);
+            if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.click(by, by.isSneaking() ? 3 : 2);
             e.setDamage(plugin.powers.dealing(by, (LivingEntity) v, e.getDamage()) / plugin.storm.armor());
             plugin.storm.hit(by, e.getFinalDamage());
             return;
@@ -413,7 +421,7 @@ final class Listeners implements Listener {
                     if (by != null) e.setCancelled(true);
                     return;
                 }
-                if (by != null && damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.use(by, by.isSneaking() ? 3 : 2);
+                if (by != null && damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.click(by, by.isSneaking() ? 3 : 2);
                 if (by != null && damager == by) e.setDamage(plugin.dgear.blade(by, e.getDamage()));
                 if (by != null && !plugin.bosses.isBoss(v)) e.setDamage(e.getDamage() * plugin.getConfig().getDouble("dungeon.player-damage-bonus", 1.5)); // most Box players fight with pickaxes
                 if (by != null) e.setDamage(plugin.powers.dealing(by, (LivingEntity) v, e.getDamage()) / plugin.bosses.armor(v));
@@ -479,7 +487,7 @@ final class Listeners implements Listener {
                 }
             }
             plugin.combat(attacker, victim);
-            if (damager == attacker && !plugin.hurting() && plugin.isTagged(attacker.getInventory().getItemInMainHand(), "power")) plugin.powers.use(attacker, attacker.isSneaking() ? 3 : 2);
+            if (damager == attacker && !plugin.hurting() && plugin.isTagged(attacker.getInventory().getItemInMainHand(), "power")) plugin.powers.click(attacker, attacker.isSneaking() ? 3 : 2);
             e.setDamage(plugin.powers.dealing(attacker, victim, e.getDamage()));
         } else if (!plugin.inPit(victim.getLocation()) && !(plugin.storm.alive() && plugin.storm.fighting(victim)) && !(plugin.golem.alive() && plugin.golem.entity().getLocation().distanceSquared(victim.getLocation()) < 30 * 30)) {
             e.setCancelled(true); // no stray damage outside the fighting areas
@@ -649,7 +657,7 @@ final class Listeners implements Listener {
     public void onChat(AsyncChatEvent e) {
         Profile p = plugin.profiles.get(e.getPlayer());
         int rank = p.rank;
-        Component prefix = plugin.perms.prefix(e.getPlayer()).append(plugin.cosmetics.title(p));
+        Component prefix = plugin.perms.prefix(e.getPlayer()).append(plugin.cosmetics.title(p)).append(BoxPlugin.rebirthBadge(p));
         e.renderer((src, name, msg, viewer) -> prefix.append(Component.text("[" + rank + "] ", NamedTextColor.LIGHT_PURPLE))
                 .append(name.colorIfAbsent(NamedTextColor.WHITE)).append(Component.text(": ", NamedTextColor.GRAY)).append(msg));
     }

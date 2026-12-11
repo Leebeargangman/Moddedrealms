@@ -42,6 +42,22 @@ final class Profile {
         }
     }
 
+    /** A daily or weekly quest: progress is a counter on the profile minus where it stood when the quest was given. */
+    static final class Quest {
+        final String type;
+        final boolean weekly;
+        final double target, base;
+        boolean claimed;
+
+        Quest(String type, boolean weekly, double target, double base, boolean claimed) {
+            this.type = type;
+            this.weekly = weekly;
+            this.target = target;
+            this.base = base;
+            this.claimed = claimed;
+        }
+    }
+
     static final class Worker {
         final String type; // miner | collector
         int level;
@@ -83,6 +99,26 @@ final class Profile {
     double stormDamage; // all-time damage to Wither Storms
     final List<Gen> gens = new ArrayList<>();
     final List<Worker> workers = new ArrayList<>();
+    // 1.5.0: tokens, enchants, rebirth, pets, boosters, daily rewards, quests, the guide, controls
+    double tokens, tokensEarned;
+    int rebirths;
+    final Map<String, Integer> enchants = new LinkedHashMap<>();
+    long dailyDay = -1; // the last day (epoch day) the daily reward was claimed
+    int dailyStreak;
+    long questDay = -1, questWeek = -1;
+    boolean questBonus; // today's "all three done" bonus claimed
+    final List<Quest> quests = new ArrayList<>();
+    long mined; // blocks this player broke in the mines (not workers)
+    int rankups, mobKills, cratesOpened, genCollects, powerUses, golemFights;
+    long playMinutes;
+    final Map<String, int[]> pets = new LinkedHashMap<>(); // pet id -> {level, xp}
+    String pet; // the pet out with you
+    int petEggs;
+    final Map<String, Integer> boosters = new LinkedHashMap<>(); // money | tokens | global -> how many
+    long moneyBoostUntil, tokenBoostUntil;
+    String controls; // simple | classic
+    int guide; // the new-player guide's step, -1 = done
+    int guideBase; // a counter's value when the step began
 
     Profile(UUID id) {
         this.id = id;
@@ -97,6 +133,18 @@ final class Profile {
         if (balance + 1e-6 < v) return false;
         balance -= v;
         return true;
+    }
+
+    boolean simple() {
+        return !"classic".equals(controls);
+    }
+
+    int enchant(String id) {
+        return enchants.getOrDefault(id, 0);
+    }
+
+    int boosters(String kind) {
+        return boosters.getOrDefault(kind, 0);
     }
 
     int powerLevel() {
@@ -159,6 +207,41 @@ final class Profile {
         List<String> w = new ArrayList<>();
         for (Worker x : workers) w.add(x.type + "," + x.level);
         s.set("workers", w);
+        s.set("tokens", tokens);
+        s.set("tokens-earned", tokensEarned);
+        s.set("rebirths", rebirths);
+        List<String> en = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : enchants.entrySet()) en.add(e.getKey() + "," + e.getValue());
+        s.set("enchants", en);
+        s.set("daily-day", dailyDay);
+        s.set("daily-streak", dailyStreak);
+        s.set("quest-day", questDay);
+        s.set("quest-week", questWeek);
+        s.set("quest-bonus", questBonus);
+        List<String> q = new ArrayList<>();
+        for (Quest x : quests) q.add(x.type + "," + x.weekly + "," + x.target + "," + x.base + "," + x.claimed);
+        s.set("quests", q);
+        s.set("mined", mined);
+        s.set("rankups", rankups);
+        s.set("mob-kills", mobKills);
+        s.set("crates-opened", cratesOpened);
+        s.set("gen-collects", genCollects);
+        s.set("power-uses", powerUses);
+        s.set("golem-fights", golemFights);
+        s.set("play-minutes", playMinutes);
+        List<String> pt = new ArrayList<>();
+        for (Map.Entry<String, int[]> e : pets.entrySet()) pt.add(e.getKey() + "," + e.getValue()[0] + "," + e.getValue()[1]);
+        s.set("pets", pt);
+        s.set("pet", pet);
+        s.set("pet-eggs", petEggs);
+        List<String> bo = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : boosters.entrySet()) bo.add(e.getKey() + "," + e.getValue());
+        s.set("boosters", bo);
+        s.set("money-boost-until", moneyBoostUntil);
+        s.set("token-boost-until", tokenBoostUntil);
+        s.set("controls", controls);
+        s.set("guide", guide);
+        s.set("guide-base", guideBase);
     }
 
     static Profile load(UUID id, ConfigurationSection s) {
@@ -220,6 +303,58 @@ final class Profile {
             } catch (RuntimeException ignored) {
             }
         }
+        p.tokens = s.getDouble("tokens");
+        p.tokensEarned = s.getDouble("tokens-earned");
+        p.rebirths = s.getInt("rebirths");
+        for (String line : s.getStringList("enchants")) {
+            String[] c = line.split(",");
+            try {
+                p.enchants.put(c[0], Integer.parseInt(c[1]));
+            } catch (RuntimeException ignored) {
+            }
+        }
+        p.dailyDay = s.getLong("daily-day", -1);
+        p.dailyStreak = s.getInt("daily-streak");
+        p.questDay = s.getLong("quest-day", -1);
+        p.questWeek = s.getLong("quest-week", -1);
+        p.questBonus = s.getBoolean("quest-bonus");
+        for (String line : s.getStringList("quests")) {
+            String[] c = line.split(",");
+            try {
+                p.quests.add(new Quest(c[0], Boolean.parseBoolean(c[1]), Double.parseDouble(c[2]), Double.parseDouble(c[3]), Boolean.parseBoolean(c[4])));
+            } catch (RuntimeException ignored) {
+            }
+        }
+        p.mined = s.getLong("mined");
+        p.rankups = s.getInt("rankups");
+        p.mobKills = s.getInt("mob-kills");
+        p.cratesOpened = s.getInt("crates-opened");
+        p.genCollects = s.getInt("gen-collects");
+        p.powerUses = s.getInt("power-uses");
+        p.golemFights = s.getInt("golem-fights");
+        p.playMinutes = s.getLong("play-minutes");
+        for (String line : s.getStringList("pets")) {
+            String[] c = line.split(",");
+            try {
+                p.pets.put(c[0], new int[]{Integer.parseInt(c[1]), Integer.parseInt(c[2])});
+            } catch (RuntimeException ignored) {
+            }
+        }
+        p.pet = s.getString("pet");
+        p.petEggs = s.getInt("pet-eggs");
+        for (String line : s.getStringList("boosters")) {
+            String[] c = line.split(",");
+            try {
+                p.boosters.put(c[0], Integer.parseInt(c[1]));
+            } catch (RuntimeException ignored) {
+            }
+        }
+        p.moneyBoostUntil = s.getLong("money-boost-until");
+        p.tokenBoostUntil = s.getLong("token-boost-until");
+        // Players from before 1.5.0 learned the old controls and the game without the guide.
+        p.controls = s.getString("controls", p.welcomed ? "classic" : null);
+        p.guide = s.contains("guide") ? s.getInt("guide") : p.welcomed ? -1 : 0;
+        p.guideBase = s.getInt("guide-base");
         return p;
     }
 }

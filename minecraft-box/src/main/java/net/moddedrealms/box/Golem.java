@@ -220,7 +220,10 @@ final class Golem {
                 Profile pr = plugin.profiles.get(p);
                 double pay = plugin.econ.rankCost(Math.min(plugin.econ.maxRank, pr.rank + 1)) * (0.15 + 0.6 * share);
                 pr.add(pay);
-                StringBuilder extra = new StringBuilder();
+                pr.golemFights++;
+                double tok = Math.round((30 + 120 * share) * plugin.events.tokens(pr));
+                plugin.events.addTokens(pr, tok);
+                StringBuilder extra = new StringBuilder(" + " + (long) tok + " tokens");
                 if (i == 0 || (share >= 0.05 && ThreadLocalRandom.current().nextDouble() < 0.3)) {
                     pr.orbs++;
                     extra.append(" + a Power Orb");

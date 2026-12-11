@@ -54,8 +54,9 @@ final class Econ {
         return rankBase * Math.pow(rankGrowth, toRank - 2);
     }
 
+    /** Rank bonus times the rebirth bonus (x1.5, x2, x2.5... forever). */
     double sellMult(Profile p) {
-        return 1 + rankSellBonus * (p.rank - 1);
+        return (1 + rankSellBonus * (p.rank - 1)) * (1 + 0.5 * p.rebirths);
     }
 
     double blockValue(int mine) {

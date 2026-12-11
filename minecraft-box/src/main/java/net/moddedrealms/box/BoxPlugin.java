@@ -73,6 +73,11 @@ public final class BoxPlugin extends JavaPlugin {
     Rifts rifts;
     DGear dgear;
     WitherStorm storm;
+    Quests quests;
+    Enchants enchants;
+    Pets pets;
+    Events events;
+    private int boardTurn;
     NamespacedKey dmobKey;
     AntiCheat antiCheat;
     Perms perms;
@@ -116,6 +121,10 @@ public final class BoxPlugin extends JavaPlugin {
         rifts = new Rifts(this);
         dgear = new DGear(this);
         storm = new WitherStorm(this);
+        quests = new Quests(this);
+        enchants = new Enchants(this);
+        pets = new Pets(this);
+        events = new Events(this);
         antiCheat = new AntiCheat(this);
         perms = new Perms(this);
         world = Bukkit.getWorld("box");
@@ -177,7 +186,11 @@ public final class BoxPlugin extends JavaPlugin {
             bank.second(ticks / 20);
             hunger.second();
             for (Player p : dungeon.world.getPlayers()) dgear.second(p);
+            events.second();
+            enchants.second();
+            quests.guideTick(ticks / 20);
         }, 40, 20);
+        Bukkit.getScheduler().runTaskTimer(this, quests::minute, 1200, 1200);
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             ticks++;
             ballistics.tick();
@@ -190,6 +203,7 @@ public final class BoxPlugin extends JavaPlugin {
             if (ticks % 100 == 0) models.refreshBedrock();
             powers.tick(ticks);
             clones.tick();
+            pets.tick(ticks);
             if (ticks % 2 == 0) cosmetics.tick(ticks / 2);
         }, 1, 1);
         Bukkit.getScheduler().runTaskTimer(this, train::keepCarts, 40, 100);
@@ -202,7 +216,13 @@ public final class BoxPlugin extends JavaPlugin {
         }, 600, 600);
         Bukkit.getScheduler().runTaskTimer(this, this::boards, 20, 20);
         Bukkit.getScheduler().runTaskTimer(this, () -> {
-            spawn.updateLeaderboard(profiles.top(10));
+            // the big board takes turns: richest, most rebirths, most tokens
+            switch (boardTurn++ % 3) {
+                case 0 -> spawn.updateLeaderboard(profiles.top(10));
+                case 1 -> spawn.updateBoard("MOST REBIRTHS", NamedTextColor.GOLD, profiles.topBy(x -> x.rebirths * 1000.0 + x.rank, 10),
+                        x -> "✪" + x.rebirths + " • Rank " + x.rank);
+                default -> spawn.updateBoard("MOST TOKENS", NamedTextColor.AQUA, profiles.topBy(x -> x.tokensEarned, 10), x -> Enchants.tokens(x.tokensEarned) + " tokens");
+            }
             spawn.updateStormBoard(profiles.stormTop(10));
         }, 40, 200);
         Bukkit.getScheduler().runTaskTimer(this, profiles::save, 1200, 1200);
@@ -217,6 +237,7 @@ public final class BoxPlugin extends JavaPlugin {
             pr.lastSeen = now;
             plots.ownerOffline(world, pr);
         }
+        if (pets != null) pets.shutdown();
         if (storm != null) storm.shutdown();
         if (vehicles != null) vehicles.shutdown();
         if (rifts != null) rifts.shutdown();
@@ -242,6 +263,8 @@ public final class BoxPlugin extends JavaPlugin {
         plots.ownerOnline(world, p);
         if (fresh) {
             p.welcomed = true;
+            p.controls = "simple";
+            quests.startGuide(p, 0);
             p.workers.add(new Profile.Worker("miner", 1));
             plots.respawnWorkers(world, p);
             pl.getInventory().clear();
@@ -266,6 +289,10 @@ public final class BoxPlugin extends JavaPlugin {
         machines.online(pl, p);
         models.joined(pl);
         bank.joined(pl);
+        quests.refresh(p);
+        if (p.pet != null) Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (pl.isOnline()) pets.spawn(pl);
+        }, 20);
         if (p.power == null) Bukkit.getScheduler().runTaskLater(this, () -> {
             if (!pl.isOnline()) return;
             pl.sendMessage(Component.text("Here's your first superpower - a free Power Orb!", NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD));
@@ -277,15 +304,19 @@ public final class BoxPlugin extends JavaPlugin {
                     Component.text("Mine the cubes to get rich!", NamedTextColor.YELLOW)));
             Bukkit.getScheduler().runTaskLater(this, () -> {
                 pl.sendMessage(Component.text("Welcome to BOX!", NamedTextColor.GOLD, TextDecoration.BOLD));
-                pl.sendMessage(Component.text("⛏ Mine #1 is free: every block you break is money.", NamedTextColor.YELLOW));
-                pl.sendMessage(Component.text("★ Rank up to unlock bigger mines (Rank Up NPC or /rankup).", NamedTextColor.LIGHT_PURPLE));
-                pl.sendMessage(Component.text("⚒ You got a free Miner and a Coal Gen: /plot to see them.", NamedTextColor.GREEN));
-                pl.sendMessage(Component.text("⚒ Fight the Ore Golem in the middle when it wakes up; PvP is in the Battle Pit.", NamedTextColor.RED));
-                pl.sendMessage(Component.text("✦ You get a superpower in a moment: hold slot 8 and click to use it!", NamedTextColor.LIGHT_PURPLE));
+                pl.sendMessage(Component.text("⛏ Every block you mine is money. Follow the guide at the top of your screen!", NamedTextColor.YELLOW));
+                pl.sendMessage(Component.text("★ Everything is in the menu: the nether star in your last slot (or /box).", NamedTextColor.LIGHT_PURPLE));
             }, 30);
         } else {
             pl.showTitle(Title.title(Component.text("BOX", NamedTextColor.GOLD, TextDecoration.BOLD),
                     Component.text("Rank " + p.rank + " • " + Econ.money(p.balance), NamedTextColor.YELLOW)));
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                if (!pl.isOnline()) return;
+                if (quests.dailyReady(p)) pl.sendMessage(Component.text("🎁 Your daily reward is ready (day " + quests.nextDay(p) + ")! Tap the Rewards NPC or type /daily",
+                        NamedTextColor.GOLD));
+                int c = quests.claimable(p);
+                if (c > 0) pl.sendMessage(Component.text("✔ " + c + " quest reward" + (c == 1 ? "" : "s") + " to claim: /quests", NamedTextColor.GREEN));
+            }, 60);
         }
     }
 
@@ -303,14 +334,25 @@ public final class BoxPlugin extends JavaPlugin {
         vehicles.quit(pl);
         machines.offline(p);
         cosmetics.quit(pl);
+        pets.despawn(pl);
+        quests.quit(pl);
         perms.forget(pl);
     }
 
     void listName(Player pl) {
         Profile p = profiles.get(pl);
         pl.playerListName(perms.prefix(pl).append(p.pvp ? Component.text("⚔ ", NamedTextColor.RED) : Component.empty()).append(cosmetics.title(p))
-                .append(Component.text("[" + p.rank + "] ", NamedTextColor.LIGHT_PURPLE))
+                .append(rebirthBadge(p)).append(Component.text("[" + p.rank + "] ", NamedTextColor.LIGHT_PURPLE))
                 .append(Component.text(pl.getName(), NamedTextColor.WHITE)));
+    }
+
+    static Component rebirthBadge(Profile p) {
+        return p.rebirths > 0 ? Component.text("✪" + p.rebirths + " ", NamedTextColor.GOLD) : Component.empty();
+    }
+
+    /** What one mine block pays this player right now: rank, fortune, rebirths, powers, gear, pet, boosters, events. */
+    double blockPay(Player pl, Profile p, Mines.Mine m, Material type) {
+        return mines.value(m, type) * econ.sellMult(p) * econ.fortuneMult(p) * powers.mineMult(pl) * dgear.pickaxe(pl) * events.money(pl) * events.lucky(m);
     }
 
     // ---------------------------------------------------------------- who can hit whom
@@ -455,12 +497,15 @@ public final class BoxPlugin extends JavaPlugin {
 
     void givePickaxe(Player pl) {
         Profile p = profiles.get(pl);
-        Material type = p.rank >= 16 ? Material.NETHERITE_PICKAXE : p.rank >= 6 ? Material.DIAMOND_PICKAXE : Material.IRON_PICKAXE;
+        Material type = p.rank >= 16 || p.rebirths >= 3 ? Material.NETHERITE_PICKAXE : p.rank >= 6 || p.rebirths >= 1 ? Material.DIAMOND_PICKAXE : Material.IRON_PICKAXE;
         ItemStack pick = new ItemStack(type);
         pick.editMeta(m -> {
             m.displayName(Component.text("Box Pickaxe", NamedTextColor.AQUA, TextDecoration.BOLD).decoration(TextDecoration.ITALIC, false));
-            m.lore(List.of(Component.text("Efficiency " + p.eff + " • Fortune +" + p.fortune * 20 + "%", NamedTextColor.GRAY)
-                    .decoration(TextDecoration.ITALIC, false)));
+            List<Component> lore = new ArrayList<>();
+            lore.add(Component.text("Efficiency " + p.eff + " • Fortune +" + p.fortune * 20 + "%", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false));
+            lore.addAll(enchants.pickaxeLore(p));
+            lore.add(Component.text("Enchant it with tokens: /enchants", NamedTextColor.DARK_GRAY).decoration(TextDecoration.ITALIC, false));
+            m.lore(lore);
             m.addEnchant(Enchantment.EFFICIENCY, p.eff, true);
             m.setUnbreakable(true);
             m.getPersistentDataContainer().set(pickKey, PersistentDataType.STRING, "pickaxe");
@@ -480,7 +525,7 @@ public final class BoxPlugin extends JavaPlugin {
         ItemStack star = new ItemStack(Material.NETHER_STAR);
         star.editMeta(m -> {
             m.displayName(Component.text("Box Menu", NamedTextColor.GOLD, TextDecoration.BOLD).decoration(TextDecoration.ITALIC, false));
-            m.lore(List.of(Component.text("Right-click: shop, rank up, workers, plot", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false)));
+            m.lore(List.of(Component.text("Tap: everything - shop, rewards, pets, travel...", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false)));
             m.getPersistentDataContainer().set(pickKey, PersistentDataType.STRING, "menu");
         });
         ItemStack old = pl.getInventory().getItem(8);
@@ -514,6 +559,7 @@ public final class BoxPlugin extends JavaPlugin {
     void doRankup(Player pl, Profile p) {
         if (!p.take(econ.rankCost(p.rank + 1))) return;
         p.rank++;
+        p.rankups++;
         plots.refreshPatch(world, p);
         givePickaxe(pl);
         listName(pl);
@@ -526,6 +572,8 @@ public final class BoxPlugin extends JavaPlugin {
         if (p.rank == Train.RANK)
             Bukkit.broadcast(Component.text(pl.getName() + " can now ride the train to Frostpeak!", NamedTextColor.AQUA, TextDecoration.BOLD));
         if (p.rank == 3) pl.sendMessage(Component.text("You can hire your first Clone now: Workers menu!", NamedTextColor.AQUA));
+        if (p.rank == enchants.rebirthRank(p))
+            pl.sendMessage(Component.text("✪ You can REBIRTH now: start over with a permanent money boost. Rank Up menu!", NamedTextColor.GOLD, TextDecoration.BOLD));
     }
 
     void deny(Player pl, String why) {
@@ -549,7 +597,12 @@ public final class BoxPlugin extends JavaPlugin {
     }
 
     void toHub(Player pl) {
-        pl.sendPluginMessage(this, CHANNEL, "go hub".getBytes(StandardCharsets.UTF_8));
+        toServer(pl, "hub");
+    }
+
+    /** Ask the proxy to send this player to another server (velocity-network's "go"). */
+    void toServer(Player pl, String server) {
+        pl.sendPluginMessage(this, CHANNEL, ("go " + server).getBytes(StandardCharsets.UTF_8));
     }
 
     // ---------------------------------------------------------------- sidebar
@@ -570,25 +623,31 @@ public final class BoxPlugin extends JavaPlugin {
                 o.numberFormat(NumberFormat.blank());
             }
             String next = p.rank >= econ.maxRank ? "MAX" : Econ.money(econ.rankCost(p.rank + 1));
-            Component[] lines = {
-                    Component.text(" "),
-                    Component.text("Money ", NamedTextColor.GRAY).append(Component.text(Econ.money(p.balance), NamedTextColor.GREEN)),
-                    Component.text("Bank ", NamedTextColor.GRAY).append(Component.text(Econ.money(p.bank), NamedTextColor.GOLD)),
-                    Component.text("Rank ", NamedTextColor.GRAY).append(Component.text(p.rank, NamedTextColor.LIGHT_PURPLE)),
-                    Component.text("Next ", NamedTextColor.GRAY).append(Component.text(next, NamedTextColor.YELLOW)),
-                    Component.text("  "),
-                    Component.text("Gens ", NamedTextColor.GRAY).append(Component.text(p.gens.size() + "/" + econ.maxGens(p), NamedTextColor.WHITE)),
-                    Component.text("Miners ", NamedTextColor.GRAY).append(Component.text(p.count("miner") + "/" + econ.maxMiners(p), NamedTextColor.WHITE)),
-                    Component.text("   "),
-                    Component.text("Power ", NamedTextColor.GRAY).append(p.power == null ? Component.text("none", NamedTextColor.DARK_GRAY)
-                            : Component.text(Power.byId(p.power).label, Power.byId(p.power).color)),
-                    Component.text("Clones ", NamedTextColor.GRAY).append(Component.text(clones.count(pl) + "/" + clones.max(p), NamedTextColor.AQUA)),
-                    Component.text("Golem ", NamedTextColor.GRAY).append(Component.text(golemLine, golem.alive() ? NamedTextColor.RED : NamedTextColor.GOLD)),
-                    Component.text("Storm ", NamedTextColor.GRAY).append(Component.text(storm.sidebar(), storm.alive() ? NamedTextColor.DARK_PURPLE : NamedTextColor.LIGHT_PURPLE)),
-                    Component.text("PvP ", NamedTextColor.GRAY).append(p.pvp ? Component.text("ON ⚔", NamedTextColor.RED) : Component.text("off (/pvp)", NamedTextColor.DARK_GRAY)),
-                    Component.text("Online ", NamedTextColor.GRAY).append(Component.text(Bukkit.getOnlinePlayers().size(), NamedTextColor.WHITE)),
-                    Component.text("/hub for more games", NamedTextColor.DARK_GRAY),
-            };
+            // short on purpose: phones have small screens; everything else is in the menu
+            List<Component> l = new ArrayList<>();
+            l.add(Component.text(" "));
+            l.add(Component.text("Money ", NamedTextColor.GRAY).append(Component.text(Econ.money(p.balance), NamedTextColor.GREEN)));
+            l.add(Component.text("Tokens ", NamedTextColor.GRAY).append(Component.text(Enchants.tokens(p.tokens), NamedTextColor.AQUA)));
+            if (p.bank > 0) l.add(Component.text("Bank ", NamedTextColor.GRAY).append(Component.text(Econ.money(p.bank), NamedTextColor.GOLD)));
+            l.add(Component.text("Rank ", NamedTextColor.GRAY).append(Component.text(p.rank, NamedTextColor.LIGHT_PURPLE))
+                    .append(p.rebirths > 0 ? Component.text("  ✪" + p.rebirths, NamedTextColor.GOLD) : Component.empty()));
+            l.add(Component.text("Next ", NamedTextColor.GRAY).append(Component.text(next, NamedTextColor.YELLOW)));
+            l.add(Component.text("  "));
+            l.add(Component.text("Event ", NamedTextColor.GRAY).append(Component.text(events.sidebar(), events.event != null ? events.event.color : NamedTextColor.WHITE)));
+            l.add(Component.text("Golem ", NamedTextColor.GRAY).append(Component.text(golemLine, golem.alive() ? NamedTextColor.RED : NamedTextColor.GOLD)));
+            l.add(Component.text("Storm ", NamedTextColor.GRAY).append(Component.text(storm.sidebar(), storm.alive() ? NamedTextColor.DARK_PURPLE : NamedTextColor.LIGHT_PURPLE)));
+            long now = System.currentTimeMillis();
+            if (now < p.moneyBoostUntil) l.add(Component.text("⚡ 2x money ", NamedTextColor.GREEN).append(Component.text(Events.mins(p.moneyBoostUntil), NamedTextColor.WHITE)));
+            if (now < p.tokenBoostUntil) l.add(Component.text("⚡ 2x tokens ", NamedTextColor.AQUA).append(Component.text(Events.mins(p.tokenBoostUntil), NamedTextColor.WHITE)));
+            if (p.pvp) l.add(Component.text("PvP ON ⚔", NamedTextColor.RED));
+            l.add(Component.text("   "));
+            if (quests.dailyReady(p)) l.add(Component.text("🎁 Daily reward: /daily", NamedTextColor.GOLD));
+            l.add(Component.text("Online ", NamedTextColor.GRAY).append(Component.text(Bukkit.getOnlinePlayers().size(), NamedTextColor.WHITE)));
+            Component[] lines = l.toArray(new Component[0]);
+            for (int i = lines.length; i < 16; i++) {
+                var gone = o.getScore("l" + i);
+                if (gone.isScoreSet()) gone.resetScore();
+            }
             for (int i = 0; i < lines.length; i++) {
                 var s = o.getScore("l" + i);
                 s.setScore(lines.length - i);
@@ -641,6 +700,16 @@ public final class BoxPlugin extends JavaPlugin {
                 return dungeon.command(sender, args);
             }
             case "cosmetics" -> menus.cosmetics(pl, null);
+            case "daily" -> quests.dailyMenu(pl);
+            case "quests" -> quests.questMenu(pl);
+            case "enchants" -> enchants.menu(pl);
+            case "rebirth" -> enchants.rebirthMenu(pl);
+            case "pets" -> pets.menu(pl);
+            case "boosters" -> menus.boosters(pl);
+            case "thanks" -> events.thanks(pl);
+            case "travel" -> menus.travel(pl);
+            case "settings" -> menus.settings(pl);
+            case "tokens" -> pl.sendMessage(Component.text("You have " + Enchants.tokens(p.tokens) + " tokens. Spend them in /enchants and the Token Shop.", NamedTextColor.AQUA));
             case "plot" -> toPlot(pl);
             case "spawn" -> toSpawn(pl);
             case "bal" -> {
@@ -695,7 +764,9 @@ public final class BoxPlugin extends JavaPlugin {
 
     private boolean admin(CommandSender s, String[] a) {
         if (a.length == 0) {
-            s.sendMessage("/boxadmin give <player> <amount> | setrank <player> <rank> | orbs <player> <n> | power <player> <power> | golem | storm | resetmines | rebuild | reload | save");
+            s.sendMessage("/boxadmin give <player> <amount> | setrank <player> <rank> | orbs <player> <n> | power <player> <power> | tokens <player> <n> | eggs <player> <n> "
+                    + "| booster <player> <money|tokens|global> <n> | rebirths <player> <n> | event <money_rush|token_storm|key_all|lucky_mine> | guide <player> <step|-1> "
+                    + "| golem | storm | resetmines | rebuild | reload | save");
             return true;
         }
         switch (a[0].toLowerCase()) {
@@ -735,6 +806,43 @@ public final class BoxPlugin extends JavaPlugin {
                     powers.resetCooldowns(pl);
                 } else p.power = pw.name();
                 s.sendMessage(p.name + " now has " + pw.label);
+            }
+            case "tokens", "eggs", "rebirths", "guide" -> {
+                Profile p = a.length > 2 ? profiles.byName(a[1]) : null;
+                if (p == null) {
+                    s.sendMessage("Unknown player.");
+                    return true;
+                }
+                int n = (int) parse(a[2]);
+                switch (a[0].toLowerCase()) {
+                    case "tokens" -> events.addTokens(p, n);
+                    case "eggs" -> p.petEggs += n;
+                    case "rebirths" -> p.rebirths = Math.max(0, n);
+                    default -> quests.startGuide(p, n);
+                }
+                Player pl = Bukkit.getPlayer(p.id);
+                if (pl != null) {
+                    givePickaxe(pl);
+                    listName(pl);
+                }
+                s.sendMessage(p.name + ": " + Enchants.tokens(p.tokens) + " tokens, " + p.petEggs + " pet eggs, " + p.rebirths + " rebirths, guide step " + p.guide);
+            }
+            case "booster" -> {
+                Profile p = a.length > 3 ? profiles.byName(a[1]) : null;
+                if (p == null || !List.of("money", "tokens", "global").contains(a[2])) {
+                    s.sendMessage("/boxadmin booster <player> <money|tokens|global> <n>");
+                    return true;
+                }
+                events.giveBooster(p, a[2], (int) parse(a[3]));
+                s.sendMessage(p.name + " has " + p.boosters(a[2]) + " " + a[2] + " boosters");
+            }
+            case "event" -> {
+                try {
+                    events.start(Events.Kind.valueOf(a.length > 1 ? a[1].toUpperCase() : "MONEY_RUSH"));
+                    s.sendMessage("Event started.");
+                } catch (IllegalArgumentException e) {
+                    s.sendMessage("/boxadmin event <money_rush|token_storm|key_all|lucky_mine>");
+                }
             }
             case "storm" -> {
                 storm.spawnNow();

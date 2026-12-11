@@ -533,6 +533,7 @@ final class Dungeon {
         Player killer = e.getEntity().getKiller();
         if (killer == null) return;
         Profile p = plugin.profiles.get(killer);
+        p.mobKills++;
         double pay = Math.max(50, plugin.econ.rankCost(Math.min(plugin.econ.maxRank, p.rank + 1)) * 0.012 * (1 + level));
         p.add(pay);
         killer.sendActionBar(Component.text("+" + Econ.money(pay), NamedTextColor.GREEN));

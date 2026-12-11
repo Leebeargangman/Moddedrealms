@@ -4,6 +4,7 @@ import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.audience.Audience;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
+import org.bukkit.Material;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Mannequin;
@@ -16,6 +17,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
@@ -24,6 +26,8 @@ import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerAnimationEvent;
+import org.bukkit.event.player.PlayerAnimationType;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
@@ -50,6 +54,22 @@ final class Listeners implements Listener {
         return p.getGameMode() == GameMode.CREATIVE && p.hasPermission("minigames.admin") && plugin.manager().matchOf(p) == null;
     }
 
+    /** The Sky Islands match this player is fighting in right now (alive, playing), or null. */
+    private SkyIslands sky(Player p) {
+        Match m = plugin.manager().matchOf(p);
+        if (m instanceof SkyIslands s && s.state == Match.State.PLAYING) {
+            Participant pa = s.of(p);
+            if (pa != null && pa.alive) return s;
+        }
+        return null;
+    }
+
+    private SkyIslands skyOfEntity(Entity e) {
+        if (e == null) return null;
+        for (Match m : plugin.manager().matches()) if (m instanceof SkyIslands s && s.ofEntity(e) != null) return s;
+        return null;
+    }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         e.joinMessage(null);
@@ -68,11 +88,15 @@ final class Listeners implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
+        SkyIslands s = sky(e.getPlayer());
+        if (s != null && s.inArena(e.getBlock().getLocation()) && e.getBlock().getType() != Material.BARRIER) return;
         if (!staffBuilding(e.getPlayer())) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent e) {
+        SkyIslands s = sky(e.getPlayer());
+        if (s != null && s.inArena(e.getBlock().getLocation())) return;
         if (!staffBuilding(e.getPlayer())) e.setCancelled(true);
     }
 
@@ -96,6 +120,10 @@ final class Listeners implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onDamage(EntityDamageEvent e) {
         Entity v = e.getEntity();
+        if (v instanceof Player || v instanceof Mannequin) {
+            SkyIslands s = skyOfEntity(v);
+            if (s != null && s.handleDamage(e)) return; // Sky Islands has real PvP
+        }
         // Nothing takes damage the normal way: games decide who's out.
         if (v instanceof Player || v instanceof Mannequin) e.setCancelled(true);
         if (v instanceof Player p && e.getCause() == EntityDamageEvent.DamageCause.VOID && plugin.manager().matchOf(p) == null) {
@@ -107,6 +135,7 @@ final class Listeners implements Listener {
     public void onHit(EntityDamageByEntityEvent e) {
         // Staff building may knock down item frames and armour stands (not players, bots or NPCs).
         if (e.getDamager() instanceof Player b && staffBuilding(b) && !(e.getEntity() instanceof Player) && !(e.getEntity() instanceof Mannequin)) return;
+        if (skyOfEntity(e.getEntity()) != null) return; // decided in onDamage
         e.setCancelled(true);
         if (!(e.getDamager() instanceof Player attacker)) return;
         Match m = plugin.manager().matchOf(attacker);
@@ -121,6 +150,7 @@ final class Listeners implements Listener {
     public void onProjectileHit(ProjectileHitEvent e) {
         Projectile proj = e.getEntity();
         Entity hit = e.getHitEntity();
+        if (hit != null && skyOfEntity(hit) != null) return;
         for (Match m : plugin.manager().matches()) {
             if (!(m instanceof Murder mm)) continue;
             Participant v = mm.ofEntity(hit);
@@ -140,6 +170,7 @@ final class Listeners implements Listener {
     @EventHandler
     public void onShoot(EntityShootBowEvent e) {
         if (!(e.getEntity() instanceof Player p)) return;
+        if (sky(p) != null) return;
         Match m = plugin.manager().matchOf(p);
         if (!(m instanceof Murder mm) || mm.state != Match.State.PLAYING) {
             e.setCancelled(true);
@@ -157,6 +188,7 @@ final class Listeners implements Listener {
 
     @EventHandler
     public void onPickup(EntityPickupItemEvent e) {
+        if (e.getEntity() instanceof Player sp && sky(sp) != null) return;
         e.setCancelled(true);
         if (!(e.getEntity() instanceof Player p)) return;
         Item item = e.getItem();
@@ -175,6 +207,7 @@ final class Listeners implements Listener {
 
     @EventHandler
     public void onDrop(PlayerDropItemEvent e) {
+        if (sky(e.getPlayer()) != null && Items.id(e.getItemDrop().getItemStack()) == null) return;
         if (!staffBuilding(e.getPlayer())) e.setCancelled(true);
     }
 
@@ -198,12 +231,21 @@ final class Listeners implements Listener {
             }
             return;
         }
+        if (e.getInventory().getHolder() instanceof HideSeek.PropMenu) {
+            e.setCancelled(true);
+            ItemStack it = e.getCurrentItem();
+            if (it == null || !it.hasItemMeta()) return;
+            String id = it.getItemMeta().getPersistentDataContainer().get(plugin.itemKey, PersistentDataType.STRING);
+            if (plugin.manager().matchOf(p) instanceof HideSeek hs) hs.menuClick(p, id);
+            return;
+        }
+        if (sky(p) != null && Items.id(e.getCurrentItem()) == null && Items.id(e.getCursor()) == null) return;
         if (!staffBuilding(p)) e.setCancelled(true);
     }
 
     @EventHandler
     public void onDrag(InventoryDragEvent e) {
-        if (e.getWhoClicked() instanceof Player p && !staffBuilding(p)) e.setCancelled(true);
+        if (e.getWhoClicked() instanceof Player p && !staffBuilding(p) && sky(p) == null) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -216,6 +258,30 @@ final class Listeners implements Listener {
         if (a == Action.PHYSICAL) {
             e.setCancelled(true);
             return;
+        }
+        Match game = plugin.manager().matchOf(p);
+        if (game instanceof HideSeek hs && hs.state == Match.State.PLAYING) {
+            Participant pa = hs.of(p);
+            if (hs.hider(pa) && !"leave".equals(id)) {
+                if ("disguise".equals(id) && right) {
+                    e.setCancelled(true);
+                    hs.openMenu(p);
+                    return;
+                }
+                if (a == Action.RIGHT_CLICK_BLOCK) {
+                    e.setCancelled(true);
+                    hs.copy(pa, e.getClickedBlock());
+                    return;
+                }
+            }
+        }
+        SkyIslands fight = sky(p);
+        if (fight != null) {
+            if ("leave".equals(id) && right) {
+                e.setCancelled(true);
+                if (fight.confirmLeave(p)) plugin.manager().leave(p, false, true);
+            }
+            return; // chests, blocks, bows, apples: all normal in a fight
         }
         if (!staffBuilding(p) && a == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null && e.getClickedBlock().getType().isInteractable()) {
             e.setCancelled(true);
@@ -256,6 +322,22 @@ final class Listeners implements Listener {
             default -> {
             }
         }
+    }
+
+    /** A swing (a tap on a phone, a click, a hit): seekers in Hide and Seek hit whatever they're looking at. */
+    @EventHandler
+    public void onSwing(PlayerAnimationEvent e) {
+        if (e.getAnimationType() != PlayerAnimationType.ARM_SWING) return;
+        if (plugin.manager().matchOf(e.getPlayer()) instanceof HideSeek hs) {
+            Participant pa = hs.of(e.getPlayer());
+            if (pa != null) hs.swing(pa);
+        }
+    }
+
+    /** Disguise blocks never land and turn into real blocks. */
+    @EventHandler
+    public void onChangeBlock(EntityChangeBlockEvent e) {
+        if (e.getEntity() instanceof org.bukkit.entity.FallingBlock fb && fb.getPersistentDataContainer().has(plugin.corpseKey)) e.setCancelled(true);
     }
 
     @EventHandler

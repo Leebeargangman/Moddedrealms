@@ -74,6 +74,8 @@ final class Maps {
         return switch (t) {
             case TNTRUN -> new int[] {-TntRun.RADIUS - 6, TntRun.DEATH - 4, -TntRun.RADIUS - 6};
             case MURDER -> new int[] {-4, -2, -4};
+            case HIDE -> new int[] {-2, -2, -2};
+            case SKY -> new int[] {-SkyIslands.BOUND, SkyIslands.DEATH - 2, -SkyIslands.BOUND};
         };
     }
 
@@ -81,6 +83,8 @@ final class Maps {
         return switch (t) {
             case TNTRUN -> new int[] {2 * TntRun.RADIUS + 13, TntRun.LAYERS[0] + 14 - (TntRun.DEATH - 4) + 1, 2 * TntRun.RADIUS + 13};
             case MURDER -> new int[] {Mansion.W + 8, 13, Mansion.H + 8};
+            case HIDE -> new int[] {HideSeek.SIZE + 4, 12, HideSeek.SIZE + 4};
+            case SKY -> new int[] {2 * SkyIslands.BOUND + 1, SkyIslands.LOBBY + 3 - (SkyIslands.DEATH - 2) + 1, 2 * SkyIslands.BOUND + 1};
         };
     }
 
@@ -160,7 +164,7 @@ final class Maps {
         saved.put(t, s);
         complete.put(t, blocks.size() >= sz[0] * sz[1] * sz[2]);
         if (t == GameType.TNTRUN) indexFloors(blocks);
-        else nav = navOf(blocks);
+        else if (t == GameType.MURDER) nav = navOf(blocks);
     }
 
     private static List<BlockState> blocks(Structure s) {
@@ -307,6 +311,16 @@ final class Maps {
             }
             return null;
         }
+        if (t == GameType.HIDE) {
+            int floor = 0, y = -offset(t)[1];
+            for (BlockState b : blocks) if (b.getY() == y && b.getType().isSolid()) floor++;
+            return floor < 200 ? "there are only " + floor + " floor blocks at y " + t.origin(plugin, TEMPLATE).getBlockY() + " (the ground everyone walks on)." : null;
+        }
+        if (t == GameType.SKY) {
+            int chests = 0;
+            for (BlockState b : blocks) if (b.getType() == Material.CHEST) chests++;
+            return chests == 0 ? "there are no chests: put at least one on every island." : null;
+        }
         int cells = navOf(blocks).cells();
         if (cells < 60) {
             return "bots would only have " + cells + " blocks of floor to walk on. Keep the floor at y "
@@ -377,13 +391,19 @@ final class Maps {
         GameType t = GameType.parse(what);
         if (t == null) {
             tell(p, "You're editing the hub itself: what you build is live straight away. Move the NPCs, signs and spawn with "
-                    + "/mg map set <spawn|tntrun|murder|back|title|top> where you stand. /mg map done when you're finished.");
+                    + "/mg map set <spawn|tntrun|murder|hide|sky|back|title|top> where you stand. /mg map done when you're finished.");
             return;
         }
         int oy = t.origin(plugin, TEMPLATE).getBlockY();
         tell(p, "You're in the spare copy of the " + t.title + " map: no games run here, so build freely. "
                 + "/mg map save puts it in every arena, /mg map discard throws your changes away, /mg map done takes you back.");
-        if (t == GameType.TNTRUN) {
+        if (t == GameType.HIDE) {
+            tell(p, "The village floor is at y " + oy + ": bots walk where there's a solid block there with two free blocks above. "
+                    + "Hiders can copy any whole block (barrels, hay, pumpkins...), so props make good hiding spots. Keep the outer wall closed.");
+        } else if (t == GameType.SKY) {
+            tell(p, "Islands sit at y " + oy + " round the middle; players start at the 8 spawn spots on the ring (keep an island there). "
+                    + "Every chest in the map is filled with loot each match (middle ones better). Anyone below y " + (oy + SkyIslands.DEATH) + " is out.");
+        } else if (t == GameType.TNTRUN) {
             StringBuilder ys = new StringBuilder();
             for (int i = 0; i < TntRun.LAYERS.length; i++) ys.append(i == 0 ? "" : ", ").append(oy + TntRun.LAYERS[i]);
             tell(p, "The floors are sand, red sand, gravel or white concrete powder (TNT under it) at y " + ys
@@ -401,6 +421,8 @@ final class Maps {
         if (t == null) return plugin.hub().spawn();
         Location o = t.origin(plugin, TEMPLATE);
         if (t == GameType.TNTRUN) return o.clone().add(0.5, TntRun.LAYERS[0] + 1, 0.5);
+        if (t == GameType.HIDE) return o.clone().add(20.5, 1, 24.5);
+        if (t == GameType.SKY) return o.clone().add(0.5, 4, 0.5);
         int[] c = nav.spotNear(22, 13);
         return Mansion.center(o, c[0], c[1]);
     }

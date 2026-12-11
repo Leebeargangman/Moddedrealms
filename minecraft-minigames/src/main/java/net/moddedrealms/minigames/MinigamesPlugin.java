@@ -16,7 +16,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
- * Minigames server: a hub with TNT Run and Murder Mystery. Real players queue from the hub; when there aren't
+ * Minigames server: a hub with TNT Run, Murder Mystery, Hide and Seek and Sky Islands. Real players queue from the hub; when there aren't
  * enough of them, bots (mannequins that move, fight and chat like players, tagged [BOT]) fill the empty spots.
  */
 public final class MinigamesPlugin extends JavaPlugin {
@@ -68,7 +68,7 @@ public final class MinigamesPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, () -> hub.tick(), 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, () -> stats.saveIfDirty(), 600L, 600L);
         for (Player p : Bukkit.getOnlinePlayers()) hub.send(p);
-        getLogger().info("Minigames ready: TNT Run and Murder Mystery in world '" + world.getName() + "'.");
+        getLogger().info("Minigames ready: TNT Run, Murder Mystery, Hide and Seek and Sky Islands in world '" + world.getName() + "'.");
     }
 
     @Override
@@ -82,7 +82,10 @@ public final class MinigamesPlugin extends JavaPlugin {
         String name = getConfig().getString("world", "minigames");
         World w = Bukkit.getWorld(name);
         if (w == null) w = new WorldCreator(name).generator(new VoidGen()).generateStructures(false).createWorld();
-        w.setDifficulty(Difficulty.PEACEFUL);
+        // Normal, not Peaceful: Peaceful turns damage from bots (non-player mobs) into nothing and heals players every
+        // second, which breaks Sky Islands. No mob ever spawns here anyway (Listeners.onSpawn), and the other games
+        // cancel all damage themselves.
+        w.setDifficulty(Difficulty.NORMAL);
         w.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
         w.setGameRule(GameRule.DO_WEATHER_CYCLE, false);
         w.setGameRule(GameRule.DO_MOB_SPAWNING, false);
@@ -109,7 +112,28 @@ public final class MinigamesPlugin extends JavaPlugin {
         File f = new File(getDataFolder(), "built.yml");
         YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
         boolean force = getConfig().getBoolean("rebuild", false);
-        if (!force && y.getInt("version") == BUILD_VERSION && y.getString("world", "").equals(world.getName())) return false;
+        if (!force && y.getInt("version") == BUILD_VERSION && y.getString("world", "").equals(world.getName())) {
+            // A game added since the last build: build just its arenas, leave the hub and the other games alone.
+            java.util.List<String> have = y.getStringList("games");
+            if (!y.contains("games")) have = java.util.List.of(GameType.TNTRUN.id, GameType.MURDER.id);
+            java.util.List<String> now = new java.util.ArrayList<>(have);
+            for (GameType type : GameType.values()) {
+                if (have.contains(type.id)) continue;
+                long t = System.currentTimeMillis();
+                for (int slot = 0; slot < type.arenas(this); slot++) type.buildArena(this, slot);
+                now.add(type.id);
+                getLogger().info("Built the new " + type.title + " arenas in " + (System.currentTimeMillis() - t) + " ms.");
+            }
+            if (now.size() != have.size() || !y.contains("games")) {
+                y.set("games", now);
+                try {
+                    y.save(f);
+                } catch (IOException e) {
+                    getLogger().warning("Couldn't save built.yml: " + e.getMessage());
+                }
+            }
+            return false;
+        }
         long t = System.currentTimeMillis();
         hub.build();
         for (GameType type : GameType.values()) {
@@ -117,6 +141,9 @@ public final class MinigamesPlugin extends JavaPlugin {
         }
         y.set("version", BUILD_VERSION);
         y.set("world", world.getName());
+        java.util.List<String> ids = new java.util.ArrayList<>();
+        for (GameType type : GameType.values()) ids.add(type.id);
+        y.set("games", ids);
         try {
             y.save(f);
         } catch (IOException e) {

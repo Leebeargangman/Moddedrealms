@@ -119,12 +119,40 @@ seconds, and your own plot with gens and workers that keep earning.
 - **Workers**: **Miners** stand round your ore patch and break a block every 5 s (faster with levels); each pays
   like a block of your best mine. A **Collector** empties your gens into your balance. New players get a free
   miner and a Coal Gen. While you're offline, workers and gens make half as much, for up to 2 hours.
-- Spawn NPCs with a **CLICK** label: Shop (Efficiency, Fortune, gens, fighter kit), Rank Up (shift-click = as
-  many as you can afford), Workers, My Plot. The nether star (slot 9) opens the same menu; `/box` too.
-- Sidebar with money, rank, next rank cost, gens, miners and the King. Money shows as 2.47M, 165.8B ...
+- **One main menu** (1.5.0): the nether star (slot 9, tap it), `/box` or `/menu`. Big tiles: Daily Reward (glows
+  when ready), Quests, Pets, Boosters & Events, Shop, Rank Up / Rebirth, Enchants, Powers, Workers, Travel (spawn,
+  plot, best mine, Dungeon, Frostpeak, Battle Pit), Garage, Cosmetics, Settings, **Minigames** (straight to the
+  Minigames server) and Other games (hub). Only four NPCs stay at spawn: Shop, Rank Up, Daily & Quests, Pets.
+- **Daily reward** (1.5.0, `/daily`): a 7-day streak (miss a day and it starts again): money + 50 tokens, a Power
+  Orb, a 2x Money Booster, 2 Rare keys, a Pet Egg, an Epic key + 2x Token Booster, then a Legendary key, a Global
+  Booster and lots of money. Money rewards scale with your rank.
+- **Quests** (`/quests`): 3 daily (always one mining quest) and 3 weekly (new every Monday) from mining, earning,
+  ranking up, powers, gens, playtime, dungeon mobs, the Golem, the Wither Storm, crates and tokens. All three dailies
+  done = a bonus Rare key. Weekly rewards add a Pet Egg, an Epic key or a booster.
+- **New-player guide**: a boss bar with sparkles showing the way through 7 steps (mine 20 blocks in Mine #1, rank up,
+  claim the daily, use a power, buy an enchant, hatch a pet, collect a gen), each with a small reward. Off/on in
+  Settings. Players who were here before 1.5.0 don't get it.
+- **Tokens and pickaxe enchants** (`/enchants`): mining finds tokens (Token Finder finds more). Explosive (blows a
+  sphere), Laser (a line where you look), Jackhammer (a whole layer), Token Finder, Key Finder (Rare/Epic keys),
+  Greed (+5% money a level), Haste, Speed. Token Shop (Shop menu): Pet Eggs, boosters, Power Orbs, keys.
+- **Rebirth** (`/rebirth`, from Rank 15, +5 per rebirth): resets rank, money, bank, pickaxe upgrades and gens for a
+  permanent +50% money and +25% tokens per rebirth, 500 x rebirths tokens, an Epic key and a better pickaxe (diamond
+  from 1, netherite from 3). Enchants, pets, powers and cosmetics stay. ✪ badge in chat and tab.
+- **Pets** (`/pets`): eggs from the daily reward, quests, the Token Shop and Wither Storm top fighters. 11 pets in 5
+  rarities (Chick ... Ghastling) boost money, tokens and/or gens; they level up (max 10) as you mine. One equipped,
+  following you as a real small mob (so Bedrock sees it too); it can't be hurt or hit.
+- **Boosters & events** (`/boosters`): 2x Money / 2x Tokens boosters (30 min, your own) and Global boosters (1.5x
+  money for everyone, 20 min; `/thanks` gives the thanker 10 and the owner 25 tokens). Every 20 min
+  (`events.every-minutes`) a server event: Money Rush (2x money, 5 min), Token Storm (3x tokens), Key Party (a key
+  for everyone) or Lucky Mine (one mine pays 2x with key drops). Shown on a boss bar and the sidebar.
+- **Simple controls** for phones (Settings, default for new players): tap or hold the power item to use the next
+  ready ability, going round all four. Classic = the four click/sneak combos.
+- The spawn leaderboard rotates: Richest, Most Rebirths, Most Tokens.
+- Sidebar with money, tokens, rank, next rank, events, the Golem and Storm timers, your boosters. Money shows as
+  2.47M, 165.8B ...
 
-Commands: `/box /shop /rankup /workers /powers /cosmetics /garage /genbank /pvp /stormtop /dungeon /plot /spawn /bal /pay /baltop`, `/hub` (proxy) for other games.
-Admin (`box.admin`): `/boxadmin give|setrank|orbs|power|golem|storm|resetmines|rebuild|reload|save`. Console
+Commands: `/box /daily /quests /enchants /rebirth /pets /boosters /thanks /travel /settings /tokens /shop /rankup /workers /powers /cosmetics /garage /genbank /pvp /stormtop /dungeon /plot /spawn /bal /pay /baltop`, `/hub` (proxy) for other games.
+Admin (`box.admin`): `/boxadmin give|setrank|orbs|power|tokens|eggs|rebirths|guide|booster|event|golem|storm|resetmines|rebuild|reload|save`. Console
 commands can be appended to `plugins/ModdedrealmsBox/console.in` (run once a second). All prices are in `config.yml`.
 
 Data: `players.yml` (saved every minute and on stop), `world.yml`. The world `box` is made by the plugin.

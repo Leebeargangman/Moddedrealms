@@ -146,6 +146,7 @@ final class GenBank {
 
     /** Money from gens/machines: into the bank when the owner turned that on. */
     void income(Profile p, double v) {
+        v *= plugin.events.gens(p);
         if (p.autoBank && open()) p.bank += v;
         else p.add(v);
     }

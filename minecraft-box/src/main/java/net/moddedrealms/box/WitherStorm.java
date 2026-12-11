@@ -492,6 +492,13 @@ final class WitherStorm {
                 got.add(Econ.money(pay));
                 pr.orbs += i == 0 ? 2 : 1;
                 got.add((i == 0 ? 2 : 1) + " Power Orb" + (i == 0 ? "s" : ""));
+                double tok = Math.round((100 + 400 * share) * stage * plugin.events.tokens(pr));
+                plugin.events.addTokens(pr, tok);
+                got.add((long) tok + " tokens");
+                if (i == 0) {
+                    pr.petEggs++;
+                    got.add("a Pet Egg");
+                }
                 if (share >= 0.05 || i == 0) {
                     plugin.dungeon.drop(p, p.getLocation(), plugin.crates.key(Power.Rarity.EPIC, 1), null);
                     got.add("an Epic Key");
