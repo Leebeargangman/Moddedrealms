@@ -53,7 +53,7 @@ final class MgCommand implements TabExecutor {
             case "join", "play" -> {
                 if (p == null || a.length < 2) return help(s);
                 GameType t = GameType.parse(a[1]);
-                if (t == null) s.sendMessage(Component.text("Games: tntrun, murder", NamedTextColor.RED));
+                if (t == null) s.sendMessage(Component.text("Games: tntrun, murder, hide, sky", NamedTextColor.RED));
                 else plugin.manager().join(p, t);
             }
             case "leave", "hub" -> {
@@ -170,7 +170,7 @@ final class MgCommand implements TabExecutor {
                 if (p == null) {
                     s.sendMessage(Component.text("Only in game.", NamedTextColor.RED));
                 } else if (t == null && !what.equals("hub")) {
-                    s.sendMessage(Component.text("/mg map edit <tntrun|murder|hub>", NamedTextColor.RED));
+                    s.sendMessage(Component.text("/mg map edit <tntrun|murder|hide|sky|hub>", NamedTextColor.RED));
                 } else {
                     maps.edit(p, t == null ? "hub" : t.id);
                 }
@@ -180,7 +180,7 @@ final class MgCommand implements TabExecutor {
                 if (t == null && p != null) t = maps.templateAt(p.getLocation());
                 if (t == null && p != null && maps.editing(p) != null) t = GameType.parse(maps.editing(p));
                 if (t == null) {
-                    s.sendMessage(Component.text("Which map? /mg map " + sub + " <tntrun|murder>", NamedTextColor.RED));
+                    s.sendMessage(Component.text("Which map? /mg map " + sub + " <tntrun|murder|hide|sky>", NamedTextColor.RED));
                     return;
                 }
                 switch (sub) {
@@ -219,7 +219,7 @@ final class MgCommand implements TabExecutor {
                 s.sendMessage(Component.text("Maps", NamedTextColor.GOLD, TextDecoration.BOLD));
                 maps.status().forEach(s::sendMessage);
                 for (String line : new String[] {
-                        "/mg map edit <tntrun|murder|hub>: build in a spare copy of the map (the hub: live)",
+                        "/mg map edit <tntrun|murder|hide|sky|hub>: build in a spare copy of the map (the hub: live)",
                         "/mg map save: put the copy you're in into every arena",
                         "/mg map discard: throw your changes away",
                         "/mg map default: the built-in map in the copy (then save)",
@@ -239,13 +239,13 @@ final class MgCommand implements TabExecutor {
         for (GameType t : GameType.values()) {
             int games = st.get(id, t, "games"), wins = st.get(id, t, "wins"), kills = st.get(id, t, "kills");
             Component line = Component.text(t.title + ": ", t.color).append(Component.text(wins + " wins / " + games + " games", NamedTextColor.WHITE));
-            if (t == GameType.MURDER) line = line.append(Component.text(", " + kills + " kills", NamedTextColor.GRAY));
+            if (t == GameType.MURDER || t == GameType.SKY || t == GameType.HIDE) line = line.append(Component.text(", " + kills + (t == GameType.HIDE ? " found" : " kills"), NamedTextColor.GRAY));
             to.sendMessage(line);
         }
     }
 
     private boolean help(CommandSender s) {
-        s.sendMessage(Component.text("Minigames: ", NamedTextColor.GOLD).append(Component.text("/mg tntrun, /mg murder, /mg leave, /mg again, /mg stats, /mg top", NamedTextColor.GRAY)));
+        s.sendMessage(Component.text("Minigames: ", NamedTextColor.GOLD).append(Component.text("/mg tntrun, /mg murder, /mg hide, /mg sky, /mg leave, /mg again, /mg stats, /mg top", NamedTextColor.GRAY)));
         if (s.hasPermission("minigames.admin")) s.sendMessage(Component.text("Staff: /mg list, start, fill, end [game], map, rebuild, reload, bots on|off", NamedTextColor.GRAY));
         return true;
     }
@@ -255,14 +255,14 @@ final class MgCommand implements TabExecutor {
         List<String> out = new ArrayList<>();
         if (cmd.getName().equalsIgnoreCase("hub") || cmd.getName().equalsIgnoreCase("leave")) return out;
         if (a.length == 1) {
-            for (String o : new String[] {"tntrun", "murder", "join", "leave", "again", "stats", "top"}) if (o.startsWith(a[0].toLowerCase(Locale.ROOT))) out.add(o);
+            for (String o : new String[] {"tntrun", "murder", "hide", "sky", "join", "leave", "again", "stats", "top"}) if (o.startsWith(a[0].toLowerCase(Locale.ROOT))) out.add(o);
             if (s.hasPermission("minigames.admin")) for (String o : new String[] {"list", "start", "fill", "end", "map", "rebuild", "reload", "bots"}) if (o.startsWith(a[0].toLowerCase(Locale.ROOT))) out.add(o);
         } else if (a[0].equalsIgnoreCase("map") && s.hasPermission("minigames.admin")) {
             String[] opts = switch (a.length) {
                 case 2 -> new String[] {"edit", "save", "discard", "default", "previous", "set", "done"};
                 case 3 -> switch (a[1].toLowerCase(Locale.ROOT)) {
-                    case "edit" -> new String[] {"tntrun", "murder", "hub"};
-                    case "save", "discard", "default", "previous" -> new String[] {"tntrun", "murder"};
+                    case "edit" -> new String[] {"tntrun", "murder", "hide", "sky", "hub"};
+                    case "save", "discard", "default", "previous" -> new String[] {"tntrun", "murder", "hide", "sky"};
                     case "set" -> Hub.SPOTS.toArray(new String[0]);
                     default -> new String[0];
                 };
@@ -273,8 +273,7 @@ final class MgCommand implements TabExecutor {
         } else if (a.length == 2 && a[0].equalsIgnoreCase("rebuild") && s.hasPermission("minigames.admin")) {
             out.add("hub");
         } else if (a.length == 2 && (a[0].equalsIgnoreCase("join") || a[0].equalsIgnoreCase("top") || a[0].equalsIgnoreCase("start") || a[0].equalsIgnoreCase("fill") || a[0].equalsIgnoreCase("end"))) {
-            out.add("tntrun");
-            out.add("murder");
+            for (GameType g : GameType.values()) out.add(g.id);
         }
         return out;
     }

@@ -10,7 +10,9 @@ import org.bukkit.configuration.ConfigurationSection;
 /** The games, where their arenas are and how many of them there are. */
 enum GameType {
     TNTRUN("tntrun", "TNT Run", NamedTextColor.RED, Material.TNT, "Blocks vanish under your feet. Keep running, last one standing wins."),
-    MURDER("murder", "Murder Mystery", NamedTextColor.DARK_RED, Material.IRON_SWORD, "One murderer, one detective. Find out who it is before it's too late.");
+    MURDER("murder", "Murder Mystery", NamedTextColor.DARK_RED, Material.IRON_SWORD, "One murderer, one detective. Find out who it is before it's too late."),
+    HIDE("hide", "Hide and Seek", NamedTextColor.GREEN, Material.HAY_BLOCK, "Turn into a block and hide in the village. Seekers tap blocks to find you."),
+    SKY("sky", "Sky Islands", NamedTextColor.AQUA, Material.GRASS_BLOCK, "Loot your island, bridge over and knock everyone into the void.");
 
     final String id;
     final String title;
@@ -31,6 +33,8 @@ enum GameType {
         return switch (k) {
             case "tntrun", "tnt", "run" -> TNTRUN;
             case "murder", "murdermystery", "mm", "mystery" -> MURDER;
+            case "hide", "hideandseek", "hideseek", "hns", "seek", "props", "prophunt" -> HIDE;
+            case "sky", "skyislands", "islands", "skywars", "sw", "pvp" -> SKY;
             default -> null;
         };
     }
@@ -45,22 +49,25 @@ enum GameType {
     }
 
     int min(MinigamesPlugin plugin) {
-        return Math.max(this == MURDER ? 3 : 2, cfg(plugin).getInt("min-players", this == MURDER ? 4 : 2));
+        int floor = this == MURDER || this == HIDE ? 3 : 2;
+        return Math.max(floor, cfg(plugin).getInt("min-players", this == MURDER ? 4 : floor));
     }
 
     int max(MinigamesPlugin plugin) {
-        return Math.max(min(plugin), Math.min(16, cfg(plugin).getInt("max-players", 10)));
+        return Math.max(min(plugin), Math.min(this == SKY ? SkyIslands.ISLANDS : 16, cfg(plugin).getInt("max-players", this == SKY ? 8 : 10)));
     }
 
     int arenas(MinigamesPlugin plugin) {
         return Math.max(1, Math.min(8, cfg(plugin).getInt("arenas", 3)));
     }
 
-    /** Arena slots sit far apart in the void world: TNT Run east of the hub, Murder Mystery south. */
+    /** Arena slots sit far apart in the void world: TNT Run east of the hub, Murder Mystery south, Hide and Seek west, Sky Islands north. */
     Location origin(MinigamesPlugin plugin, int slot) {
         return switch (this) {
             case TNTRUN -> plugin.at(1000 + slot * 200, 64, 0);
             case MURDER -> plugin.at(0, 64, 1000 + slot * 200);
+            case HIDE -> plugin.at(-1000 - slot * 200, 64, 0);
+            case SKY -> plugin.at(0, 80, -1000 - slot * 200);
         };
     }
 
@@ -68,6 +75,8 @@ enum GameType {
         switch (this) {
             case TNTRUN -> TntRun.buildArena(origin(plugin, slot), true);
             case MURDER -> Mansion.build(origin(plugin, slot));
+            case HIDE -> HideSeek.buildArena(origin(plugin, slot));
+            case SKY -> SkyIslands.buildArena(origin(plugin, slot));
         }
     }
 
@@ -75,6 +84,8 @@ enum GameType {
         return switch (this) {
             case TNTRUN -> new TntRun(plugin, slot);
             case MURDER -> new Murder(plugin, slot);
+            case HIDE -> new HideSeek(plugin, slot);
+            case SKY -> new SkyIslands(plugin, slot);
         };
     }
 }

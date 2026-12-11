@@ -250,7 +250,16 @@ abstract class Match {
                 }
             }
         }
-        if (state == State.WAITING || state == State.COUNTDOWN) lobbyBots();
+        if (state == State.WAITING || state == State.COUNTDOWN) {
+            lobbyBots();
+            if (t % 20 == 0) { // someone fell off a lobby: back up
+                for (Participant p : players) {
+                    if (p.gone) continue;
+                    org.bukkit.entity.LivingEntity e = p.entity();
+                    if (e != null && e.getLocation().getY() < origin.getY() - 40) e.teleport(waitingSpot(players.indexOf(p)));
+                }
+            }
+        }
         for (Participant p : players) if (p.isBot() && !p.gone) p.bot.tickBody();
         if (t % 10 == 0) updateBoards();
     }

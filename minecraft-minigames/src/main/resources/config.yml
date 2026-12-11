@@ -1,5 +1,5 @@
 # ModdedrealmsMinigames
-# A hub with TNT Run and Murder Mystery. When there aren't enough real players for a match, bots fill the
+# A hub with TNT Run, Murder Mystery, Hide and Seek and Sky Islands. When there aren't enough real players for a match, bots fill the
 # empty spots. Bots look and play like players, but carry a small grey [BOT] tag in the scoreboard, in
 # join/leave messages and in chat.
 
@@ -55,3 +55,21 @@ games:
     knife-throw-cooldown-seconds: 6
     # How much more likely a real player is to be picked as murderer or detective than a bot.
     human-role-weight: 2.0
+  hide:
+    enabled: true
+    min-players: 3
+    max-players: 10
+    arenas: 3
+    countdown-seconds: 10
+    # Seekers wait blindfolded this long while the hiders hide, then have seek-seconds to find them.
+    hide-seconds: 30
+    seek-seconds: 150
+  sky:
+    enabled: true
+    min-players: 2
+    max-players: 8
+    arenas: 3
+    countdown-seconds: 10
+    # Everyone glows after sudden-death-seconds; whoever is still up at round-seconds shares the win.
+    sudden-death-seconds: 240
+    round-seconds: 360

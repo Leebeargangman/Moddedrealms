@@ -34,7 +34,7 @@ final class Hub {
     private static final int R = 18;
 
     /** Things staff can move with /mg map set (stored in hub.yml). */
-    static final List<String> SPOTS = List.of("spawn", "tntrun", "murder", "back", "title", "top");
+    static final List<String> SPOTS = List.of("spawn", "tntrun", "murder", "hide", "sky", "back", "title", "top");
 
     private final MinigamesPlugin plugin;
     private final java.io.File spotFile;
@@ -144,6 +144,9 @@ final class Hub {
         removeNpcs();
         npc(spot("tntrun", -4.5, Y + 2, -9.5, 0), "tntrun", Component.text("TNT Run", NamedTextColor.RED, TextDecoration.BOLD), "entity/player/wide/kai");
         npc(spot("murder", 5.5, Y + 2, -9.5, 0), "murder", Component.text("Murder Mystery", NamedTextColor.DARK_RED, TextDecoration.BOLD), "entity/player/wide/noor");
+        // the newer games stand on the plaza floor (no podium, so a hub staff have changed isn't rebuilt)
+        npc(spot("hide", -9.5, Y + 1, -6.5, -56), "hide", Component.text("Hide and Seek", NamedTextColor.GREEN, TextDecoration.BOLD), "entity/player/slim/alex");
+        npc(spot("sky", 10.5, Y + 1, -6.5, 58), "sky", Component.text("Sky Islands", NamedTextColor.AQUA, TextDecoration.BOLD), "entity/player/wide/steve");
         npc(spot("back", 0.5, Y + 2, 10.5, 180), "back", Component.text("Back to " + label(), NamedTextColor.GREEN, TextDecoration.BOLD), "entity/player/slim/sunny");
         World w = plugin.world();
         Location title = spot("title", 0.5, Y + 4.2, -14.5, 0);
@@ -151,7 +154,7 @@ final class Hub {
             tag(d, "title");
             d.text(Component.text("MODDEDREALMS", NamedTextColor.GOLD, TextDecoration.BOLD).appendNewline()
                     .append(Component.text("MINIGAMES", NamedTextColor.YELLOW, TextDecoration.BOLD)).appendNewline()
-                    .append(Component.text("Right-click an NPC or use the compass to play", NamedTextColor.GRAY)));
+                    .append(Component.text("Tap an NPC or use the compass to play", NamedTextColor.GRAY)));
             d.setBillboard(Display.Billboard.CENTER);
             d.setBackgroundColor(Color.fromARGB(90, 0, 0, 0));
             d.setPersistent(false);
@@ -175,7 +178,7 @@ final class Hub {
             tag(e, id);
             e.customName(name);
             e.setCustomNameVisible(true);
-            e.setDescription(Component.text("Click to play!", NamedTextColor.GRAY));
+            e.setDescription(Component.text("Tap to play!", NamedTextColor.GRAY));
             e.setInvulnerable(true);
             e.setImmovable(true);
             e.setGravity(false);
@@ -188,6 +191,8 @@ final class Hub {
             if (id.equals("tntrun")) e.getEquipment().setItemInMainHand(new ItemStack(Material.TNT));
             if (id.equals("murder")) e.getEquipment().setItemInMainHand(new ItemStack(Material.IRON_SWORD));
             if (id.equals("back")) e.getEquipment().setItemInMainHand(new ItemStack(Material.RED_BED));
+            if (id.equals("hide")) e.getEquipment().setItemInMainHand(new ItemStack(Material.HAY_BLOCK));
+            if (id.equals("sky")) e.getEquipment().setItemInMainHand(new ItemStack(Material.STONE_SWORD));
         });
         npcs.add(m);
     }
@@ -258,7 +263,7 @@ final class Hub {
             GameType type = id == null ? null : GameType.parse(id);
             if (type == null) continue;
             int playing = plugin.manager().playing(type);
-            m.setDescription(Component.text(playing == 1 ? "1 playing · click to play!" : playing + " playing · click to play!", NamedTextColor.GRAY));
+            m.setDescription(Component.text(playing == 1 ? "1 playing · tap to play!" : playing + " playing · tap to play!", NamedTextColor.GRAY));
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (!inHub(p)) continue;
@@ -299,7 +304,7 @@ final class Hub {
         Menu h = new Menu();
         Inventory inv = Bukkit.createInventory(h, 27, Component.text("Pick a game"));
         h.inv = inv;
-        int[] slots = {11, 15};
+        int[] slots = {10, 12, 14, 16};
         GameType[] types = GameType.values();
         for (int i = 0; i < types.length && i < slots.length; i++) {
             GameType t = types[i];
@@ -312,7 +317,7 @@ final class Hub {
             lore.add(Component.text(plugin.manager().playing(t) + " playing", NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false));
             lore.add(Component.text(t.min(plugin) + " to " + t.max(plugin) + " players, bots fill empty spots", NamedTextColor.DARK_GRAY).decoration(TextDecoration.ITALIC, false));
             lore.add(Component.empty());
-            lore.add(Component.text("Click to play!", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false));
+            lore.add(Component.text("Tap to play!", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false));
             meta.lore(lore);
             meta.addItemFlags(org.bukkit.inventory.ItemFlag.values());
             meta.getPersistentDataContainer().set(plugin.itemKey, PersistentDataType.STRING, "menu:" + t.id);
