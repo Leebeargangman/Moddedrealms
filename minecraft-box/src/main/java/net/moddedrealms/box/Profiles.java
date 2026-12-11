@@ -77,6 +77,13 @@ final class Profiles {
         return l.subList(0, Math.min(n, l.size()));
     }
 
+    List<Profile> topBy(java.util.function.ToDoubleFunction<Profile> score, int n) {
+        List<Profile> l = new ArrayList<>(map.values());
+        l.removeIf(p -> score.applyAsDouble(p) <= 0);
+        l.sort(Comparator.comparingDouble(score).reversed());
+        return l.subList(0, Math.min(n, l.size()));
+    }
+
     List<Profile> top(int n) {
         List<Profile> l = new ArrayList<>(map.values());
         l.removeIf(p -> p.balance <= 0);

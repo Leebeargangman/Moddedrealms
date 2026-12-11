@@ -46,3 +46,5 @@ dungeon:
   mob-health-per-level: 0.25 # dungeon mob health x (1 + this x level); was 0.6
   mob-damage-per-level: 0.1  # dungeon mob damage x (1 + this x level); was 0.3
   player-damage-bonus: 1.5   # players' hits on dungeon mobs (not bosses) do this much more
+events:
+  every-minutes: 20       # a random server event (Money Rush, Token Storm, Key Party, Lucky Mine) this often; the first after a third of it

@@ -102,7 +102,7 @@ final class Crates {
             Power.Rarity r = TIERS[i];
             plugin.spawn.label(new Location(w, CRATE_X[i] + 0.5, g + 2.6, CRATE_Z + 0.5), Component.text(r.label.toUpperCase() + " CRATE", r.color, TextDecoration.BOLD), 1.1f);
         }
-        plugin.spawn.label(new Location(w, 0.5, g + 3.4, CRATE_Z + 0.5), Component.text("Keys drop in the Dungeon • right-click to open, left-click to look",
+        plugin.spawn.label(new Location(w, 0.5, g + 3.4, CRATE_Z + 0.5), Component.text("Keys: Dungeon, daily rewards, quests, events • tap with a key to open",
                 NamedTextColor.GRAY), 0.8f);
     }
 
@@ -188,6 +188,7 @@ final class Crates {
 
     private void grant(Player p, Power.Rarity r, Reward x) {
         Profile pr = plugin.profiles.get(p);
+        pr.cratesOpened++;
         String[] k = x.kind().split(":");
         String what;
         switch (k[0]) {

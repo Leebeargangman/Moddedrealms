@@ -105,11 +105,14 @@ final class Powers {
             m.displayName(Component.text(pw.label + " Power", pw.color, TextDecoration.BOLD).decoration(TextDecoration.ITALIC, false));
             List<Component> lore = new ArrayList<>();
             lore.add(Component.text(pw.rarity.label + " • Level " + lvl, pw.rarity.color).decoration(TextDecoration.ITALIC, false));
-            String[] keys = {"Right-click", "Sneak + right-click", "Left-click", "Sneak + left-click"};
+            boolean simple = p.simple();
+            if (simple) lore.add(Component.text("Tap or hold: uses your next ready ability", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false));
+            String[] keys = simple ? new String[]{"1", "2", "3", "4"} : new String[]{"Right-click", "Sneak + right-click", "Left-click", "Sneak + left-click"};
             for (int i = 0; i < 4; i++)
                 lore.add(Component.text(keys[i] + ": ", NamedTextColor.GRAY).append(Component.text(pw.abilities[i], NamedTextColor.WHITE))
                         .append(Component.text(" (" + pw.cooldowns[i] + "s)", NamedTextColor.DARK_GRAY)).decoration(TextDecoration.ITALIC, false));
             lore.add(Component.text("Passive: " + pw.passive, NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false));
+            lore.add(Component.text(simple ? "Want to pick each ability? Settings ➜ Classic controls" : "Phone? Settings ➜ Simple controls", NamedTextColor.DARK_GRAY).decoration(TextDecoration.ITALIC, false));
             m.lore(lore);
             m.getPersistentDataContainer().set(plugin.pickKey, PersistentDataType.STRING, "power");
             m.setEnchantmentGlintOverride(true);
@@ -216,19 +219,47 @@ final class Powers {
 
     // ---------------------------------------------------------------- using
 
-    void use(Player pl, int slot) {
+    private final Map<UUID, Integer> nextSimple = new HashMap<>();
+
+    /** Simple (phone) controls: any tap casts the next ability that's ready, going round all four. */
+    void useSimple(Player pl) {
         Power pw = effective(pl);
         if (pw == null) return;
-        if (pl.getGameMode() == GameMode.SPECTATOR) return;
+        long now = System.currentTimeMillis();
+        long[] r = ready.computeIfAbsent(pl.getUniqueId(), k -> new long[4]);
+        int start = nextSimple.getOrDefault(pl.getUniqueId(), 0);
+        for (int k = 0; k < 4; k++) {
+            int slot = (start + k) % 4;
+            if (now < r[slot]) continue;
+            nextSimple.put(pl.getUniqueId(), (slot + 1) % 4);
+            use(pl, slot);
+            return;
+        }
+        long soonest = Long.MAX_VALUE;
+        int which = 0;
+        for (int i = 0; i < 4; i++) if (r[i] < soonest) { soonest = r[i]; which = i; }
+        plugin.deny(pl, pw.abilities[which] + " is ready in " + (int) Math.ceil((soonest - now) / 1000.0) + "s");
+    }
+
+    /** A click with the power item: simple controls go round the abilities, classic picks by click + sneak. */
+    void click(Player pl, int classicSlot) {
+        if (plugin.profiles.get(pl).simple()) useSimple(pl);
+        else use(pl, classicSlot);
+    }
+
+    boolean use(Player pl, int slot) {
+        Power pw = effective(pl);
+        if (pw == null) return false;
+        if (pl.getGameMode() == GameMode.SPECTATOR) return false;
         if (plugin.medical.isDowned(pl)) {
             plugin.deny(pl, "You're down - wait for a teammate");
-            return;
+            return false;
         }
         long now = System.currentTimeMillis();
         long[] r = ready.computeIfAbsent(pl.getUniqueId(), k -> new long[4]);
         if (now < r[slot]) {
             plugin.deny(pl, pw.abilities[slot] + " is ready in " + (int) Math.ceil((r[slot] - now) / 1000.0) + "s");
-            return;
+            return false;
         }
         boolean worked;
         try {
@@ -237,11 +268,13 @@ final class Powers {
             plugin.getLogger().warning(pw + " ability " + slot + " failed: " + e);
             worked = false;
         }
-        if (!worked) return;
+        if (!worked) return false;
+        plugin.profiles.get(pl).powerUses++;
         int lvl = Math.max(1, plugin.profiles.get(pl).powerLevel());
         double cd = pw.cooldowns[slot] * (1 - 0.04 * (lvl - 1)) * (Power.byId(plugin.profiles.get(pl).power) == Power.TIME_LORD ? 0.85 : 1);
         r[slot] = now + (long) (cd * 1000);
         pl.sendActionBar(Component.text(pw.abilities[slot] + "!", pw.color, TextDecoration.BOLD));
+        return true;
     }
 
     private boolean cast(Player p, Power pw, int s) {

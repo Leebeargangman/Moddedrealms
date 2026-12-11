@@ -4,6 +4,7 @@ import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
+import java.util.function.Function;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -102,7 +103,7 @@ final class Spawn {
 
         // signs and NPCs
         label(new Location(w, 0.5, g + 3.3, SPAWN_Z - 2.5), Component.text("BOX", NamedTextColor.GOLD, TextDecoration.BOLD), 3f);
-        label(new Location(w, 0.5, g + 2.4, SPAWN_Z - 2.5), Component.text("Mine ➜ Earn ➜ Rank up ➜ Hire workers", NamedTextColor.YELLOW), 1f);
+        label(new Location(w, 0.5, g + 2.4, SPAWN_Z - 2.5), Component.text("Mine ➜ Rank up ➜ Rebirth • tap the ★ for everything", NamedTextColor.YELLOW), 1f);
         golemSign = label(new Location(w, 0.5, g + 9, 0.5), Component.empty(), 2.6f);
         label(new Location(w, PIT_X + 0.5, g + 6, PIT_Z + 0.5), Component.text("BATTLE PIT", NamedTextColor.RED, TextDecoration.BOLD), 3.5f);
         label(new Location(w, PIT_X + 0.5, g + 4.6, PIT_Z + 0.5), Component.text("PvP • Guns • Powers • Clones", NamedTextColor.WHITE), 1.3f);
@@ -111,10 +112,9 @@ final class Spawn {
         stormBoard = label(new Location(w, -9.5, g + 4.5, SPAWN_Z + 8.5), Component.empty(), 1f);
         npc(w, new Location(w, -6.5, g + 1, SPAWN_Z - 4.5, 225, 0), "shop", "Shop", NamedTextColor.AQUA, "kai", Material.DIAMOND_PICKAXE);
         npc(w, new Location(w, 7.5, g + 1, SPAWN_Z - 4.5, 135, 0), "rankup", "Rank Up", NamedTextColor.LIGHT_PURPLE, "zuri", Material.NETHER_STAR);
-        npc(w, new Location(w, -8.5, g + 1, SPAWN_Z + 2.5, 270, 0), "workers", "Workers", NamedTextColor.GREEN, "efe", Material.IRON_PICKAXE);
-        npc(w, new Location(w, 9.5, g + 1, SPAWN_Z + 2.5, 90, 0), "plot", "My Plot", NamedTextColor.GOLD, "sunny", Material.GOLD_BLOCK);
-        npc(w, face(-6.5, SPAWN_Z + 7.5), "powers", "Powers", NamedTextColor.DARK_PURPLE, "ari", Material.BLAZE_POWDER);
-        npc(w, face(7.5, SPAWN_Z + 7.5), "cosmetics", "Cosmetics", NamedTextColor.LIGHT_PURPLE, "noor", Material.FIREWORK_ROCKET);
+        // just four at spawn: everything else lives in the ★ menu
+        npc(w, new Location(w, -8.5, g + 1, SPAWN_Z + 2.5, 270, 0), "rewards", "Daily & Quests", NamedTextColor.GREEN, "efe", Material.CHEST);
+        npc(w, new Location(w, 9.5, g + 1, SPAWN_Z + 2.5, 90, 0), "pets", "Pets", NamedTextColor.GOLD, "sunny", Material.EGG);
         updateGolemSign(plugin.golem);
     }
 
@@ -193,6 +193,19 @@ final class Spawn {
                     .append(Component.text(p.stormKills + " slain", NamedTextColor.GOLD)).append(Component.text(" • " + Econ.num(p.stormDamage) + " dmg", NamedTextColor.GRAY));
         if (top.isEmpty()) c = c.appendNewline().append(Component.text("Nobody has beaten it yet!", NamedTextColor.GRAY));
         stormBoard.text(c);
+    }
+
+    /** Any other board on the rotating spawn leaderboard: title, players, and the text after each name. */
+    void updateBoard(String title, NamedTextColor color, List<Profile> top, Function<Profile, String> value) {
+        if (leaderboard == null || !leaderboard.isValid()) return;
+        Component c = Component.text(title, color, TextDecoration.BOLD);
+        int i = 1;
+        for (Profile p : top)
+            c = c.appendNewline().append(Component.text("#" + i++ + " ", NamedTextColor.YELLOW))
+                    .append(Component.text(p.name + " ", NamedTextColor.WHITE))
+                    .append(Component.text(value.apply(p), color));
+        if (top.isEmpty()) c = c.appendNewline().append(Component.text("Be the first!", NamedTextColor.GRAY));
+        leaderboard.text(c);
     }
 
     void updateLeaderboard(List<Profile> top) {
