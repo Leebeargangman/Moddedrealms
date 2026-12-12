@@ -26,10 +26,22 @@ Minecraft 1.21.11 world into that folder.
 
 What the world has: sea level Y 62, heights Y 22–228, build limits -64 to 320, sand coasts and river beds of gravel,
 stone and snow on the mountains, broadleaf forests in the lowlands, pines higher up and scattered trees on open grass (none within about 670 blocks
-of downtown, so the city has open ground), ores underground and spawn downtown. The export sets no world border:
+of downtown, so the city has open ground), caves and deep caverns below Y 40 that never break the surface, and spawn
+downtown. Minecraft decorates each chunk the first time it loads: its own trees, flowers, grass and ores for the
+biome, on top of WorldPainter's forests (WorldPainter's own ores are off, so there aren't twice as many).
+Pre-generate the whole map before players arrive (Chunky, for example) so this happens up front. The export sets no world border:
 use `/worldborder center 0 0` and `/worldborder set 7000` for the map edge, or `/worldborder center -550 950` and
 `/worldborder set 2000` for the starting border from the plan.
 
 Checked on Paper 1.21.11: the export (196 region files, about 1.1 GB) loads in 9 seconds without chunk errors, and
 blocks at sample spots match the maps (grass lowland, sand sea floor under water at Y 61, stone on the Strait Isle,
 snow on the peaks, bedrock at Y -64, about 2,200 leaf blocks in one 24 × 24 forest patch).
+
+
+## District plan
+
+![district plan](district-plan.png)
+
+A first plan for the starting area (2000 × 2000 around downtown): Downtown, Old Town, the Docks and Ironworks at
+launch, then Palm Heights, Neon Beach, Vista Hills and Millionaire Isle (the Strait Isle) as the city grows. The
+full plan is in the network handbook.

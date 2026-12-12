@@ -17,6 +17,10 @@ var DeciduousForest = Java.type("org.pepsoft.worldpainter.layers.DeciduousForest
 var PineForest = Java.type("org.pepsoft.worldpainter.layers.PineForest");
 var Biome = Java.type("org.pepsoft.worldpainter.layers.Biome");
 var Resources = Java.type("org.pepsoft.worldpainter.layers.Resources");
+var Caves = Java.type("org.pepsoft.worldpainter.layers.Caves");
+var Caverns = Java.type("org.pepsoft.worldpainter.layers.Caverns");
+var CavesSettings = Java.type("org.pepsoft.worldpainter.layers.exporters.CavesExporter$CavesSettings");
+var CavernsSettings = Java.type("org.pepsoft.worldpainter.layers.exporters.CavernsExporter$CavernsSettings");
 
 function map(name) {
     return wp.getHeightMap().fromFile(maps + "/" + name + ".png").go();
@@ -56,13 +60,30 @@ wp.applyHeightMap(frost).toWorld(world).shift(-HALF, -HALF).applyToLayer(Frost.I
 wp.applyHeightMap(river).toWorld(world).shift(-HALF, -HALF).applyToLayer(Biome.INSTANCE).fromLevel(255).toLevel(RIVER_BIOME).go();
 
 var dim = world.getDimension(Anchor.NORMAL_DETAIL);
-// ores everywhere underground, as a fresh WorldPainter world has them
+// Minecraft decorates every chunk the first time it loads: its own trees, flowers, grass and ores for each biome,
+// on top of the forests painted above. So WorldPainter's own ores stay off, or there would be twice as many.
+dim.setPopulate(true);
 var ores = dim.getLayerSettings(Resources.INSTANCE);
 if (ores != null) {
-    ores.setMinimumLevel(8);
+    ores.setMinimumLevel(0);
     dim.setLayerSettings(Resources.INSTANCE, ores);
 }
-print("Ores applied everywhere: " + (ores != null ? ores.isApplyEverywhere() : "no settings"));
+
+// Caves everywhere underground, kept below Y 40 so they never open up under a street or a building's foundations;
+// big caverns deep down. Nothing breaks the surface.
+var caves = new CavesSettings();
+caves.setCavesEverywhereLevel(8);
+caves.setMinimumLevel(-58);
+caves.setMaximumLevel(40);
+caves.setSurfaceBreaking(false);
+dim.setLayerSettings(Caves.INSTANCE, caves);
+var caverns = new CavernsSettings();
+caverns.setCavernsEverywhereLevel(4);
+caverns.setMinimumLevel(-58);
+caverns.setMaximumLevel(0);
+caverns.setSurfaceBreaking(false);
+dim.setLayerSettings(Caverns.INSTANCE, caverns);
+print("Populate " + dim.isPopulate() + ", caves water level " + caves.getWaterLevel() + ", caverns lava " + caverns.isFloodWithLava());
 
 // spawn downtown. The world border is left to the server (/worldborder): WorldPainter's script export does not
 // write the border settings into level.dat.
