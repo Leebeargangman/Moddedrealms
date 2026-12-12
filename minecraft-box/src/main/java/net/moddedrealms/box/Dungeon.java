@@ -278,8 +278,15 @@ final class Dungeon {
 
     private final Random rnd = new Random(42);
 
+    private record Pos(int x, int y, int z) {
+    }
+
+    /** While not null, set() only records what the built-in map has at each spot (for /dungeon repair). */
+    private Map<Pos, Material> plan;
+
     private void set(int x, int y, int z, Material m) {
-        world.getBlockAt(x, y, z).setType(m, false);
+        if (plan != null) plan.put(new Pos(x, y, z), m);
+        else world.getBlockAt(x, y, z).setType(m, false);
     }
 
     private Material weathered(Material m) {
@@ -345,27 +352,7 @@ final class Dungeon {
         plugin.bosses.spots.clear();
         // load the area first
         for (int cx = -4; cx <= 5; cx++) for (int cz = -10; cz <= 1; cz++) world.getChunkAt(cx, cz).load(true);
-        room(0, 0, 7, 7, 6, Theme.HALL);                  // entrance hall
-        room(0, -34, 12, 12, 7, Theme.CRYPT);             // 1 Crypt
-        room(-40, -34, 11, 11, 7, Theme.DEN);             // 2 Spider Den (Brood Mother)
-        room(-40, -76, 12, 12, 7, Theme.BARRACKS);        // 3 Barracks
-        room(0, -76, 12, 12, 9, Theme.ARENA);             // Bone King's hall
-        room(0, -118, 12, 12, 8, Theme.NETHER);           // 4 Nether Halls
-        room(42, -118, 15, 15, 11, Theme.ARENA);          // the Lich's throne room
-        corridor(0, -7, 0, -22);
-        corridor(-12, -34, -29, -34);
-        corridor(-40, -45, -40, -64);
-        corridor(-28, -76, -12, -76);
-        corridor(0, -88, 0, -106);
-        corridor(12, -118, 27, -118);
-        // decoration
-        for (int i = 0; i < 40; i++) set(-40 + rnd.nextInt(21) - 10, F + 1 + rnd.nextInt(6), -34 + rnd.nextInt(21) - 10, Material.COBWEB);
-        for (int i = 0; i < 10; i++) set(rnd.nextInt(21) - 10, F + 1, -34 + rnd.nextInt(21) - 10, Material.SKELETON_SKULL);
-        for (int i = 0; i < 14; i++) set(rnd.nextInt(21) - 10, F, -118 + rnd.nextInt(21) - 10, Material.MAGMA_BLOCK);
-        for (int z = -86; z <= -66; z += 4) for (int x : new int[]{-50, -30}) set(x, F + 1, z, Material.BARREL);
-        for (int x = 30; x <= 54; x += 4) for (int z : new int[]{-131, -105}) for (int y = F + 1; y <= F + 4; y++) set(x, y, z, Material.CRYING_OBSIDIAN);
-        elevatorCabin(0, 5, true);
-        elevatorCabin(52, -118, false);
+        shape(true);
         entrance = new Location(world, 0.5, F + 1, 1.5, 180, 0);
         rift = new Location(world, -4.5, F + 1, -3.5);
         plugin.rifts.buildRift(rift);
@@ -386,6 +373,57 @@ final class Dungeon {
         plugin.bosses.spots.add(new Bosses.Spot("b" + nextId++, new Location(world, -40.5, F + 1, -34.5), Bosses.Type.BROOD_MOTHER, 10));
         plugin.bosses.spots.add(new Bosses.Spot("b" + nextId++, new Location(world, 0.5, F + 1, -76.5), Bosses.Type.BONE_KING, 15));
         plugin.bosses.spots.add(new Bosses.Spot("b" + nextId++, new Location(world, 42.5, F + 1, -118.5), Bosses.Type.LICH, 20));
+    }
+
+    /** The rooms, corridors and fixed pieces of the built-in map (scatter = the random cobwebs, skulls and magma too). */
+    private void shape(boolean scatter) {
+        room(0, 0, 7, 7, 6, Theme.HALL);                  // entrance hall
+        room(0, -34, 12, 12, 7, Theme.CRYPT);             // 1 Crypt
+        room(-40, -34, 11, 11, 7, Theme.DEN);             // 2 Spider Den (Brood Mother)
+        room(-40, -76, 12, 12, 7, Theme.BARRACKS);        // 3 Barracks
+        room(0, -76, 12, 12, 9, Theme.ARENA);             // Bone King's hall
+        room(0, -118, 12, 12, 8, Theme.NETHER);           // 4 Nether Halls
+        room(42, -118, 15, 15, 11, Theme.ARENA);          // the Lich's throne room
+        corridor(0, -7, 0, -22);
+        corridor(-12, -34, -29, -34);
+        corridor(-40, -45, -40, -64);
+        corridor(-28, -76, -12, -76);
+        corridor(0, -88, 0, -106);
+        corridor(12, -118, 27, -118);
+        for (int z = -86; z <= -66; z += 4) for (int x : new int[]{-50, -30}) set(x, F + 1, z, Material.BARREL);
+        for (int x = 30; x <= 54; x += 4) for (int z : new int[]{-131, -105}) for (int y = F + 1; y <= F + 4; y++) set(x, y, z, Material.CRYING_OBSIDIAN);
+        elevatorCabin(0, 5, true);
+        elevatorCabin(52, -118, false);
+        if (!scatter) return;
+        // random decoration
+        for (int i = 0; i < 40; i++) set(-40 + rnd.nextInt(21) - 10, F + 1 + rnd.nextInt(6), -34 + rnd.nextInt(21) - 10, Material.COBWEB);
+        for (int i = 0; i < 10; i++) set(rnd.nextInt(21) - 10, F + 1, -34 + rnd.nextInt(21) - 10, Material.SKELETON_SKULL);
+        for (int i = 0; i < 14; i++) set(rnd.nextInt(21) - 10, F, -118 + rnd.nextInt(21) - 10, Material.MAGMA_BLOCK);
+    }
+
+    /**
+     * Holes in the built-in rooms: spots where the map has a block but the world now has air (dug out by players before
+     * the Dungeon was protected). fill = put the blocks back. Blocks admins added are never touched; the random
+     * cobwebs and skulls aren't put back.
+     */
+    List<int[]> holes(boolean fill) {
+        Map<Pos, Material> want = new HashMap<>(); // later pieces win, as in a real build (corridors cut the doorways)
+        plan = want;
+        try {
+            shape(false);
+        } finally {
+            plan = null;
+        }
+        List<int[]> out = new ArrayList<>();
+        for (Map.Entry<Pos, Material> e : want.entrySet()) {
+            if (e.getValue().isAir()) continue;
+            Pos q = e.getKey();
+            org.bukkit.block.Block b = world.getBlockAt(q.x(), q.y(), q.z());
+            if (!b.getType().isAir()) continue;
+            out.add(new int[]{q.x(), q.y(), q.z()});
+            if (fill) b.setType(e.getValue(), false);
+        }
+        return out;
     }
 
     private void sp(EntityType t, int max, int level, int x, int z) {
@@ -657,11 +695,11 @@ final class Dungeon {
                 return true;
             }
             s.sendMessage(Component.text("/dungeon tp | edit | setentrance | addspawner <mob> <max> <level> | addboss <"
-                    + java.util.Arrays.toString(Bosses.Type.values()) + "> [respawn-min] | addexit | setrift | remove | list | medical [on|off] | reload | rebuildmap confirm", NamedTextColor.GRAY));
+                    + java.util.Arrays.toString(Bosses.Type.values()) + "> [respawn-min] | addexit | setrift | remove | list | medical [on|off] | reload | repair [confirm] | rebuildmap confirm", NamedTextColor.GRAY));
             return true;
         }
         String sub = a[0].toLowerCase();
-        if (p == null && !List.of("list", "reload", "medical").contains(sub)) {
+        if (p == null && !List.of("list", "reload", "medical", "repair").contains(sub)) {
             s.sendMessage("Players only.");
             return true;
         }
@@ -801,6 +839,20 @@ final class Dungeon {
                 }
                 plugin.getLogger().info("Dungeon medical switched " + (on ? "on" : "off") + " by " + s.getName());
                 s.sendMessage(Component.text("Dungeon medical is now " + (on ? "ON" : "OFF") + " (saved; stays like this after restarts).", NamedTextColor.GREEN));
+            }
+            case "repair" -> {
+                boolean fill = a.length > 1 && a[1].equals("confirm");
+                List<int[]> h = holes(fill);
+                Map<String, Integer> where = new java.util.TreeMap<>(); // 8x8 columns, so a doorway an admin cut stands out
+                for (int[] b : h) where.merge((b[0] >> 3 << 3) + "," + (b[2] >> 3 << 3), 1, Integer::sum);
+                StringBuilder sb = new StringBuilder();
+                where.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(12)
+                        .forEach(x -> sb.append(" [").append(x.getKey()).append("]x").append(x.getValue()));
+                plugin.getLogger().info("Dungeon repair" + (fill ? "" : " (dry run)") + " by " + s.getName() + ": " + h.size() + " holes;" + sb);
+                if (h.isEmpty()) s.sendMessage(Component.text("No holes in the built-in rooms.", NamedTextColor.GREEN));
+                else if (fill) s.sendMessage(Component.text("Filled " + h.size() + " holes in the built-in rooms.", NamedTextColor.GREEN));
+                else s.sendMessage(Component.text(h.size() + " holes in the built-in rooms (x,z of 8x8 areas:" + sb
+                        + "). Anything an admin removed on purpose counts too. /dungeon repair confirm fills them all.", NamedTextColor.YELLOW));
             }
             case "rebuildmap" -> {
                 if (a.length < 2 || !a[1].equals("confirm")) {
