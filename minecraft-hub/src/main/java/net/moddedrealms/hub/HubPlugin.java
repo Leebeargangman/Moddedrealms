@@ -63,8 +63,10 @@ import org.joml.Vector3f;
 
 /**
  * A small hub: one platform, one NPC + pad per game mode with a live player count, and a compass menu. Nothing else
- * to read or do, so a player who lands here picks a game in a few seconds. Players are sent through the proxy's
- * moddedrealms:hub channel (ModdedrealmsNetwork 1.1.0), which also sends back the counts and the most liked mode.
+ * to read or do, so a player who lands here picks a game in a few seconds. Only the modes in `front` stand in front of
+ * spawn; the others wait on the "More games" square down the path behind spawn (and behind a button in the menu).
+ * Players are sent through the proxy's moddedrealms:hub channel (ModdedrealmsNetwork 1.1.0), which also sends back
+ * the counts and the most liked mode.
  */
 public final class HubPlugin extends JavaPlugin implements Listener {
 
@@ -73,7 +75,17 @@ public final class HubPlugin extends JavaPlugin implements Listener {
     record Mode(String id, String server, String name, String pitch, TextColor color, Material icon, Material pad, String skin) {
     }
 
+    /** A station: its mode, the centre of its pad, and which way its NPC faces when nobody is near. */
+    record Station(Mode mode, int x, int z, float yaw) {
+    }
+
+    // the "More games" square: centre z, radius; its pads sit at BACK_PAD_Z, its NPCs 3 blocks further
+    static final int BACK_Z = 29, BACK_R = 9, BACK_PAD_Z = 31;
+
     private final List<Mode> modes = new ArrayList<>();
+    private final List<Mode> front = new ArrayList<>(), back = new ArrayList<>();
+    private final List<Station> stations = new ArrayList<>();
+    private final Map<UUID, Float> homeYaw = new HashMap<>();
     private final Map<String, Integer> online = new HashMap<>();
     private String best = "";
     private World world;
@@ -98,7 +110,7 @@ public final class HubPlugin extends JavaPlugin implements Listener {
         world.setTime(6000);
         world.setSpawnLocation(spawn());
         // keep the platform loaded: the NPCs and signs aren't saved, so an unloaded chunk would lose them
-        for (int cx = -2; cx <= 1; cx++) for (int cz = -2; cz <= 1; cz++) world.getChunkAt(cx, cz).addPluginChunkTicket(this);
+        for (int cx = -2; cx <= 1; cx++) for (int cz = -2; cz <= 2; cz++) world.getChunkAt(cx, cz).addPluginChunkTicket(this);
         getServer().getMessenger().registerOutgoingPluginChannel(this, CHANNEL);
         getServer().getMessenger().registerIncomingPluginChannel(this, CHANNEL, (ch, p, data) -> counts(new String(data, StandardCharsets.UTF_8)));
         getServer().getPluginManager().registerEvents(this, this);
@@ -128,6 +140,15 @@ public final class HubPlugin extends JavaPlugin implements Listener {
                     m.getString("pitch", ""), c == null ? NamedTextColor.WHITE : c, mat(m.getString("icon"), Material.COMPASS),
                     mat(m.getString("pad"), Material.GOLD_BLOCK), m.getString("skin", "steve")));
         }
+        // `front` lists the modes in front of spawn; without it every mode is in front (the 1.2 layout)
+        front.clear();
+        back.clear();
+        List<String> f = getConfig().isList("front") ? getConfig().getStringList("front") : null;
+        for (Mode m : modes) {
+            boolean inFront = f == null || f.stream().anyMatch(id -> id.equalsIgnoreCase(m.id));
+            (inFront ? front : back).add(m);
+        }
+        if (front.isEmpty() && !back.isEmpty()) front.add(back.remove(0)); // never an empty front row
     }
 
     private static Material mat(String name, Material def) {
@@ -139,10 +160,9 @@ public final class HubPlugin extends JavaPlugin implements Listener {
         return new Location(world, 0.5, y + 1, 4.5, 180, 0);
     }
 
-    /** Station i's x: spaced `spacing` apart (default 7), centred on spawn, shifted by `offset`. */
-    private int stationX(int i) {
-        double spacing = getConfig().getDouble("spacing", 7), offset = getConfig().getDouble("offset", 0);
-        return (int) Math.floor((i - (modes.size() - 1) / 2.0) * spacing + offset);
+    /** Station i of n in a row: spaced `spacing` apart, centred on x = 0, shifted by `offset`. */
+    private static int rowX(int i, int n, double spacing, double offset) {
+        return (int) Math.floor((i - (n - 1) / 2.0) * spacing + offset);
     }
 
     // ---------------------------------------------------------------- building
@@ -163,16 +183,12 @@ public final class HubPlugin extends JavaPlugin implements Listener {
                 world.getBlockAt(x, y, z).setType(m, false);
                 world.getBlockAt(x, y - 1, z).setType(Material.STONE_BRICKS, false);
             }
-        for (int i = 0; i < modes.size(); i++) {
-            Mode m = modes.get(i);
-            int sx = stationX(i);
-            for (int dx = -1; dx <= 1; dx++)
-                for (int dz = -1; dz <= 1; dz++) world.getBlockAt(sx + dx, y, -6 + dz).setType(m.pad, false);
-            world.getBlockAt(sx, y, -9).setType(Material.CHISELED_QUARTZ_BLOCK, false);
-            spawnNpc(m, new Location(world, sx + 0.5, y + 1, -8.5, 0, 0));
-            TextDisplay t = text(new Location(world, sx + 0.5, y + 3.3, -8.5), Component.empty(), 1.2f);
-            signs.put(m.id, t);
-        }
+        if (!back.isEmpty()) buildBack(r); // only touches that area when some mode lives there
+        stations.clear();
+        double spacing = getConfig().getDouble("spacing", 7), offset = getConfig().getDouble("offset", 0);
+        for (int i = 0; i < front.size(); i++) station(front.get(i), rowX(i, front.size(), spacing, offset), -6, 0);
+        for (int i = 0; i < back.size(); i++)
+            station(back.get(i), rowX(i, back.size(), getConfig().getDouble("back-spacing", 5), 0), BACK_PAD_Z, 180);
         text(new Location(world, 0.5, y + 7.5, -11.5), Component.text(getConfig().getString("title", "MODDEDREALMS"),
                 NamedTextColor.GOLD, TextDecoration.BOLD), 4f);
         text(new Location(world, 0.5, y + 6.2, -11.5), Component.text(getConfig().getString("subtitle", "Pick a game!"),
@@ -180,14 +196,56 @@ public final class HubPlugin extends JavaPlugin implements Listener {
         refreshSigns();
     }
 
+    /** A pad centred on (x, z) with its NPC 3 blocks behind it, facing `yaw` (0 = towards +z) when nobody is near. */
+    private void station(Mode m, int x, int z, float yaw) {
+        int behind = yaw == 0 ? -3 : 3;
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++) world.getBlockAt(x + dx, y, z + dz).setType(m.pad, false);
+        world.getBlockAt(x, y, z + behind).setType(Material.CHISELED_QUARTZ_BLOCK, false);
+        Mannequin n = spawnNpc(m, new Location(world, x + 0.5, y + 1, z + behind + 0.5, yaw, 0));
+        homeYaw.put(n.getUniqueId(), yaw);
+        signs.put(m.id, text(new Location(world, x + 0.5, y + 3.3, z + behind + 0.5), Component.empty(), 1.2f));
+        stations.add(new Station(m, x, z, yaw));
+    }
+
+    /** The path south from the main platform (behind spawn) to a smaller square with the other modes. */
+    private void buildBack(int r) {
+        int startZ = r - 1, endZ = BACK_Z - BACK_R + 1;
+        for (int z = startZ; z <= endZ; z++) {
+            for (int x = -1; x <= 1; x++) {
+                world.getBlockAt(x, y, z).setType(x == 0 ? Material.SMOOTH_QUARTZ : Material.POLISHED_ANDESITE, false);
+                world.getBlockAt(x, y - 1, z).setType(Material.STONE_BRICKS, false);
+                for (int h = 1; h <= 6; h++) world.getBlockAt(x, y + h, z).setType(Material.AIR, false);
+            }
+            if (z > r && z < endZ - 1)
+                for (int x : new int[]{-2, 2}) {
+                    world.getBlockAt(x, y, z).setType(Material.POLISHED_ANDESITE, false);
+                    world.getBlockAt(x, y + 1, z).setType(Material.ANDESITE_WALL, false);
+                }
+        }
+        for (int x = -BACK_R - 1; x <= BACK_R + 1; x++)
+            for (int z = BACK_Z - BACK_R - 1; z <= BACK_Z + BACK_R + 1; z++) {
+                double d = Math.sqrt(x * x + (z - BACK_Z) * (z - BACK_Z));
+                if (d > BACK_R + 0.5) continue;
+                Material m = d > BACK_R - 0.7 ? Material.POLISHED_ANDESITE : (((x + z) & 1) == 0 ? Material.SMOOTH_QUARTZ : Material.QUARTZ_BRICKS);
+                world.getBlockAt(x, y, z).setType(m, false);
+                world.getBlockAt(x, y - 1, z).setType(Material.STONE_BRICKS, false);
+                for (int h = 1; h <= 6; h++) world.getBlockAt(x, y + h, z).setType(Material.AIR, false);
+            }
+        text(new Location(world, 0.5, y + 6.5, BACK_Z + BACK_R - 1.5), Component.text("MORE GAMES", NamedTextColor.AQUA, TextDecoration.BOLD), 3f);
+        // a small sign where the path leaves the main platform, so players who turn round see where it goes
+        text(new Location(world, 0.5, y + 2.6, r - 0.5), Component.text("▼ More games ▼", NamedTextColor.AQUA, TextDecoration.BOLD), 1.2f);
+    }
+
     private void clearEntities() {
         if (world == null) return;
         for (Entity e : world.getEntities()) if (e.getPersistentDataContainer().has(tagKey)) e.remove();
         signs.clear();
+        homeYaw.clear();
     }
 
-    private void spawnNpc(Mode m, Location at) {
-        world.spawn(at, Mannequin.class, n -> {
+    private Mannequin spawnNpc(Mode m, Location at) {
+        return world.spawn(at, Mannequin.class, n -> {
             n.setPersistent(false);
             n.getPersistentDataContainer().set(tagKey, PersistentDataType.STRING, m.id);
             n.customName(Component.text("CLICK", NamedTextColor.YELLOW, TextDecoration.BOLD));
@@ -262,7 +320,7 @@ public final class HubPlugin extends JavaPlugin implements Listener {
             }
             Location l = n.getLocation();
             if (near == null) {
-                l.setYaw(0);
+                l.setYaw(homeYaw.getOrDefault(n.getUniqueId(), 0f));
                 l.setPitch(0);
             } else {
                 Location eye = near.getEyeLocation();
@@ -293,6 +351,7 @@ public final class HubPlugin extends JavaPlugin implements Listener {
 
     private static final class Menu implements InventoryHolder {
         Inventory inv;
+        boolean more;
 
         @Override
         public Inventory getInventory() {
@@ -301,11 +360,30 @@ public final class HubPlugin extends JavaPlugin implements Listener {
     }
 
     void openMenu(Player p) {
+        openMenu(p, false);
+    }
+
+    /** The main menu holds the front modes and a More games button; `more` opens the other modes. */
+    void openMenu(Player p, boolean more) {
         Menu h = new Menu();
-        h.inv = Bukkit.createInventory(h, 9, Component.text("Choose a game"));
-        int[] slots = modes.size() <= 3 ? new int[]{2, 4, 6} : modes.size() == 4 ? new int[]{1, 3, 5, 7} : new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8};
-        for (int i = 0; i < modes.size() && i < slots.length; i++) {
-            Mode m = modes.get(i);
+        h.more = more;
+        List<Mode> list = more ? back : front;
+        h.inv = Bukkit.createInventory(h, 9, Component.text(more ? "More games" : "Choose a game"));
+        int[] slots = switch (list.size()) {
+            case 1 -> new int[]{4};
+            case 2 -> new int[]{3, 5};
+            case 3 -> new int[]{2, 4, 6};
+            case 4 -> new int[]{1, 3, 5, 7};
+            default -> new int[]{1, 2, 3, 4, 5, 6, 7};
+        };
+        if (more) h.inv.setItem(0, button(Material.ARROW, "Back", NamedTextColor.GRAY, "back", List.of()));
+        else if (!back.isEmpty()) {
+            List<String> names = new ArrayList<>();
+            for (Mode m : back) names.add(m.name);
+            h.inv.setItem(8, button(Material.CHEST, "More games", NamedTextColor.AQUA, "more", List.of(String.join(", ", names))));
+        }
+        for (int i = 0; i < list.size() && i < slots.length; i++) {
+            Mode m = list.get(i);
             ItemStack it = new ItemStack(m.icon);
             ItemMeta meta = it.getItemMeta();
             meta.displayName(Component.text(m.name, m.color, TextDecoration.BOLD).decoration(TextDecoration.ITALIC, false));
@@ -322,6 +400,18 @@ public final class HubPlugin extends JavaPlugin implements Listener {
             h.inv.setItem(slots[i], it);
         }
         p.openInventory(h.inv);
+    }
+
+    private ItemStack button(Material icon, String name, NamedTextColor color, String tag, List<String> lore) {
+        ItemStack it = new ItemStack(icon);
+        ItemMeta meta = it.getItemMeta();
+        meta.displayName(Component.text(name, color, TextDecoration.BOLD).decoration(TextDecoration.ITALIC, false));
+        List<Component> l = new ArrayList<>();
+        for (String line : lore) l.add(Component.text(line, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false));
+        meta.lore(l);
+        meta.getPersistentDataContainer().set(tagKey, PersistentDataType.STRING, tag);
+        it.setItemMeta(meta);
+        return it;
     }
 
     private ItemStack compass() {
@@ -399,14 +489,13 @@ public final class HubPlugin extends JavaPlugin implements Listener {
         for (Player p : world.getPlayers()) {
             if (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR) continue;
             Location at = p.getLocation();
-            int bz = at.getBlockZ();
-            if (bz < -7 || bz > -5 || Math.abs(at.getY() - (y + 1)) > 0.6) continue;
-            Material under = world.getBlockAt(at.getBlockX(), y, bz).getType();
-            for (int i = 0; i < modes.size(); i++) {
-                Mode m = modes.get(i);
-                if (under == m.pad && Math.abs(at.getBlockX() - stationX(i)) <= 1) {
-                    getLogger().fine(p.getName() + " stepped on the " + m.id + " pad");
-                    send(p, m);
+            if (Math.abs(at.getY() - (y + 1)) > 0.6) continue;
+            int bx = at.getBlockX(), bz = at.getBlockZ();
+            Material under = world.getBlockAt(bx, y, bz).getType();
+            for (Station s : stations) {
+                if (under == s.mode().pad && Math.abs(bx - s.x()) <= 1 && Math.abs(bz - s.z()) <= 1) {
+                    getLogger().fine(p.getName() + " stepped on the " + s.mode().id + " pad");
+                    send(p, s.mode());
                     break;
                 }
             }
@@ -451,7 +540,12 @@ public final class HubPlugin extends JavaPlugin implements Listener {
         if (!(e.getInventory().getHolder() instanceof Menu) || !(e.getWhoClicked() instanceof Player p)) return;
         ItemStack it = e.getCurrentItem();
         if (it == null || it.getItemMeta() == null) return;
-        Mode m = modeById(it.getItemMeta().getPersistentDataContainer().get(tagKey, PersistentDataType.STRING));
+        String tag = it.getItemMeta().getPersistentDataContainer().get(tagKey, PersistentDataType.STRING);
+        if ("more".equals(tag) || "back".equals(tag)) {
+            openMenu(p, "more".equals(tag));
+            return;
+        }
+        Mode m = modeById(tag);
         if (m != null) {
             p.closeInventory();
             send(p, m);
