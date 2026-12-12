@@ -469,8 +469,8 @@ final class Listeners implements Listener {
             e.setCancelled(true); // the plaza is safe, and you get a moment after (re)spawning
             return;
         }
-        if (damager != null && (plugin.golem.is(damager) || plugin.storm.isStorm(damager))) {
-            // the golem's slams and ore rain, the storm's skulls and beams: fine anywhere
+        if (damager != null && (plugin.golem.is(damager) || plugin.storm.isStorm(damager) || plugin.bank.isGuard(damager))) {
+            // the golem's slams and ore rain, the storm's skulls and beams, bank guards hitting a robber: fine anywhere
         } else if (attacker != null) {
             if (attacker == victim) {
                 e.setCancelled(true);
@@ -521,6 +521,7 @@ final class Listeners implements Listener {
         plugin.powers.endAll(victim);
         plugin.rifts.died(victim);
         plugin.dungeon.died(victim);
+        plugin.bank.died(victim);
         Player killer = victim.getKiller();
         if (killer == null || killer == victim || !(plugin.inPit(victim.getLocation()) || plugin.pvpOk(killer, victim))) return;
         Profile vp = plugin.profiles.get(victim), kp = plugin.profiles.get(killer);
