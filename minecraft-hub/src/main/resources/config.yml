@@ -8,7 +8,15 @@ y: 100
 spacing: 5
 offset: 0
 
-# Game modes, left to right as players see them from spawn.
+# The modes in front of spawn, the first thing new players see. Every other mode goes to the "More games" square
+# down the path behind spawn, and behind the More games button in the compass menu. Add city here once it opens.
+# Leave `front` out to put every mode in front (the 1.2 layout).
+front:
+  - box
+# blocks between the stations on the More games square
+back-spacing: 5
+
+# Game modes, left to right as players see them (front row from spawn, the others from the path).
 # server = name in velocity.toml [servers]; color = a named colour; icon = item for the compass menu;
 # pad = block of the pad in front of the NPC; skin = a built-in skin (steve, alex, ari, efe, kai, makena, noor, sunny, zuri)
 modes:
@@ -31,7 +39,7 @@ modes:
   minigames:
     server: minigames
     name: "MINIGAMES"
-    pitch: "TNT Run and Murder Mystery"
+    pitch: "TNT Run, Murder, Hide and Seek, Sky Islands"
     color: aqua
     icon: TNT
     pad: DIAMOND_BLOCK
