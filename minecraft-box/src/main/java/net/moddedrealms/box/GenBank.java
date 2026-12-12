@@ -310,6 +310,7 @@ final class GenBank {
         vault.getWorld().playSound(vault, Sound.BLOCK_GRINDSTONE_USE, 1, 0.6f);
         if (tick % 15 == 0 && guards.size() < 8) for (int i = 0; i < 2; i++) guard(pl);
         guardsHit(pl);
+        if (robber == null) return; // the guards took the robber down
         if (now >= heistEnd) succeed(pl);
     }
 
@@ -335,7 +336,8 @@ final class GenBank {
     /** Guards walk at the robber and hit them. */
     private void guardsHit(Player target) {
         Profile rp = plugin.profiles.get(target);
-        for (Mannequin g : guards) {
+        for (Mannequin g : new ArrayList<>(guards)) { // a killing hit ends the heist, which clears the guards
+            if (robber == null) return;
             if (!g.isValid()) continue;
             Location gl = g.getLocation();
             Vector to = target.getLocation().toVector().subtract(gl.toVector()).setY(0);
@@ -347,7 +349,9 @@ final class GenBank {
                 g.teleport(next);
             } else {
                 g.swingMainHand();
-                target.damage(2 + rp.rank * 0.12, g);
+                // The guard is only the direct entity, not the causing one: vanilla drops a hit caused by a mob on
+                // Peaceful (and scales it on Easy/Hard), so damage(x, g) did nothing in a Peaceful Box world.
+                target.damage(2 + rp.rank * 0.12, org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.MOB_ATTACK).withDirectEntity(g).build());
             }
         }
     }
@@ -361,6 +365,11 @@ final class GenBank {
             g.getWorld().spawnParticle(Particle.POOF, g.getLocation().add(0, 1, 0), 20, 0.3, 0.6, 0.3, 0.05);
             g.remove();
         }
+    }
+
+    /** The robber went down (to the guards or to another player): the heist fails there and then. */
+    void died(Player pl) {
+        if (robber != null && robber.equals(pl.getUniqueId())) fail(pl, "was taken down");
     }
 
     boolean isGuard(org.bukkit.entity.Entity e) {
