@@ -1,0 +1,4 @@
+maps/
+*.world
+*.world.bak
+export/
