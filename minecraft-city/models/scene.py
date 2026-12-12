@@ -152,88 +152,135 @@ put(9, 1, 8, "minecraft:birch_door[facing=east,half=lower,hinge=right]")
 put(9, 2, 8, "minecraft:birch_door[facing=east,half=upper,hinge=right]")
 
 # ------------------------------------------------------------------------------------------------ the flat (y 1 = floor level)
+# Vanilla blocks where Minecraft already looks right (beds, bookshelves, plants, rugs, lights); models for the rest.
+# Solid furniture gets barrier blocks so players can't walk through it; seats get an interaction entity (see SEATS).
 F = 1.0
-# bedroom
-show("painting", 7.6, F + 1.0, 9.5, 180)
-show("painting", 5.5, F + 1.0, 11.5, 0)
-show("double_bed", 6.0, F, 3.0 + 12 / 16, 0)
-show("bedside_table", 4.5, F, 3.5, 0)
-show("bedside_table", 7.5, F, 3.5, 0)
-show("table_lamp", 4.5, F + 10 / 16, 3.6, 0)
-show("table_lamp", 7.5, F + 10 / 16, 3.6, 0)
+seats = []  # (x, y, z, yaw, seat height in blocks)
+
+# model name -> seat spots in model units (x, z) and the seat height in model units
+SEAT_SPOTS = {
+    "sofa": ([(-2.67, 8.5), (8, 8.5), (18.67, 8.5)], 9.5),
+    "armchair": ([(8, 8)], 9.5),
+    "chair": ([(8, 8)], 8.8),
+    "bar_stool": ([(8, 8)], 17.5),
+    "office_chair": ([(8, 8)], 8.5),
+    "bench": ([(0, 8), (16, 8)], 8.0),
+    "bus_shelter": ([(4.5, 2.5)], 5.6),
+}
+
+
+def seat(model, x, y, z, yaw=0.0):
+    """Shows a model and adds its seats."""
+    from models import MODELS
+    show(model, x, y, z, yaw)
+    spots, h = SEAT_SPOTS[model]
+    s = MODELS[model].scale
+    a = math.radians(yaw)
+    for mx, mz in spots:
+        lx, lz = (mx - 8) / 16 * s, (mz - 8) / 16 * s
+        seats.append((x + lx * math.cos(a) - lz * math.sin(a), y, z + lx * math.sin(a) + lz * math.cos(a), yaw, h / 16 * s))
+
+
+def solid(*cells):
+    for c in cells:
+        put(*c, "minecraft:barrier")
+
+
+# bedroom: a vanilla double bed (two beds side by side), bedside shelves with a lantern and a plant
+for x in (5, 6):
+    put(x, 1, 3, "minecraft:blue_bed[facing=north,part=head]")
+    put(x, 1, 4, "minecraft:blue_bed[facing=north,part=foot]")
+put(4, 1, 3, "minecraft:chiseled_bookshelf[facing=south,slot_0_occupied=true,slot_1_occupied=true,slot_3_occupied=true,slot_5_occupied=true]")
+put(7, 1, 3, "minecraft:chiseled_bookshelf[facing=south,slot_1_occupied=true,slot_2_occupied=true,slot_4_occupied=true]")
+put(4, 2, 3, "minecraft:lantern")
+put(7, 2, 3, "minecraft:potted_azalea_bush")
+fill(4, 1, 5, 7, 1, 6, "minecraft:light_blue_carpet")
 show("wardrobe", 5.0, F, 9.5, 180)
-show("ceiling_light", 6.0, 4.0, 6.0)
+solid((4, 1, 9), (5, 1, 9), (4, 2, 9), (5, 2, 9))
+show("painting", 7.6, F + 1.0, 9.5, 180)
+put(6, 5, 6, "minecraft:pearlescent_froglight")
+
 # bathroom (north-east corner, x 16..18, z 3..7)
 show("bathtub", 17.0, F, 3.5, 90)
+solid((16, 1, 3), (17, 1, 3))
 show("toilet", 18.5, F, 6.0, 90)
-show("basin", 16.5, F, 7.5 + 0.5, 180)
+show("basin", 16.5, F, 7.5, 180)
 show("washing_machine", 17.6, F, 7.5, 180)
-show("towel_rail", 15.2, F, 4.5, -90)
-show("ceiling_light", 17.0, 4.0, 5.5)
-# kitchen along the north wall, island, stools
+solid((16, 1, 7), (17, 1, 7))
+show("towel_rail", 16.5, F, 4.5, -90)
+put(17, 1, 4, "minecraft:blue_carpet")
+put(18, 1, 4, "minecraft:potted_fern")
+put(17, 5, 5, "minecraft:pearlescent_froglight")
+
+# kitchen along the north wall, island with stools
 show("counter", 10.5, F, 3.5, 0)
 show("counter_hob", 11.5, F, 3.5, 0)
 show("counter_drawers", 12.5, F, 3.5, 0)
 show("counter_sink", 13.5, F, 3.5, 0)
 show("fridge", 14.5, F, 3.5, 0)
+solid((10, 1, 3), (11, 1, 3), (12, 1, 3), (13, 1, 3), (14, 1, 3), (14, 2, 3))
 for x in (10.5, 12.5, 13.5):
     show("wall_cabinet", x, F + 1.6, 3.5, 0)
-show("microwave", 10.5, F + 15 / 16, 3.5, 0)
-show("kettle", 12.6, F + 15 / 16, 3.6, 20)
-show("toaster", 12.2, F + 15 / 16, 3.5, 0)
+show("microwave", 10.5, F + 1, 3.5, 0)
+show("kettle", 12.6, F + 1, 3.6, 20)
 show("counter_drawers", 11.5, F, 6.5, 180)
 show("counter_drawers", 12.5, F, 6.5, 180)
-show("fruit_bowl", 12.0, F + 15 / 16, 6.5)
-show("bar_stool", 11.5, F, 7.6)
-show("bar_stool", 12.5, F, 7.6)
-show("ceiling_light", 12.0, 4.0, 5.0)
-show("plant_small", 10.3, F + 15 / 16, 6.6)
+solid((11, 1, 6), (12, 1, 6))
+put(12, 2, 6, "minecraft:potted_fern")
+seat("bar_stool", 11.5, F, 7.6, 180)
+seat("bar_stool", 12.5, F, 7.6, 180)
+put(12, 5, 5, "minecraft:pearlescent_froglight")
+
 # dining
-show("rug", 12.0, F, 11.0, 0)
+fill(11, 1, 10, 13, 1, 12, "minecraft:light_gray_carpet")
 show("dining_table", 12.0, F, 11.0)
-show("chair", 12.0, F, 9.85, 0)
-show("chair", 12.0, F, 12.15, 180)
-show("chair", 10.85, F, 11.0, -90)
-show("chair", 13.15, F, 11.0, 90)
+seat("chair", 12.0, F, 9.85, 0)
+seat("chair", 12.0, F, 12.15, 180)
+seat("chair", 10.85, F, 11.0, -90)
+seat("chair", 13.15, F, 11.0, 90)
 show("laptop", 11.8, F + 13.5 / 16, 10.9, 20)
-show("ceiling_light", 12.0, 4.0, 11.0)
+put(12, 5, 11, "minecraft:pearlescent_froglight")
+
 # living room
 show("tv_stand", 3.5, F, 15.0, -90)
 show("tv", 3.6, F + 8 / 16, 15.0, -90)
-show("rug", 7.3, F, 15.0, 90)
+solid((3, 1, 14), (3, 1, 15))
+fill(5, 1, 13, 9, 1, 17, "minecraft:white_carpet")
+fill(6, 1, 14, 8, 1, 16, "minecraft:red_carpet")
 show("coffee_table", 7.2, F, 15.0, 90)
-show("sofa", 10.0, F, 15.0, 90)
-show("armchair", 7.2, F, 12.7, 0)
-show("armchair", 7.2, F, 17.4, 180)
+seat("sofa", 10.0, F, 15.0, 90)
+seat("armchair", 7.2, F, 12.7, 0)
+seat("armchair", 7.2, F, 17.4, 180)
 show("side_table", 10.0, F, 17.6)
-show("table_lamp", 10.0, F + 11 / 16, 17.6)
-show("floor_lamp", 10.0, F, 12.3)
-show("plant_big", 3.6, F, 12.0)
-show("bookshelf", 2.875 + 0.5, F, 17.5, -90)
-show("ceiling_light", 7.5, 4.0, 15.0)
+put(3, 1, 12, "minecraft:potted_flowering_azalea_bush")
+fill(3, 1, 17, 3, 2, 18, "minecraft:bookshelf")
+show("painting", 5.5, F + 1.0, 11.5, 0)
+put(7, 5, 15, "minecraft:pearlescent_froglight")
+
 # work corner by the east window
 show("desk", 18.5, F, 13.0, 90)
-show("office_chair", 17.4, F, 13.0, -90)
+seat("office_chair", 17.4, F, 13.0, -90)
 show("monitor", 18.55, F + 13 / 16, 13.0, 90)
 show("desk_lamp", 18.5, F + 13 / 16, 11.9, 90)
-show("plant_small", 18.5, F + 13 / 16, 14.3)
-show("plant_big", 17.5, F, 17.5)
+put(18, 1, 18, "minecraft:potted_bamboo")
+put(16, 5, 14, "minecraft:pearlescent_froglight")
+
 # sideboard against the bathroom wall
 show("tv_stand", 17.0, F, 9.5, 0)
-show("plant_small", 16.0, F + 8 / 16, 9.6)
-show("fruit_bowl", 17.8, F + 8 / 16, 9.6)
+solid((16, 1, 9), (17, 1, 9))
 show("painting", 17.0, F + 1.1, 9.5, 0)
+
 # hall by the front door
 show("coat_rack", 11.6, F, 17.8)
 show("shoe_cabinet", 8.5, F, 18.5, 180)
-# curtains inside the big windows
-for x in (3.0, 8.2, 12.0, 17.6):
-    show("curtain", x + 0.4, F, 18.9, 180)
+solid((8, 1, 18))
+put(7, 1, 18, "minecraft:potted_cactus")
+
+# curtains just inside the big windows (scale 1.5: the back is 0.75 blocks behind the entity)
+for x in (3.0, 12.0, 17.6):  # none at 8.2: the shoe cabinet stands there
+    show("curtain", x + 0.4, F, 18.25, 180)
 for z in (11.0, 17.6):
-    show("curtain", 18.9, F, z + 0.4, 90)
-# light inside (light blocks are invisible)
-for x, y, z, lv in ((6, 3, 6, 13), (12, 3, 5, 13), (17, 3, 5, 12), (12, 3, 11, 13), (7, 3, 15, 13), (10, 2, 12, 11), (10, 2, 17, 10), (4, 2, 4, 10), (8, 2, 4, 10), (17, 2, 12, 10)):
-    put(x, y, z, f"minecraft:light[level={lv}]")
+    show("curtain", 18.25, F, z + 0.4, 90)
 
 # ------------------------------------------------------------------------------------------------ the street
 show("street_lamp", 21.5, 1.5, 10.5, -90)
@@ -248,10 +295,10 @@ show("sign_post", 34.5, 1.5, 22.5, 90)
 show("hydrant", 21.5, 1.5, 17.5, 0)
 show("mailbox", 13.5, 1.5, 21.0, 0)
 show("trash_bin", 8.5, 1.5, 21.0, 0)
-show("bus_shelter", 43.0, 1.5, 35.5, 180)
+seat("bus_shelter", 43.0, 1.5, 35.5, 180)
 show("trash_bin", 39.5, 1.5, 35.8, 0)
-show("bench", 42.5, F, 17.5, 0)
-show("bench", 43.5, F, 7.5, 180)
+seat("bench", 42.5, F, 17.5, 0)
+seat("bench", 43.5, F, 7.5, 180)
 for z in (8.5, 10.5, 12.5):
     show("traffic_cone", 25.5, F, z)
 show("billboard", 10.0, float(ROOF), 15.5, 0)
@@ -299,15 +346,63 @@ def commands():
             c.append(f"setblock {ox + x} {oy + y} {oz + z} {b}")
         else:
             c.append(f"setblock {ox + x} {oy + y} {oz + z} minecraft:air")
+    # Item displays draw their model turned half a turn (Minecraft's item display renderer does that), so the
+    # entity yaw is the model's yaw plus 180: then the model's front (+z) faces the way the scene says.
     for name, x, y, z, yaw, s in world_displays():
         c.append(f"summon minecraft:item_display {x:.4f} {y:.4f} {z:.4f} "
                  f"{{item:{{id:\"minecraft:paper\",count:1,components:{{\"minecraft:item_model\":\"realmcity:{name}\"}}}},"
-                 f"item_display:\"none\",Rotation:[{yaw:.1f}f,0f],Tags:[\"rc_test\"],"
+                 f"item_display:\"none\",Rotation:[{(yaw + 180) % 360:.1f}f,0f],Tags:[\"rc_test\"],"
                  f"transformation:{{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],"
                  f"translation:[0f,{0.5 * s:.4f}f,0f],scale:[{s}f,{s}f,{s}f]}}}}")
+    # seats: a click box as tall as the seat; the realmcity_seats datapack sits the player on it
+    c.append("kill @e[type=interaction,tag=rc_seat]")
+    for x, y, z, yaw, h in seats:
+        c.append(f"summon minecraft:interaction {ox + x:.4f} {oy + y:.4f} {oz + z:.4f} "
+                 f"{{width:0.7f,height:{h:.3f}f,response:1b,Rotation:[{yaw % 360:.1f}f,0f],Tags:[\"rc_seat\",\"rc_test\"]}}")
     sx, sy, sz = SPAWN
     c.append(f"setworldspawn {ox + int(sx)} {oy + int(sy)} {oz + int(sz)}")
     return c
+
+
+def datapack(out_dir):
+    """The realmcity_seats datapack: right-click a seat to sit, sneak to stand up."""
+    import json
+    files = {
+        "pack.mcmeta": json.dumps({"pack": {"description": "Realm City seats", "min_format": 94, "max_format": 99}}, indent=1),
+        "data/realmcity/advancement/sit.json": json.dumps({
+            "criteria": {"sit": {"trigger": "minecraft:player_interacted_with_entity",
+                                 "conditions": {"entity": [{"condition": "minecraft:entity_properties", "entity": "this",
+                                                            "predicate": {"type": "minecraft:interaction"}}]}}},
+            "rewards": {"function": "realmcity:sit"}}, indent=1),
+        # as the player who clicked: find the seat that was just clicked (it carries interaction data)
+        "data/realmcity/function/sit.mcfunction": "\n".join([
+            "advancement revoke @s only realmcity:sit",
+            "execute if predicate realmcity:riding run return 0",
+            "tag @s add rc_sitter",
+            "execute as @e[type=interaction,tag=rc_seat,distance=..8] if data entity @s interaction run function realmcity:seat_at with entity @s",
+            "tag @s remove rc_sitter", ""]),
+        # as the seat: a tiny invisible armour stand at seat height, the player rides it. A rider's feet sit 0.6
+        # below the stand and the sitting pose lifts the body back up, so the stand goes at the top of the seat.
+        "data/realmcity/function/seat_at.mcfunction": "\n".join([
+            "data remove entity @s interaction",
+            "data remove entity @s attack",
+            "execute if entity @e[type=armor_stand,tag=rc_seat_stand,distance=..0.3] run return 0",
+            "$execute at @s rotated as @s run summon minecraft:armor_stand ~ ~$(height) ~ {Tags:[\"rc_seat_stand\",\"rc_new\"],Invisible:1b,Marker:1b,NoGravity:1b,Small:1b,Invulnerable:1b,Silent:1b}",
+            "ride @a[tag=rc_sitter,limit=1] mount @e[type=armor_stand,tag=rc_new,limit=1]",
+            "tag @e[type=armor_stand,tag=rc_new] remove rc_new", ""]),
+        "data/realmcity/function/tick.mcfunction": "\n".join([
+            # (players are never saved in Passengers, so ask the predicate instead)
+            "execute as @e[type=armor_stand,tag=rc_seat_stand] unless predicate realmcity:has_rider run kill @s", ""]),
+        "data/realmcity/predicate/has_rider.json": json.dumps({"condition": "minecraft:entity_properties", "entity": "this",
+                                                               "predicate": {"passenger": {}}}, indent=1),
+        "data/realmcity/predicate/riding.json": json.dumps({"condition": "minecraft:entity_properties", "entity": "this",
+                                                            "predicate": {"vehicle": {}}}, indent=1),
+        "data/minecraft/tags/function/tick.json": json.dumps({"values": ["realmcity:tick"]}, indent=1),
+    }
+    for name, text in files.items():
+        path = os.path.join(out_dir, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "w").write(text)
 
 
 def render(out_dir):
@@ -334,6 +429,24 @@ def render(out_dir):
                 continue
             name = b.split("[")[0].split(":")[1]
             h = 1.0
+            if name in ("barrier", "lantern"):
+                continue
+            small = {"potted_azalea_bush": "azalea_top", "potted_flowering_azalea_bush": "flowering_azalea_top",
+                     "potted_fern": "fern", "potted_bamboo": "bamboo_stalk", "potted_cactus": "cactus_side"}
+            if name in small:  # pot and plant as two small cubes
+                sc.cube(x + 0.3, y, z + 0.3, "minecraft:block/flower_pot", 0.4, 0.4, 0.4)
+                sc.cube(x + 0.25, y + 0.4, z + 0.25, "minecraft:block/" + small[name], 0.5, 0.5, 0.5)
+                continue
+            if name.endswith("_carpet"):
+                sc.cube(x, y, z, "minecraft:block/" + name.replace("_carpet", "_wool"), sy=1 / 16)
+                continue
+            if name.endswith("_bed"):
+                sc.cube(x, y, z, "minecraft:block/" + ("white_wool" if "part=head" in b else name.replace("_bed", "_wool")), sy=9 / 16)
+                continue
+            if name == "chiseled_bookshelf":
+                name = "chiseled_bookshelf_occupied"
+            if name == "pearlescent_froglight":
+                name = "pearlescent_froglight_top"
             if name.endswith("_slab"):
                 name, h = "smooth_stone", 0.5
             if "door" in name:
@@ -344,7 +457,7 @@ def render(out_dir):
                 name = "grass_block_top"
             if name == "oak_log":
                 name = "oak_log"
-            if not _exposed(x, y, z):
+            if not _exposed(x, y, z) and name != "pearlescent_froglight_top":
                 continue
             sc.cube(x, y, z, "minecraft:block/" + name, sy=h)
         for name, x, y, z, yaw in displays:
@@ -358,13 +471,15 @@ def render(out_dir):
 def _exposed(x, y, z):
     for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
         b = blocks.get((x + d[0], y + d[1], z + d[2]))
-        if b is None or "slab" in b or "glass" in b or "leaves" in b or "light" in b or "door" in b or b == "minecraft:air":
+        if b is None or "slab" in b or "carpet" in b or "barrier" in b or "bed" in b or "potted" in b or "lantern" in b or "glass" in b or "leaves" in b or "light" in b or "door" in b or b == "minecraft:air":
             return True
     return False
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "commands":
+    if sys.argv[1] == "datapack":
+        datapack(sys.argv[2])
+    elif sys.argv[1] == "commands":
         cs = commands()
         open(sys.argv[2], "w").write("\n".join(cs) + "\n")
         print(len(cs), "commands")

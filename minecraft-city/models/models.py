@@ -84,6 +84,9 @@ w.box((6.7, 8 - _t, 8 - _a), (9.3, 8 + _t, 8 + _a), {"north": "car_tyre", "south
 w.box((6.62, 8 - _a, 8 - _a), (9.38, 8 + _a, 8 + _a), {"east": "car_wheel", "west": "car_wheel"})
 
 
+# Beds, bookshelves, plants, rugs and lights are vanilla blocks in the flat: they look right in Minecraft already.
+# Models are kept for what vanilla can't do: sofas, chairs, kitchens, screens, bathrooms, cars and street props.
+
 # ------------------------------------------------------------------------------------------------ living room
 
 m = model("sofa", about="Three-seat sofa, 2.5 blocks wide")
@@ -120,26 +123,6 @@ m.box((-6, 3, 7.5), (22, 19, 8.5), {"*": "tv_back", "south": "tv_screen"}, emit=
 m.box((6, 0, 6), (10, 0.6, 10), "tv_back")
 m.box((7.5, 0.6, 7), (8.5, 3, 7.5), "tv_back")
 
-m = model("floor_lamp", about="Floor lamp with a glowing shade")
-m.box((5, 0, 5), (11, 0.8, 11), "metal_black")
-m.box((7.5, 0.8, 7.5), (8.5, 25, 8.5), "metal_black")
-m.box((3.5, 24, 3.5), (12.5, 31, 12.5), {"*": "lamp_shade", "up": None, "down": "bulb"}, emit=13)
-
-m = model("plant_big", about="Potted plant, about 1.7 blocks tall")
-m.box((4, 0, 4), (12, 8, 12), {"*": "terracotta_pot", "up": "soil"})
-for ang in (0, 45, -45):
-    m.box((-2, 6, 7.99), (18, 27, 8.01), {"north": "leaves", "south": "leaves"}, rot=tilt("y", ang, (8, 8, 8)) if ang else None)
-m.box((7.99, 6, -2), (8.01, 27, 18), {"east": "leaves", "west": "leaves"})
-
-m = model("bookshelf", about="Walnut bookshelf, 1 block wide and 2 tall")
-m.box((0, 0, 10), (16, 31, 16), {"*": "wood_walnut", "south": "books"})
-m.box((0, 31, 10), (16, 32, 16.5), "wood_walnut")
-m.box((0, 0, 16), (1, 31, 16.5), "wood_walnut")
-m.box((15, 0, 16), (16, 31, 16.5), "wood_walnut")
-m.box((1, 15.2, 16), (15, 16, 16.5), "wood_walnut")
-
-m = model("rug", about="Rug, 2.5 x 2 blocks")
-m.box((-12, 0, -8), (28, 0.4, 24), {"up": "rug", "north": "rug", "south": "rug", "east": "rug", "west": "rug"})
 
 m = model("painting", about="Framed picture to hang on a wall (back against z 0)")
 m.box((-4, 2, 0), (20, 16, 0.8), {"*": "wood_walnut", "south": "painting_coast"})
@@ -165,18 +148,18 @@ m.box((4, 0.5, 4.8), (12, 6, 5.2), {"*": "metal_steel", "south": "laptop_screen"
 # ------------------------------------------------------------------------------------------------ kitchen
 
 def counter(name, top="stone_counter", front="cabinet_front", about=""):
-    m = model(name, about=about or "Kitchen counter, 1 block; back against z 0")
-    m.box((0, 1, 0), (16, 14, 15), {"*": "wood_white", "south": front})
+    m = model(name, about=about or "Kitchen counter, a full block; back against z 0")
+    m.box((0, 1, 0), (16, 15, 15), {"*": "wood_white", "south": front})
     m.box((0, 0, 0), (16, 1, 14), "plastic_black")
-    m.box((0, 14, 0), (16, 15, 16), {"*": "stone_counter", "up": top})
+    m.box((0, 15, 0), (16, 16, 16), {"*": "stone_counter", "up": top})
     return m
 
 
 counter("counter")
 counter("counter_drawers", front="drawer_front")
 m = counter("counter_sink", top="sink_top", about="Kitchen counter with a sink and tap")
-m.box((7.2, 15, 1.5), (8.8, 20, 3), "metal_steel")
-m.box((7.2, 18.5, 3), (8.8, 20, 7), "metal_steel")
+m.box((7.2, 16, 1.5), (8.8, 21, 3), "metal_steel")
+m.box((7.2, 19.5, 3), (8.8, 21, 7), "metal_steel")
 m = counter("counter_hob", top="hob", front="oven_front", about="Kitchen counter with a hob and an oven")
 
 m = model("wall_cabinet", about="Wall cupboard; hang it with its bottom 1.6 blocks above the floor")
@@ -197,32 +180,9 @@ m.box((7.5, 0.6, 7.5), (8.5, 16, 8.5), "metal_black")
 m.box((4.5, 16, 4.5), (11.5, 17.5, 11.5), "leather_brown")
 m.box((5, 6, 5), (11, 6.6, 11), "metal_black")
 
-m = model("ceiling_light", about="Ceiling light; hangs from the block above (top at y 16)")
-m.box((5, 15, 5), (11, 16, 11), "plastic_white")
-m.box((7.5, 11, 7.5), (8.5, 15, 8.5), "metal_black")
-m.box((5, 8, 5), (11, 11, 11), {"*": "lamp_shade", "down": "bulb"}, emit=14)
 
 # ------------------------------------------------------------------------------------------------ bedroom
 
-m = model("double_bed", about="Double bed, 2 blocks wide and about 2.2 long; headboard at the back (-z)")
-m.box((-8, 2, -12), (24, 6, 23), "wood_walnut")
-m.box((-7.5, 6, -10), (23.5, 10, 22.5), "bed_sheet")
-m.box((-7.8, 7, -3), (23.8, 10.8, 22.8), {"*": "duvet", "down": None})
-m.box((-6, 10, -9.5), (6.5, 12.6, -4), "pillow")
-m.box((9.5, 10, -9.5), (22, 12.6, -4), "pillow")
-m.box((-8, 2, -12), (24, 24, -10), "fabric_teal")
-for x, z in ((-8, -12), (22.5, -12), (-8, 21.5), (22.5, 21.5)):
-    m.box((x, 0, z), (x + 1.5, 2, z + 1.5), "wood_walnut")
-
-m = model("bedside_table", about="Bedside table with drawers")
-m.box((2, 1, 3), (14, 10, 15), {"*": "wood_walnut", "south": "drawer_front"})
-for x, z in ((2, 3), (13, 3), (2, 14), (13, 14)):
-    m.box((x, 0, z), (x + 1, 1, z + 1), "metal_black")
-
-m = model("table_lamp", about="Small table lamp")
-m.box((6, 0, 6), (10, 0.8, 10), "ceramic_white")
-m.box((7.5, 0.8, 7.5), (8.5, 5, 8.5), "ceramic_white")
-m.box((5, 5, 5), (11, 10, 11), {"*": "lamp_shade", "down": "bulb", "up": None}, emit=12)
 
 m = model("wardrobe", about="Two-door wardrobe, 2 blocks wide and 2 tall; back against z 0")
 m.box((-8, 0, 0), (24, 31, 12), {"*": "wood_white", "south": "wardrobe_front"})
@@ -372,14 +332,6 @@ for i in range(5):
     m.box((i * 1.6, 0.5, z0), (i * 1.6 + 1.6, 31, z0 + 1.0), "curtain")
 m.box((-1, 31, 0.2), (10, 31.6, 0.8), "metal_black")
 
-m = model("plant_small", about="Small potted plant")
-m.box((5.5, 0, 5.5), (10.5, 5, 10.5), {"*": "ceramic_white", "up": "soil"})
-for ang in (0, 45, -45):
-    m.box((3, 4, 7.99), (13, 13, 8.01), {"north": "leaves", "south": "leaves"}, rot=tilt("y", ang, (8, 8, 8)) if ang else None)
-
-m = model("fruit_bowl", about="Bowl of fruit")
-m.box((4, 0, 4), (12, 2, 12), "ceramic_white")
-m.box((4.5, 2, 4.5), (11.5, 3.6, 11.5), "fruit")
 
 m = model("kettle", about="Kettle")
 m.box((5.5, 0, 5.5), (10.5, 0.6, 10.5), "plastic_black")
@@ -387,8 +339,6 @@ m.box((6, 0.6, 6), (10, 6, 10), "metal_steel")
 m.box((10, 3, 7.4), (11.4, 6, 8.6), "plastic_black")
 m.box((5, 4.5, 7.6), (6, 5.5, 8.4), "metal_steel")
 
-m = model("toaster", about="Toaster")
-m.box((4.5, 0, 6), (11.5, 5, 10), {"*": "paint_red", "up": "metal_black"})
 
 m = model("toilet", about="Toilet; faces +z")
 m.box((5, 0, 5), (11, 6, 12), "ceramic_white")

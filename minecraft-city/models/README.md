@@ -4,12 +4,18 @@ Every Realm City model is our own: cuboids written in code (`models.py`) with te
 (`textures.py`), so they can be changed, recoloured or redrawn at any time. Nothing is bought or copied.
 
 The test set: one saloon car (body plus four wheels, three colours), the furniture for one flat (living room,
-kitchen, dining, bedroom, bathroom, work corner) and the props for one street corner. 57 models, 88 textures,
-a 176 KB resource pack.
+kitchen, dining, bathroom, work corner) and the props for one street corner. 46 models, 78 textures, a 157 KB
+resource pack.
+
+Models are only for what vanilla can't do well: sofas and chairs, kitchens, screens, bathrooms, cars and street
+props. Beds, bookshelves, plants in pots, rugs (carpet) and lights (froglights in the ceiling) are vanilla blocks,
+because they already look right in Minecraft. Kitchen counters are exactly one block tall so vanilla blocks and
+small models sit flush on top.
 
 ![street corner](previews/corner.png)
 ![the flat](previews/flat.png)
 ![inside](previews/inside.png)
+![kitchen](previews/kitchen.png)
 ![car](previews/car.png)
 
 ## Files
@@ -33,8 +39,21 @@ VANILLA_TEX=<path to Minecraft's block textures> python3 scene.py render preview
 
 Each model is an item model. A plugin (or the commands from `scene.py`) shows it with an item display holding
 paper with the `minecraft:item_model` component set to `realmcity:<name>`, display transform `none`, scale
-`Model.scale` and translation `0.5 × scale` up, so the model's bottom centre sits on the entity's position. Yaw 0
-faces +z, as with Box's models.
+`Model.scale` and translation `0.5 × scale` up, so the model's bottom centre sits on the entity's position.
+
+Facing: a model's front is +z. Minecraft draws an item display's model turned half a turn, so the entity's yaw
+must be the yaw you want **plus 180**: entity yaw 180 shows the front facing south (+z). `scene.py` adds the 180.
+
+## Seats and solid furniture
+
+Furniture you can sit on (sofas, armchairs, chairs, stools, the office chair, benches, the bus shelter) gets an
+invisible interaction entity as tall as the seat. `python3 scene.py datapack DIR` writes the `realmcity_seats`
+datapack: right-clicking a seat puts the player on a tiny invisible armour stand at seat height, sneaking stands
+them up and the stand is removed. Tested on Paper 1.21.11 with a bot: it sits at the right height and stands up on
+sneak. The city plugin will do the same in Java later; the datapack is for the test world.
+
+Big furniture that players shouldn't walk through (counters, the fridge, wardrobe, bath, TV unit) has invisible
+barrier blocks inside it.
 
 One item model must fit inside -16..32 units, about 3 blocks at scale 1, so big things use a larger display
 scale: the car and curtains 1.5, lamps, traffic lights, signs and the bus shelter 2, the billboard 3. The car is
