@@ -133,9 +133,11 @@ def terrain_at(x, z):
     # a narrow beach, then lowland rising inland
     h = SEA + 1 + 5 * smoothstep(0, 0.04, inland) + 12 * smoothstep(0.04, 0.4, inland)
     hills = (fractal(x, z, 700, 6, SEED + 4) + 1) / 2
-    # some regions are rolling plains, others proper hill country
-    hilly = smoothstep(-0.15, 0.35, fractal(x, z, 1700, 3, SEED + 8))
-    h = h + (10 + 50 * hilly) * hills * smoothstep(0.03, 0.4, inland)
+    # more than half the land is hill country, with rolling plains between
+    hilly = smoothstep(-0.35, 0.2, fractal(x, z, 1700, 3, SEED + 8))
+    h = h + (12 + 60 * hilly) * hills * smoothstep(0.03, 0.4, inland)
+    # foothills: sharper, smaller ridges on top, strongest in the hill country
+    h = h + 22 * hilly * ridged(x, z, 420, 4, SEED + 40) * smoothstep(0.05, 0.45, inland)
     mtn = np.maximum(smoothstep(-1650, -2600, x), smoothstep(1950, 2850, x))
     mtn = np.maximum(mtn, 0.7 * smoothstep(900, 400, np.hypot(x - 900, z + 1950)))  # a smaller range in the north-east
     h = h + 135 * mtn * ridged(x, z, 1100, 5, SEED + 5) * smoothstep(0.08, 0.5, inland)
@@ -328,17 +330,17 @@ def _strip(z0):
     ter[river & (rough > 0.25)] = T_SAND
     beach = land & (inland < 0.045 + 0.02 * rough) & (h < SEA + 5) & (city > CITY_FLAT + 60)
     ter[beach] = T_SAND
-    rock = land & ((slope > 0.95 + 0.15 * rough) | (h > 140 + 14 * rough))
+    rock = land & ((slope > 0.95 + 0.15 * rough) | (h > 150 + 14 * rough))
     ter[rock] = T_STONE_MIX
     snow = land & (h > 196 + 10 * rough)
     ter[snow] = T_SNOW
 
-    # forests: broadleaf in the lowlands, pines higher up; none in or right round the city
-    open_ground = land & ~beach & ~rock & (city > CITY_FLAT + 450)
+    # forests: broadleaf in the lowlands, pines higher up, scattered trees on open grass; none downtown
+    open_ground = land & ~beach & ~rock & (city > CITY_FLAT + 250)
     fn = fractal(x, z, 650, 4, SEED + 20)
-    broad = np.where(open_ground & (h < 118), smoothstep(0.05, 0.4, fn) * (1 - smoothstep(105, 118, h)), 0)
+    broad = np.where(open_ground & (h < 135), np.maximum(smoothstep(-0.3, 0.15, fn), 0.2) * (1 - smoothstep(120, 135, h)), 0)
     pn = fractal(x, z, 500, 4, SEED + 21)
-    pine = np.where(open_ground & (h > 100), smoothstep(-0.1, 0.3, pn) * smoothstep(100, 115, h), 0)
+    pine = np.where(open_ground & (h > 110), smoothstep(-0.35, 0.1, pn) * smoothstep(110, 125, h), 0)
     ter[(pine > 0.5) & (rough > 0)] = T_PODZOL
     frost = land & (h > 175 + 10 * rough)
     return (z0, np.round(h * 257).astype(np.uint16), ter, np.round(broad * 15).astype(np.uint8),

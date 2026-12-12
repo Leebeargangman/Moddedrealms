@@ -24,12 +24,12 @@ and `pines.png` (tree density 0–15), `frost.png` (snow cover) and `river.png` 
 them into `RealmCity.world` (open it in WorldPainter to paint on top) and, with a third argument, exports a
 Minecraft 1.21.11 world into that folder.
 
-What the world has: sea level Y 62, heights Y 22–209, build limits -64 to 320, sand coasts and river beds of gravel,
-stone and snow on the mountains, broadleaf forests in the lowlands and pines higher up (none within about 870 blocks
+What the world has: sea level Y 62, heights Y 22–228, build limits -64 to 320, sand coasts and river beds of gravel,
+stone and snow on the mountains, broadleaf forests in the lowlands, pines higher up and scattered trees on open grass (none within about 670 blocks
 of downtown, so the city has open ground), ores underground and spawn downtown. The export sets no world border:
 use `/worldborder center 0 0` and `/worldborder set 7000` for the map edge, or `/worldborder center -550 950` and
 `/worldborder set 2000` for the starting border from the plan.
 
-Checked on Paper 1.21.11: the export (196 region files, about 1 GB) loads in 10 seconds without chunk errors, and
+Checked on Paper 1.21.11: the export (196 region files, about 1.1 GB) loads in 9 seconds without chunk errors, and
 blocks at sample spots match the maps (grass lowland, sand sea floor under water at Y 61, stone on the Strait Isle,
-snow on the peaks, bedrock at Y -64).
+snow on the peaks, bedrock at Y -64, about 2,200 leaf blocks in one 24 × 24 forest patch).
