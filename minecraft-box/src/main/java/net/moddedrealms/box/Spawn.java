@@ -115,6 +115,8 @@ final class Spawn {
         // just four at spawn: everything else lives in the ★ menu
         npc(w, new Location(w, -8.5, g + 1, SPAWN_Z + 2.5, 270, 0), "rewards", "Daily & Quests", NamedTextColor.GREEN, "efe", Material.CHEST);
         npc(w, new Location(w, 9.5, g + 1, SPAWN_Z + 2.5, 90, 0), "pets", "Pets", NamedTextColor.GOLD, "sunny", Material.EGG);
+        // straight ahead of where you spawn, under the BOX sign: the way to your gens
+        npc(w, new Location(w, 0.5, g + 1, SPAWN_Z - 8.5, 0, 0), "plot", "My Gens", NamedTextColor.GOLD, "makena", Material.GOLD_BLOCK);
         updateGolemSign(plugin.golem);
     }
 

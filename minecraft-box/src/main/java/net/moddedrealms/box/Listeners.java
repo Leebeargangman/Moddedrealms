@@ -79,7 +79,11 @@ final class Listeners implements Listener {
     public void onBreak(BlockBreakEvent e) {
         Player pl = e.getPlayer();
         Block b = e.getBlock();
-        if (b.getWorld() != plugin.world) return;
+        if (b.getWorld() != plugin.world) {
+            // the Dungeon, the Rifts and any other world: built, not mined (admins in creative can still edit)
+            if (!admin(pl)) e.setCancelled(true);
+            return;
+        }
         Profile p = plugin.profiles.get(pl);
         Mines.Mine m = plugin.mines.at(b.getX(), b.getY(), b.getZ());
         if (m != null && m.isMineBlock(b.getType())) {
@@ -269,6 +273,15 @@ final class Listeners implements Listener {
             pl.playSound(b.getLocation(), Sound.BLOCK_ANVIL_USE, 0.6f, 1.4f);
             pl.sendActionBar(Component.text("Upgraded to a " + Plots.GEN_NAMES[to - 1] + " Gen!", NamedTextColor.GOLD));
         } else collect(pl, p, gen);
+    }
+
+    /** Hitting an NPC opens it too (easier on Bedrock and touch screens). NPCs are invulnerable, so no damage event comes for them. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onNpcHit(io.papermc.paper.event.player.PrePlayerAttackEntityEvent e) {
+        String id = e.getAttacked().getPersistentDataContainer().get(plugin.tag, PersistentDataType.STRING);
+        if (id == null || !id.startsWith("npc:")) return;
+        e.setCancelled(true);
+        npc(e.getPlayer(), id);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
