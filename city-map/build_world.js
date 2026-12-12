@@ -64,12 +64,9 @@ if (ores != null) {
 }
 print("Ores applied everywhere: " + (ores != null ? ores.isApplyEverywhere() : "no settings"));
 
-// spawn downtown; the world border covers the whole map (the 2000-block starting border is a server setting)
+// spawn downtown. The world border is left to the server (/worldborder): WorldPainter's script export does not
+// write the border settings into level.dat.
 world.setSpawnPoint(new Point(CITY_X, CITY_Z));
-var border = world.getBorderSettings();
-border.setCentreX(0);
-border.setCentreY(0);
-border.setSize(2 * HALF);
 
 print("Saving " + worldFile);
 wp.saveWorld(world).toFile(worldFile).go();

@@ -26,6 +26,10 @@ Minecraft 1.21.11 world into that folder.
 
 What the world has: sea level Y 62, heights Y 22–209, build limits -64 to 320, sand coasts and river beds of gravel,
 stone and snow on the mountains, broadleaf forests in the lowlands and pines higher up (none within about 870 blocks
-of downtown, so the city has open ground), ores underground, spawn downtown and a world border at the map edge.
-The 2000-block starting border from the plan is a server setting:
-`/worldborder center -550 950` then `/worldborder set 2000`.
+of downtown, so the city has open ground), ores underground and spawn downtown. The export sets no world border:
+use `/worldborder center 0 0` and `/worldborder set 7000` for the map edge, or `/worldborder center -550 950` and
+`/worldborder set 2000` for the starting border from the plan.
+
+Checked on Paper 1.21.11: the export (196 region files, about 1 GB) loads in 10 seconds without chunk errors, and
+blocks at sample spots match the maps (grass lowland, sand sea floor under water at Y 61, stone on the Strait Isle,
+snow on the peaks, bedrock at Y -64).
