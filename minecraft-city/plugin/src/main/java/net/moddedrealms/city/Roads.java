@@ -6,6 +6,9 @@ import com.google.gson.reflect.TypeToken;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -181,6 +184,45 @@ final class Roads implements Listener {
         } catch (Exception e) {
             plugin.getLogger().warning("Can't save roads.json: " + e.getMessage());
         }
+    }
+
+    /** Replaces the road networks of the worlds in another file in the plugin folder (a road scan), keeping a copy of
+     *  roads.json as it was. Returns what changed. */
+    String importFile(String name) {
+        if (name.contains("/") || name.contains("\\") || name.contains("..")) return "Just a file name in the plugin folder.";
+        File f = new File(plugin.getDataFolder(), name);
+        if (!f.isFile()) return "There is no " + name + " in plugins/" + plugin.getName() + ".";
+        Map<String, Graph> m;
+        try {
+            m = gson.fromJson(Files.readString(f.toPath()), new TypeToken<Map<String, Graph>>() {}.getType());
+        } catch (Exception e) {
+            return "Can't read " + name + ": " + e.getMessage();
+        }
+        if (m == null || m.isEmpty()) return name + " has no roads in it.";
+        String kept = "";
+        if (file.exists()) try {
+            File copy = new File(plugin.getDataFolder(), "roads-before-" + new SimpleDateFormat("yyyy-MM-dd-HHmmss").format(new Date()) + ".json");
+            Files.copy(file.toPath(), copy.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            kept = " The old roads are kept in " + copy.getName() + ".";
+        } catch (Exception e) {
+            return "Can't keep a copy of roads.json, so nothing changed: " + e.getMessage();
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, Graph> e : m.entrySet()) {
+            Graph g = e.getValue();
+            if (g == null || g.nodes == null || g.edges == null) continue;
+            for (Map.Entry<Integer, Node> n : g.nodes.entrySet()) n.getValue().id = n.getKey();
+            g.out = null;
+            Graph old = graphs.put(e.getKey(), g);
+            long junctions = g.nodes.keySet().stream().filter(id -> g.degree(id) >= 3).count();
+            sb.append(sb.length() == 0 ? "" : "; ").append(e.getKey()).append(": ")
+                    .append(old == null ? 0 : old.nodes.size()).append(" -> ").append(g.nodes.size()).append(" road points, ")
+                    .append(junctions).append(" junctions");
+        }
+        selected.clear();
+        lastEdge.clear();
+        save();
+        return "Roads loaded from " + name + " (" + sb + ")." + kept;
     }
 
     Graph graph(World w) {
