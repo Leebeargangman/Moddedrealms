@@ -38,6 +38,26 @@ blocks at sample spots match the maps (grass lowland, sand sea floor under water
 snow on the peaks, bedrock at Y -64, about 2,200 leaf blocks in one 24 × 24 forest patch).
 
 
+## Street plan
+
+![street plan](streets-plan.png)
+
+`streets.py` designs the streets for the Realm City plugin and writes `../minecraft-city/plugin/src/main/resources/city/plan.json`
+(and the picture above). It uses `make_map.py`'s terrain, so streets stop at the sea, cross the river only on short
+bridges (48 blocks at most) and stay on the flat ground.
+
+```bash
+python3 streets.py
+```
+
+The plan: a ring road round the west, 13 roundabouts, boulevards and diagonal parkways, a downtown grid, curved
+streets along the river and the coast, crescents in the hills and Old Town's spokes round its square. The script cuts
+streets where they meet, makes the roundabouts' one-way rings, removes short leftover pieces and dead ends, and keeps
+only what connects to City Plaza. It then lines the streets with building lots, biggest first (30 x 30 for towers
+downtown down to 13 x 14 for small shops and homes), each facing its street, and gives each lot a type that suits its
+district. It prints any sharp junctions or short pieces it finds. Last run: 174 street pieces, 53 pieces of
+roundabout, 13 roundabouts, 103 junctions and 306 lots.
+
 ## District plan
 
 ![district plan](district-plan.png)

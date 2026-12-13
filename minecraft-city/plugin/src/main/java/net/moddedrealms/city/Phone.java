@@ -228,7 +228,7 @@ final class Phone implements Listener, TabExecutor {
 
     private void gps(Player p) {
         Screen s = screen("GPS");
-        CityPlan.Plan plan = plugin.city.plan;
+        CityPlan.Plan plan = plugin.city.live;
         var spawn = plugin.city.spawn();
         if (spawn != null) set(s, 10, icon(Material.LODESTONE, "City Plaza", NamedTextColor.WHITE, "Spawn, the fountain"), () -> point(p, "City Plaza", spawn.getX(), spawn.getY(), spawn.getZ()));
         // district centres: the middle of each district's lots

@@ -24,14 +24,45 @@ import org.bukkit.entity.Player;
  */
 final class CityPlan {
 
+    /**
+     * A street between two junctions: a line of points (x, z on block centres) any direction. Kinds: street,
+     * avenue, boulevard (planted median), highway (barrier, two lanes each way) and ring (a roundabout's one-way
+     * carriageway). Plan 1 streets were straight lines from a to b, read into points.
+     */
     static final class Street {
-        String name;
-        boolean avenue;
-        int[] a, b;
+        String name, kind;
+        boolean avenue; // plan 1
+        int[] a, b;     // plan 1
+        int half;
+        double lane, speed;
+        boolean oneway;
+        int ring;
+        double[][] pts;
+        transient double minX, minZ, maxX, maxZ;
 
-        boolean vertical() {
-            return a[0] == b[0];
+        boolean isRing() {
+            return ring > 0;
         }
+
+        /** Distance from (x, z) (block centres) to the street's middle line. */
+        double distance(double x, double z) {
+            double best = 1e18;
+            for (int i = 0; i + 1 < pts.length; i++) best = Math.min(best, segDist(x, z, pts[i], pts[i + 1]));
+            return best;
+        }
+    }
+
+    static double segDist(double x, double z, double[] p, double[] q) {
+        double dx = q[0] - p[0], dz = q[1] - p[1], l2 = dx * dx + dz * dz;
+        double t = l2 == 0 ? 0 : Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / l2));
+        return Math.hypot(x - p[0] - dx * t, z - p[1] - dz * t);
+    }
+
+    /** A roundabout: the ring's middle line is r from (x, z); the island is inside it. */
+    static final class Roundabout {
+        String name;
+        double x, z;
+        int r;
     }
 
     static final class Lot {
@@ -45,23 +76,57 @@ final class CityPlan {
     }
 
     static final class Plan {
-        int street_half, avenue_half;
+        int format;
+        int street_half, avenue_half; // plan 1
         double[] spawn;
         int[] plaza;
+        List<int[]> promenade; // x, z0, z1: paving from the plaza down to the river
         List<String> districts;
         Grid district_grid;
         List<Street> streets;
+        List<Roundabout> roundabouts;
         List<Lot> lots;
+
+        /** Plan 1 into the plan 2 shape (lines of points with kinds), and the bounds of every street. */
+        Plan normalise() {
+            if (streets == null) streets = new java.util.ArrayList<>();
+            if (roundabouts == null) roundabouts = new java.util.ArrayList<>();
+            if (promenade == null) promenade = new java.util.ArrayList<>();
+            if (lots == null) lots = new java.util.ArrayList<>();
+            for (Street s : streets) {
+                if (s.pts == null) {
+                    s.pts = new double[][]{{s.a[0], s.a[1]}, {s.b[0], s.b[1]}};
+                    s.kind = s.avenue ? "avenue" : "street";
+                    s.half = s.avenue ? (avenue_half > 0 ? avenue_half : 6) : (street_half > 0 ? street_half : 5);
+                    s.lane = Roads.LANE_OFFSET;
+                    s.speed = s.avenue ? 0.6 : 0;
+                }
+                if (s.kind == null) s.kind = "street";
+                s.minX = s.minZ = 1e18;
+                s.maxX = s.maxZ = -1e18;
+                for (double[] p : s.pts) {
+                    s.minX = Math.min(s.minX, p[0]);
+                    s.maxX = Math.max(s.maxX, p[0]);
+                    s.minZ = Math.min(s.minZ, p[1]);
+                    s.maxZ = Math.max(s.maxZ, p[1]);
+                }
+            }
+            return this;
+        }
     }
 
     /** Where the plan was built. */
     static final class Built {
         String world;
         int roadY;
+        int format; // the plan format the streets were built from (0: before 1.4, plan 1)
     }
 
     private final CityPlugin plugin;
     final Plan plan;
+    /** The plan the world's streets were built from: until /city rebuild, an older one than the plugin carries, so the
+     *  bar names the streets that are really there. */
+    Plan live;
     Built built;
     private final File builtFile;
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
@@ -84,12 +149,21 @@ final class CityPlan {
         } catch (Exception e) {
             plugin.getLogger().warning("Can't read the city plan: " + e.getMessage());
         }
-        plan = p;
+        plan = p == null ? null : p.normalise();
         builtFile = new File(plugin.getDataFolder(), "city.json");
         if (builtFile.exists()) try {
             built = gson.fromJson(Files.readString(builtFile.toPath()), Built.class);
         } catch (Exception e) {
             plugin.getLogger().warning("Can't read city.json: " + e.getMessage());
+        }
+        live = plan;
+        if (built != null && plan != null && built.format < plan.format) {
+            Plan old = resourcePlan("city/plan-" + Math.max(1, built.format) + ".json");
+            if (old != null) {
+                live = old;
+                plugin.getLogger().info("The streets in " + built.world + " are from an older plan: /city rebuild changes them to this one ("
+                        + plan.streets.size() + " street pieces, " + plan.roundabouts.size() + " roundabouts, " + plan.lots.size() + " lots).");
+            }
         }
     }
 
@@ -102,7 +176,18 @@ final class CityPlan {
     }
 
     int half(Street s) {
-        return s.avenue ? plan.avenue_half : plan.street_half;
+        return s.half;
+    }
+
+    /** A plan shipped in the jar (an older one, to clear its streets away when the new plan is built). */
+    Plan resourcePlan(String path) {
+        try (var in = plugin.getResource(path)) {
+            if (in == null) return null;
+            return gson.fromJson(new InputStreamReader(in, StandardCharsets.UTF_8), Plan.class).normalise();
+        } catch (Exception e) {
+            plugin.getLogger().warning("Can't read " + path + ": " + e.getMessage());
+            return null;
+        }
     }
 
     World world() {
@@ -112,39 +197,38 @@ final class CityPlan {
     Location spawn() {
         World w = world();
         if (w == null) return null;
-        return new Location(w, plan.spawn[0], built.roadY + 1, plan.spawn[1], (float) plan.spawn[2], 0);
+        return new Location(w, live.spawn[0], built.roadY + 1, live.spawn[1], (float) live.spawn[2], 0);
     }
 
     String district(double x, double z) {
-        if (plan == null) return null;
-        Grid g = plan.district_grid;
+        if (live == null) return null;
+        Grid g = live.district_grid;
         int i = (int) Math.floor((x - g.x) / g.cell), j = (int) Math.floor((z - g.z) / g.cell);
         if (j < 0 || j >= g.rows.size() || i < 0 || i >= g.rows.get(j).length()) return null;
         char c = g.rows.get(j).charAt(i);
-        return c == '.' ? null : plan.districts.get(c - '0');
+        return c == '.' ? null : live.districts.get(c - '0');
     }
 
-    /** The street a point is on (or beside, on its pavement), or null. */
+    /** The street a point is on (or beside, on its pavement), or null. A roundabout counts as a street. */
     Street streetAt(double x, double z) {
-        if (plan == null) return null;
+        if (live == null) return null;
+        double bx = x - 0.5, bz = z - 0.5; // block centres are whole numbers in the plan
+        for (Roundabout r : live.roundabouts) {
+            if (Math.hypot(bx - r.x, bz - r.z) <= r.r + 7) {
+                Street s = new Street();
+                s.name = r.name;
+                s.kind = "ring";
+                return s;
+            }
+        }
         Street best = null;
         double bestD = 1e9;
-        for (Street s : plan.streets) {
-            int h = half(s) + 1;
-            double lateral, along, lo, hi;
-            if (s.vertical()) {
-                lateral = Math.abs(x - (s.a[0] + 0.5));
-                along = z;
-                lo = Math.min(s.a[1], s.b[1]) - h;
-                hi = Math.max(s.a[1], s.b[1]) + h + 1;
-            } else {
-                lateral = Math.abs(z - (s.a[1] + 0.5));
-                along = x;
-                lo = Math.min(s.a[0], s.b[0]) - h;
-                hi = Math.max(s.a[0], s.b[0]) + h + 1;
-            }
-            if (lateral <= h && along >= lo && along <= hi && lateral < bestD) {
-                bestD = lateral;
+        for (Street s : live.streets) {
+            int h = s.half + 1;
+            if (bx < s.minX - h || bx > s.maxX + h || bz < s.minZ - h || bz > s.maxZ + h) continue;
+            double d = s.distance(bx, bz);
+            if (d <= h && d < bestD) {
+                bestD = d;
                 best = s;
             }
         }

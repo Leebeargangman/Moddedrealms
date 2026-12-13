@@ -1,0 +1,16 @@
+{
+  "id": "market_offices",
+  "name": "Market Offices",
+  "type": "office",
+  "current": 1,
+  "landmark": false,
+  "history": [
+    {
+      "number": 1,
+      "basedOn": 0,
+      "author": "Claude",
+      "note": "Starter design (office)",
+      "time": 1797120000000
+    }
+  ]
+}

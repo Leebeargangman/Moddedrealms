@@ -332,6 +332,20 @@ final class CityCommand implements TabExecutor {
                 }
                 plugin.tell(s, plugin.builder.start(w, s));
             }
+            case "rebuild" -> {
+                if (!admin(s)) return;
+                Player p = s instanceof Player pl ? pl : null;
+                World w = p != null ? p.getWorld() : (c.world() != null ? c.world() : plugin.getServer().getWorlds().get(0));
+                if (a.length < 2 || !a[1].equalsIgnoreCase("confirm")) {
+                    long on = plugin.lots.lots.stream().filter(l -> l.plan && l.world.equals(w.getName()) && !plugin.lots.empty(l)).count();
+                    plugin.tell(s, "This replaces the streets of " + w.getName() + " with the plugin's plan: it takes down the " + on
+                            + " buildings standing on the old plan's lots (buildings staff placed elsewhere stay), grasses over old streets the new plan doesn't have, "
+                            + "and builds " + (c.plan == null ? 0 : c.plan.streets.size()) + " street pieces, " + (c.plan == null ? 0 : c.plan.roundabouts.size())
+                            + " roundabouts and " + (c.plan == null ? 0 : c.plan.lots.size()) + " lots. Back the world up first. Type /city rebuild confirm");
+                    return;
+                }
+                plugin.tell(s, plugin.builder.rebuild(w, s));
+            }
             case "status" -> {
                 if (!admin(s)) return;
                 plugin.tell(s, c.built == null ? "Not built yet. /city build" : "Built in " + c.built.world + " at ground level " + c.built.roadY + ", "
@@ -567,7 +581,7 @@ final class CityCommand implements TabExecutor {
                 case "traffic" -> opts.addAll(List.of("on", "off", "max", "spawn", "clear"));
                 case "city" -> {
                     opts.addAll(List.of("where", "spawn"));
-                    if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("build", "status"));
+                    if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("build", "rebuild", "status"));
                 }
                 default -> {}
             }

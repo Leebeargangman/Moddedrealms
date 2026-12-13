@@ -1,0 +1,16 @@
+{
+  "id": "supermarket",
+  "name": "Supermarket",
+  "type": "shop",
+  "current": 1,
+  "landmark": false,
+  "history": [
+    {
+      "number": 1,
+      "basedOn": 0,
+      "author": "Claude",
+      "note": "Starter design (shop)",
+      "time": 1797120000000
+    }
+  ]
+}

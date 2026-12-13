@@ -2,3 +2,17 @@ corner_cafe
 family_restaurant
 corner_shop
 small_home
+azure_tower
+onyx_tower
+harbour_bank
+market_offices
+grand_hotel
+seafront_hotel
+tower_block
+brick_flats
+corner_flats
+neon_bar
+townhouse
+family_house
+supermarket
+beach_villa

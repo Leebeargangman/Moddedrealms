@@ -158,7 +158,17 @@ final class Lots {
                 skipped.merge(want == null ? "any type" : want, 1, Integer::sum);
                 continue;
             }
-            int pick = random.nextInt(fit.size());
+            // the designs that fill the lot best (a tower on a big lot, not a kiosk), then one of those at random
+            int bestArea = 0;
+            List<Integer> areas = new ArrayList<>();
+            for (Designs.Design fd : fit) {
+                Designs.Version fv = plugin.designs.current(fd);
+                areas.add(fv.w * fv.d);
+                bestArea = Math.max(bestArea, fv.w * fv.d);
+            }
+            List<Integer> good = new ArrayList<>();
+            for (int i = 0; i < fit.size(); i++) if (areas.get(i) >= bestArea * 0.6) good.add(i);
+            int pick = good.get(random.nextInt(good.size()));
             Designs.Design d = fit.get(pick);
             int rot = fitRot.get(pick);
             Designs.Version v = plugin.designs.current(d);

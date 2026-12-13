@@ -47,28 +47,46 @@ final class Roads implements Listener {
     static final class Node {
         int id;
         double x, y, z;
+        double box; // a junction's half size (where cars wait outside it); 0 = traffic.junction-half
     }
 
     static final class Edge {
         int a, b;
         boolean oneway; // only a -> b
         double speed;   // blocks per tick, 0 = the default
+        double lane;    // how far right of the middle NPCs drive; 0 = 1.7 (two-way) or the middle (one-way)
+        int ring;       // part of roundabout number ring (one-way, anticlockwise); 0 = not a roundabout
     }
 
     static final class Graph {
         int nextId = 1;
         Map<Integer, Node> nodes = new LinkedHashMap<>();
         List<Edge> edges = new ArrayList<>();
-        transient Map<Integer, List<Lane>> out;
+        transient Map<Integer, List<Lane>> out, in;
+        transient Map<Integer, Integer> degrees;
+        transient Set<Integer> ringNodes;
 
         void rebuild() {
             out = new HashMap<>();
+            Map<Integer, Set<Integer>> near = new HashMap<>();
+            ringNodes = new HashSet<>();
             for (Edge e : edges) {
                 Node a = nodes.get(e.a), b = nodes.get(e.b);
                 if (a == null || b == null) continue;
-                out.computeIfAbsent(e.a, k -> new ArrayList<>()).add(new Lane(a, b, e, e.oneway ? 0 : LANE_OFFSET));
-                if (!e.oneway) out.computeIfAbsent(e.b, k -> new ArrayList<>()).add(new Lane(b, a, e, LANE_OFFSET));
+                double off = e.oneway ? e.lane : (e.lane > 0 ? e.lane : LANE_OFFSET);
+                out.computeIfAbsent(e.a, k -> new ArrayList<>()).add(new Lane(a, b, e, off));
+                if (!e.oneway) out.computeIfAbsent(e.b, k -> new ArrayList<>()).add(new Lane(b, a, e, off));
+                near.computeIfAbsent(e.a, k -> new HashSet<>()).add(e.b);
+                near.computeIfAbsent(e.b, k -> new HashSet<>()).add(e.a);
+                if (e.ring > 0) {
+                    ringNodes.add(e.a);
+                    ringNodes.add(e.b);
+                }
             }
+            degrees = new HashMap<>();
+            near.forEach((k, v) -> degrees.put(k, v.size()));
+            in = new HashMap<>();
+            for (List<Lane> x : out.values()) for (Lane ln : x) in.computeIfAbsent(ln.to.id, k -> new ArrayList<>()).add(ln);
         }
 
         List<Lane> from(int node) {
@@ -77,12 +95,20 @@ final class Roads implements Listener {
         }
 
         int degree(int node) {
-            Set<Integer> n = new HashSet<>();
-            for (Edge e : edges) {
-                if (e.a == node) n.add(e.b);
-                if (e.b == node) n.add(e.a);
-            }
-            return n.size();
+            if (out == null) rebuild();
+            return degrees.getOrDefault(node, 0);
+        }
+
+        /** On a roundabout: cars there go round without stopping, and cars coming in give way to them. */
+        boolean ringNode(int node) {
+            if (out == null) rebuild();
+            return ringNodes.contains(node);
+        }
+
+        /** The lanes into a node (for looking back up a roundabout). */
+        List<Lane> into(int node) {
+            if (out == null) rebuild();
+            return in.getOrDefault(node, List.of());
         }
 
         List<Lane> lanes() {
