@@ -29,6 +29,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     Designs designs;
     Editor editor;
     Survey survey;
+    CityPlan city;
+    CityBuilder builder;
     Lots lots;
     Cars cars;
     Roads roads;
@@ -52,6 +54,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         designs = new Designs(this);
         survey = new Survey(this);
         lots = new Lots(this);
+        city = new CityPlan(this);
+        builder = new CityBuilder(this, city);
         cars = new Cars(this);
         roads = new Roads(this);
         traffic = new Traffic(this);
@@ -61,7 +65,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         pm.registerEvents(cars, this);
         pm.registerEvents(roads, this);
         CityCommand cmd = new CityCommand(this);
-        for (String c : new String[]{"design", "car", "roads", "traffic"}) {
+        for (String c : new String[]{"design", "car", "roads", "traffic", "city"}) {
             var pc = getCommand(c);
             pc.setExecutor(cmd);
             pc.setTabCompleter(cmd);
@@ -104,8 +108,27 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         cars.tick(ticks);
         traffic.tick(ticks);
         if (ticks % 10 == 0) roads.show();
+        if (ticks % 10 == 5) city.tick();
+        builder.tick();
+        if (ticks % 20 == 0) consoleIn();
         if (ticks % 20 == 0) furniture.tick();
         if (ticks % 600 == 0) designs.saveBuildings();
+    }
+
+    /** Lines written to plugins/ModdedrealmsCity/console.in run as console commands (for deploy scripts). */
+    private void consoleIn() {
+        java.io.File f = new java.io.File(getDataFolder(), "console.in");
+        if (!f.exists()) return;
+        try {
+            java.util.List<String> lines = java.nio.file.Files.readAllLines(f.toPath());
+            f.delete();
+            for (String l : lines) if (!l.isBlank()) {
+                getLogger().info("console.in: " + l);
+                getServer().dispatchCommand(getServer().getConsoleSender(), l.trim());
+            }
+        } catch (Exception e) {
+            getLogger().warning("console.in: " + e.getMessage());
+        }
     }
 
     void tell(CommandSender s, String msg) {

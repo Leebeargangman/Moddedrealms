@@ -31,6 +31,7 @@ final class CityCommand implements TabExecutor {
                 case "car" -> car(s, sub, a);
                 case "roads" -> roads(s, sub, a);
                 case "traffic" -> traffic(s, sub, a);
+                case "city" -> city(s, sub, a);
                 default -> {}
             }
         } catch (NumberFormatException e) {
@@ -308,6 +309,45 @@ final class CityCommand implements TabExecutor {
         }
     }
 
+    // ---------------------------------------------------------------------------------------------- /city
+
+    private void city(CommandSender s, String sub, String[] a) {
+        CityPlan c = plugin.city;
+        switch (sub) {
+            case "spawn", "plaza" -> {
+                Player p = player(s);
+                if (p == null) return;
+                if (c.spawn() == null) { plugin.deny(s, "The city hasn't been built yet"); return; }
+                p.teleport(c.spawn());
+                plugin.tell(s, "Welcome to City Plaza.");
+            }
+            case "build" -> {
+                if (!admin(s)) return;
+                Player p = s instanceof Player pl ? pl : null;
+                World w = p != null ? p.getWorld() : (c.world() != null ? c.world() : plugin.getServer().getWorlds().get(0));
+                if (a.length < 2 || !a[1].equalsIgnoreCase("confirm")) {
+                    plugin.tell(s, "This lays out every street of the plan in " + w.getName() + ": roads, pavements, bridges, lamps, street signs, the spawn plaza, the NPC road network ("
+                            + "it replaces this world's road points) and " + (c.plan == null ? 0 : c.plan.lots.size()) + " building lots. Type /city build confirm");
+                    return;
+                }
+                plugin.tell(s, plugin.builder.start(w, s));
+            }
+            case "status" -> {
+                if (!admin(s)) return;
+                plugin.tell(s, c.built == null ? "Not built yet. /city build" : "Built in " + c.built.world + " at ground level " + c.built.roadY + ", "
+                        + c.plan.streets.size() + " street pieces, " + plugin.lots.lots.stream().filter(l -> l.plan).count() + " lots ("
+                        + plugin.lots.lots.stream().filter(l -> l.plan && !plugin.lots.empty(l)).count() + " with a building)" + (plugin.builder.running() ? ", building now" : ""));
+            }
+            default -> {
+                Player p = player(s);
+                if (p == null) return;
+                if (c.built == null) { plugin.tell(s, "The city's streets haven't been built yet."); return; }
+                Location l = p.getLocation();
+                plugin.tell(s, c.where(l) + "  (" + l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ() + "). /city spawn takes you to City Plaza.");
+            }
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------- /car
 
     private void car(CommandSender s, String sub, String[] a) {
@@ -525,6 +565,10 @@ final class CityCommand implements TabExecutor {
                 }
                 case "roads" -> opts.addAll(List.of("tool", "stop", "oneway", "speed", "link", "unlink", "add", "delete", "list", "clear"));
                 case "traffic" -> opts.addAll(List.of("on", "off", "max", "spawn", "clear"));
+                case "city" -> {
+                    opts.addAll(List.of("where", "spawn"));
+                    if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("build", "status"));
+                }
                 default -> {}
             }
         } else if (a.length == 2 && cmd.getName().equals("design") && a[0].equalsIgnoreCase("furniture")) {

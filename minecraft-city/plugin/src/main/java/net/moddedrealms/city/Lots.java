@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import org.bukkit.World;
 
@@ -26,6 +27,8 @@ final class Lots {
         int x, y, z, sx, sz;
         int front; // the street side: 0 north (-z), 1 east (+x), 2 south (+z), 3 west (-x)
         int building = -1;
+        boolean plan; // from the city's street plan (/city build)
+        String district;
 
         boolean contains(int bx, int bz) {
             return bx >= x && bz >= z && bx < x + sx && bz < z + sz;
@@ -73,6 +76,32 @@ final class Lots {
         return l;
     }
 
+    /** Replaces the lots from an earlier street plan with this one's (lots staff marked by hand stay). */
+    int replacePlanLots(World w, List<CityPlan.Lot> plan, int y) {
+        Map<String, Integer> kept = new java.util.HashMap<>();
+        for (Lot l : lots) if (l.plan && l.building >= 0) kept.put(l.x + "," + l.z, l.building);
+        lots.removeIf(l -> l.plan);
+        int id = lots.stream().mapToInt(o -> o.id + 1).max().orElse(1);
+        for (CityPlan.Lot p : plan) {
+            Lot l = new Lot();
+            l.id = id++;
+            l.world = w.getName();
+            l.x = p.x;
+            l.z = p.z;
+            l.y = y;
+            l.sx = p.sx;
+            l.sz = p.sz;
+            l.front = p.front;
+            l.type = p.type;
+            l.district = p.district;
+            l.plan = true;
+            l.building = kept.getOrDefault(l.x + "," + l.z, -1);
+            lots.add(l);
+        }
+        save();
+        return plan.size();
+    }
+
     Lot at(World w, int x, int z) {
         for (Lot l : lots) if (l.world.equals(w.getName()) && l.contains(x, z)) return l;
         return null;
@@ -104,8 +133,13 @@ final class Lots {
         }
         List<Lot> free = new ArrayList<>();
         for (Lot l : lots) if (empty(l) && plugin.getServer().getWorld(l.world) != null) free.add(l);
-        Collections.shuffle(free, random);
+        // nearest the world spawn (the plaza) first, so the city grows outwards from the middle
+        free.sort(java.util.Comparator.comparingDouble(l -> {
+            var sp = plugin.getServer().getWorld(l.world).getSpawnLocation();
+            return Math.hypot(l.x + l.sx / 2.0 - sp.getX(), l.z + l.sz / 2.0 - sp.getZ());
+        }));
         int done = 0;
+        java.util.Map<String, Integer> placed = new java.util.TreeMap<>(), skipped = new java.util.TreeMap<>();
         for (Lot l : free) {
             if (done >= count) break;
             String want = type != null ? type : l.type;
@@ -121,7 +155,7 @@ final class Lots {
                 fitRot.add(rot);
             }
             if (fit.isEmpty()) {
-                out.add("Lot " + l.id + " (" + l.sx + " x " + l.sz + (want != null ? ", " + want : "") + "): no ready design fits.");
+                skipped.merge(want == null ? "any type" : want, 1, Integer::sum);
                 continue;
             }
             int pick = random.nextInt(fit.size());
@@ -141,10 +175,21 @@ final class Lots {
             World w = plugin.getServer().getWorld(l.world);
             Designs.Building b = plugin.designs.place(d, w, bx, l.y, bz, rot, null);
             l.building = b.id;
-            out.add("Lot " + l.id + ": " + d.name + " (" + d.id + "), building #" + b.id + " at " + bx + " " + l.y + " " + bz + ".");
+            placed.merge(d.name, 1, Integer::sum);
+            if (count <= 5) out.add("Lot " + l.id + ": " + d.name + " (" + d.id + "), building #" + b.id + " at " + bx + " " + l.y + " " + bz + ".");
             done++;
         }
         save();
+        if (done > 0) {
+            StringBuilder sb = new StringBuilder("Built " + done + " building(s): ");
+            placed.forEach((n, c) -> sb.append(c).append(" x ").append(n).append(", "));
+            out.add(sb.toString().replaceAll(", $", "."));
+        }
+        if (!skipped.isEmpty()) {
+            StringBuilder sb = new StringBuilder("Passed over lots waiting for a design of their type: ");
+            skipped.forEach((t, c) -> sb.append(c).append(" ").append(t).append(", "));
+            out.add(sb.toString().replaceAll(", $", "") + ". Make and save a design of that type (/design type <type>) and generate again.");
+        }
         if (done == 0 && out.isEmpty()) out.add("There are no empty lots. Mark some: /design wand, two corners, face the street, /design lot add [type]");
         return out;
     }

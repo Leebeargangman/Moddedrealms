@@ -6,7 +6,7 @@ It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); se
 to players.
 
 ```bash
-JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.1.0.jar
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.2.0.jar
 ```
 
 ## Designs (admins)
@@ -39,6 +39,26 @@ alone too. Every version is kept: `/design history <id>`, `/design rollback <id>
 
 Data: `plugins/ModdedrealmsCity/designs/<id>/design.json` (name, current version, history) and `v<n>.json` (blocks
 as a palette plus furniture), `buildings.json` (every building: design, version, corner, turn, owner, hand edits).
+
+## The streets (`/city`)
+
+The plugin carries the city's street plan (`src/main/resources/city/plan.json`, made by `../../city-map/streets.py`
+from the same terrain function as the map): a 64-block grid of streets over the flat downtown, with bridges where
+they cross the river and none into the sea, seven districts (Downtown, The Docks, Old Town, Neon Beach, Ironworks,
+Palm Heights, Vista Hills) and 560 building lots, each with a type that suits its district.
+
+`/city build confirm` (admins, or the console) lays it out in the world it is run in, a few chunks at a time
+(about 20 seconds): grey roads with a dashed centre line and zebra crossings, pavements with a kerb, bridges with
+railings and pillars, embankments over dips, lamp posts, a street-name sign at every junction, and City Plaza with a
+fountain. Then it writes the NPC road network (replacing that world's road points), the lots and the world spawn.
+Running it again rebuilds the streets and keeps buildings already on lots. `/design generate [type] [n]` then fills
+the empty lots nearest the plaza first; lots whose type has no ready design yet are passed over (and listed).
+
+Everyone in the city's world sees a bar at the top of the screen: the district, the street, and an arrow with the
+distance to the plaza. `/city` (or `/where`) says the same in chat with coordinates; `/city spawn` goes to the plaza;
+`/city status` (admins) shows what is built.
+
+Deploy scripts can write console commands into `plugins/ModdedrealmsCity/console.in`; they run within a second.
 
 ## What's inside, building types and filling the city (admins)
 

@@ -16,6 +16,9 @@ commands:
     aliases: [road]
   traffic:
     description: NPC traffic (admins)
+  city:
+    description: Where you are in Realm City, /city spawn for the plaza
+    aliases: [where]
 permissions:
   realmcity.admin:
     description: Edit designs, roads and traffic, give cars

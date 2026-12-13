@@ -70,7 +70,9 @@ final class Traffic {
             if (!c.npc) continue;
             World w = c.bukkitWorld(plugin);
             // stuck: gone after 30 s out of a player's way, or after 90 s regardless
-            if (!drivers.containsKey(c.id) || (c.stillTicks > 600 && plugin.cars.nearestPlayer(w, c.x, c.z) > 24) || c.stillTicks > 1800) remove(c);
+            double far = plugin.cars.nearestPlayer(w, c.x, c.z);
+            if (!drivers.containsKey(c.id) || (c.stillTicks > 600 && far > 24) || c.stillTicks > 1800
+                    || far > plugin.getConfig().getDouble("traffic.despawn-distance", 128)) remove(c);
         }
     }
 
@@ -303,9 +305,12 @@ final class Traffic {
             double limit = Math.max(0, (gap - 1.0) * 0.06);
             if (limit < want) {
                 want = limit;
-                person = e instanceof Player;
-                if (want < 0.02) d.why = "someone in the road";
+                person = true;
+                if (want < 0.02) d.why = e instanceof Player ? "someone in the road" : "an animal in the road";
             }
+            // animals and other mobs get a honk and then a nudge off the road
+            if (!(e instanceof Player) && gap < 2.5 && d.honkCooldown > 30)
+                e.setVelocity(new org.bukkit.util.Vector(l[0], 0.25, l[1]).multiply(s >= 0 ? 0.45 : -0.45));
         }
         if (person && want == 0 && v < 0.02) {
             if (++d.honkCooldown > 50) {
