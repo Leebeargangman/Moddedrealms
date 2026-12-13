@@ -50,6 +50,7 @@ final class Car {
     double x, y, z;
     float yaw;
     boolean locked = true;
+    boolean work; // a job's car, lent for one shift (taxi, delivery van): removed when the shift ends
     transient boolean npc;
 
     // runtime

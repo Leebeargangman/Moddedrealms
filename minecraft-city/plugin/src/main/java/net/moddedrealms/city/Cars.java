@@ -51,7 +51,7 @@ final class Cars implements Listener {
         file = new File(plugin.getDataFolder(), "cars.json");
         if (file.exists()) try {
             List<Car> list = gson.fromJson(Files.readString(file.toPath()), new TypeToken<List<Car>>() {}.getType());
-            for (Car c : list) cars.put(c.id, c);
+            for (Car c : list) if (!c.work) cars.put(c.id, c); // a shift's car left over from a restart
         } catch (Exception e) {
             plugin.getLogger().warning("Can't read cars.json: " + e.getMessage());
         }
