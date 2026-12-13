@@ -264,7 +264,8 @@ final class Car {
             wheels[i].setInterpolationDuration(1);
             wheels[i].setTransformation(new Transformation(new Vector3f(), q, new Vector3f(s), new Quaternionf()));
         }
-        Quaternionf q = new Quaternionf().rotateX((float) Math.toRadians(c.steeringTilt)).rotateZ((float) (-steer * 2.2));
+        Quaternionf q = new Quaternionf().rotateX((float) Math.toRadians(-c.steeringTilt)) // top leans towards the windscreen
+               .rotateZ((float) (-steer * 2.2));
         steeringWheel.setInterpolationDelay(0);
         steeringWheel.setInterpolationDuration(2);
         steeringWheel.setTransformation(new Transformation(new Vector3f(), q, new Vector3f(s), new Quaternionf()));
@@ -514,8 +515,9 @@ final class Car {
             }
         }
         float pitch = (float) Math.max(0.5, Math.min(2.0, r / Cars.ENGINE_BANDS[best]));
-        sound(plugin, "car.engine." + (onThrottle ? "on" : "off") + best, npc ? 0.55f : (onThrottle ? 0.9f : 0.65f), pitch);
-        nextEngineSound = now + Math.max(2, (int) Math.round((Cars.PIECE / pitch - Cars.FADE) * 20));
+        // NPC cars hum in the background so a street full of them doesn't drown out the car you're in
+        sound(plugin, "car.engine." + (onThrottle ? "on" : "off") + best, npc ? 0.3f : (onThrottle ? 0.9f : 0.65f), pitch);
+        nextEngineSound = now + Math.max(2, (int) Math.round((Cars.pieceLength(best) / pitch - Cars.FADE) * 20));
     }
 
     void sound(CityPlugin plugin, String name, float volume, float pitch) {

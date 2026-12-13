@@ -261,6 +261,22 @@ final class CityCommand implements TabExecutor {
                 plugin.tell(s, "A " + colour + " saloon for " + target.getName() + " (" + c.id + ").");
                 if (target != s) plugin.tell(target, "You have a new " + colour + " car! Right-click a door to get in; punch a door to lock or unlock it.");
             }
+            case "park" -> { // an unowned, unlocked car anyone can drive; works from the console
+                if (!admin(s)) return;
+                if (a.length < 6) { plugin.deny(s, "/car park <colour> <x> <y> <z> <yaw> [world]"); return; }
+                String colour = a[1].toLowerCase();
+                if (!plugin.catalog.colours.contains(colour)) { plugin.deny(s, "Colours: " + String.join(", ", plugin.catalog.colours)); return; }
+                org.bukkit.World w = a.length > 6 ? plugin.getServer().getWorld(a[6]) : s instanceof Player p ? p.getWorld() : plugin.getServer().getWorlds().getFirst();
+                if (w == null) { plugin.deny(s, "No world " + a[6]); return; }
+                Location at;
+                try {
+                    at = new Location(w, Double.parseDouble(a[2]), Double.parseDouble(a[3]), Double.parseDouble(a[4]), Float.parseFloat(a[5]), 0);
+                } catch (NumberFormatException e) { plugin.deny(s, "/car park <colour> <x> <y> <z> <yaw> [world]"); return; }
+                Car c = cars.add(null, colour, at, false);
+                c.locked = false;
+                cars.moveTo(c, at);
+                plugin.tell(s, "Parked a " + colour + " saloon (" + c.id + ") at " + (int) at.getX() + " " + (int) c.y + " " + (int) at.getZ() + ".");
+            }
             case "remove" -> {
                 if (!admin(s)) return;
                 Player p = player(s);
@@ -393,7 +409,7 @@ final class CityCommand implements TabExecutor {
                         "list", "info", "check", "history", "rollback", "apply", "owner", "landmark", "remove", "demolish"));
                 case "car" -> {
                     opts.addAll(List.of("list", "call", "lock"));
-                    if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("give", "spawn", "remove", "colours"));
+                    if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("give", "spawn", "park", "remove", "colours"));
                 }
                 case "roads" -> opts.addAll(List.of("tool", "stop", "oneway", "speed", "link", "unlink", "add", "delete", "list", "clear"));
                 case "traffic" -> opts.addAll(List.of("on", "off", "max", "spawn", "clear"));

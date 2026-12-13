@@ -39,7 +39,13 @@ import org.bukkit.persistence.PersistentDataType;
 final class Cars implements Listener {
 
     static final double[] ENGINE_BANDS = {800, 1100, 1500, 2000, 2600, 3300, 4100, 5000, 6000}; // sounds.py
-    static final double PIECE = 0.5, FADE = 0.1;
+    static final double PIECE = 0.6, FADE = 0.06; // sounds.py
+
+    /** Length in seconds of engine piece `band` (sounds.py cuts each to a whole number of engine cycles). */
+    static double pieceLength(int band) {
+        double half = ENGINE_BANDS[band] / 120.0;
+        return Math.max(1, Math.floor(PIECE * half + 0.5)) / half;
+    }
 
     private final CityPlugin plugin;
     private final File file;

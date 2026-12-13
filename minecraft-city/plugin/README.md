@@ -56,12 +56,16 @@ steering wheel that turns, all display entities moved together every tick.
   (the door opens and you step out beside it).
 - Owners punch a door to lock or unlock (`/car lock` too). Locked cars only open for their owner.
 - `/car list`, `/car call` (brings your car to you).
+- `/car park <colour> <x> <y> <z> <yaw> [world]` (admins, works from the console): an unowned, unlocked car anyone
+  can drive, for parked cars along streets. Park at the kerb, clear of the NPC lanes (1.7 blocks either side of the
+  road line), or NPC cars will queue behind it.
 
 The driving model: an automatic five-speed gearbox (rpm from wheel speed and gear, clutch slip pulling away, up-shifts
 near the red line under power and early when cruising), less steering lock at speed, bumps up kerbs and slabs, stops
 at walls with a crash, knocks people out of the way (`cars.hit-damage`). Engine sound: nine recorded-in-code rpm bands,
 on and off the throttle; the plugin plays the nearest band pitched to the exact rpm and overlaps short pieces so it
-never stops. Starting, stopping, doors, horn, tyre squeal, crashes and the lock chirp have their own sounds.
+never stops. Each piece holds a whole number of engine cycles so pieces join cleanly, and the harmonics' phases
+are chosen so the engine hums instead of puffing. NPC cars play their engines quieter. Starting, stopping, doors, horn, tyre squeal, crashes and the lock chirp have their own sounds.
 
 Player cars are saved in `cars.json` and stay parked where they were left; they are drawn only while a player is near.
 
