@@ -538,7 +538,7 @@ final class CityCommand implements TabExecutor {
                 int n = 0;
                 for (Car c : plugin.cars.cars.values()) if (c.npc) n++;
                 plugin.tell(s, "NPC traffic is " + (plugin.traffic.enabled() ? "on" : "off") + ": " + n + " car(s) now, up to "
-                        + plugin.getConfig().getInt("traffic.max-cars") + " per world. /traffic on|off|max <n>|spawn [n]|clear");
+                        + plugin.getConfig().getInt("traffic.max-cars") + " per world, " + plugin.traffic.stuckRemoved + " taken away as stuck since the start. /traffic on|off|max <n>|spawn [n]|clear");
                 for (Car c : plugin.cars.cars.values()) {
                     if (!c.npc) continue;
                     Traffic.Driver d = plugin.traffic.drivers.get(c.id);
