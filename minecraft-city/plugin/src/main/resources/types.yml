@@ -1,0 +1,75 @@
+# Realm City building types. When a design is saved the plugin maps out what is inside it: the rooms (spaces
+# closed in by walls, windows, doors and a roof), what each room has, and whether the building has what its type
+# needs. Staff can change any of this; /design types shows it, /design survey checks the building you stand in.
+
+# What counts as what. Plain names are Realm City furniture models; "block:" names are Minecraft blocks, * matches
+# any text (block:*_bed is every colour of bed). Doors, beds and other two-block blocks count once.
+features:
+  seat: [chair, sofa, armchair, bar_stool, office_chair, bench]
+  table: [dining_table, coffee_table, side_table, desk]
+  desk: [desk]
+  bed: ["block:*_bed"]
+  cooker: [counter_hob, "block:smoker", "block:furnace", "block:campfire", "block:soul_campfire"]
+  fridge: [fridge]
+  sink: [counter_sink, basin, "block:cauldron", "block:water_cauldron"]
+  worktop: [counter, counter_drawers, counter_sink, counter_hob]
+  toilet: [toilet]
+  bath: [bathtub, "block:*_shower"]
+  shelf: [wall_cabinet, "block:bookshelf", "block:chiseled_bookshelf", "block:barrel", "block:*_shelf", "block:decorated_pot"]
+  storage: [wardrobe, counter_drawers, shoe_cabinet, "block:chest", "block:barrel", "block:*_shulker_box"]
+  screen: [tv, monitor, laptop]
+  tv: [tv]
+  drinks: [kettle, microwave, "block:brewing_stand"]
+  light: [desk_lamp, "block:lantern", "block:soul_lantern", "block:*froglight", "block:sea_lantern", "block:glowstone",
+          "block:redstone_lamp", "block:end_rod", "block:*_candle", "block:candle", "block:shroomlight"]
+  door: ["block:*_door"]
+  plant: ["block:potted_*", "block:flower_pot"]
+  laundry: [washing_machine]
+  sofa: [sofa, armchair]
+
+# Room kinds, checked in this order: the first whose features the room has names it. any: one of these is enough,
+# all: needs every one. A room that matches none is a hall.
+rooms:
+  - {name: bathroom, any: [toilet, bath]}
+  - {name: kitchen, any: [cooker]}
+  - {name: bedroom, any: [bed]}
+  - {name: office, all: [desk, screen]}
+  - {name: living room, any: [sofa, tv]}
+  - {name: dining room, all: [table, seat]}
+  - {name: shop floor, all: [shelf, worktop]}
+  - {name: bar, all: [worktop, seat]}
+  - {name: store room, any: [storage]}
+
+# Building types and what each needs: features (how many in the whole building) and rooms (at least one of each).
+types:
+  restaurant:
+    name: Restaurant
+    needs: {table: 4, seat: 8, cooker: 1, fridge: 1, sink: 1, worktop: 2, toilet: 1, door: 1}
+    rooms: [kitchen, dining room, bathroom]
+  cafe:
+    name: Café
+    needs: {table: 2, seat: 4, worktop: 1, drinks: 1, sink: 1, door: 1}
+  bar:
+    name: Bar
+    needs: {worktop: 2, seat: 6, fridge: 1, sink: 1, toilet: 1, door: 1}
+    rooms: [bathroom]
+  shop:
+    name: Shop
+    needs: {shelf: 4, worktop: 1, light: 2, door: 1}
+    rooms: [shop floor]
+  home:
+    name: Home
+    needs: {bed: 1, toilet: 1, sink: 1, cooker: 1, fridge: 1, seat: 2, door: 1}
+    rooms: [kitchen, bedroom, bathroom]
+  flats:
+    name: Block of flats
+    needs: {bed: 2, toilet: 2, cooker: 2, fridge: 2, seat: 4, door: 2}
+    rooms: [kitchen, bedroom, bathroom]
+  office:
+    name: Office
+    needs: {desk: 2, seat: 2, screen: 2, toilet: 1, door: 1}
+    rooms: [office, bathroom]
+  hotel:
+    name: Hotel
+    needs: {bed: 4, toilet: 2, seat: 4, door: 2}
+    rooms: [bedroom, bathroom]

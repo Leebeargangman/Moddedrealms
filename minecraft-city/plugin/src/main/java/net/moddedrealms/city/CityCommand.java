@@ -57,6 +57,17 @@ final class CityCommand implements TabExecutor {
         return false;
     }
 
+    /** The design named in a[1], else the one of the building you stand in. */
+    private Designs.Design designOf(CommandSender s, Player p, String[] a) {
+        Designs.Design d = a.length > 1 ? plugin.designs.designs.get(a[1].toLowerCase()) : null;
+        if (d == null && p != null) {
+            Designs.Building b = plugin.designs.at(p.getLocation());
+            if (b != null) d = plugin.designs.designs.get(b.design);
+        }
+        if (d == null) plugin.deny(s, "Stand inside a building, or name a design: /design survey <id>");
+        return d;
+    }
+
     private static String rest(String[] a, int from) {
         return a.length > from ? String.join(" ", Arrays.copyOfRange(a, from, a.length)) : "";
     }
@@ -119,6 +130,7 @@ final class CityCommand implements TabExecutor {
                         sel[1].getBlockX(), sel[1].getBlockY(), sel[1].getBlockZ(), p.getName(), null);
                 plugin.tell(s, "Made design " + id + " (" + b.w + " x " + b.h + " x " + b.d + ", " + ds.current(ds.designs.get(id)).furniture.size()
                         + " furniture). This box is its first building, #" + b.id + ".");
+                for (String line : plugin.survey.report(ds.designs.get(id))) plugin.tell(s, line);
             }
             case "place" -> {
                 if ((p = player(s)) == null) return;
@@ -201,6 +213,83 @@ final class CityCommand implements TabExecutor {
                 ds.markDirty();
                 plugin.tell(s, "Building #" + b.id + " now belongs to " + (b.owner == null ? "an NPC" : a[1]) + ".");
             }
+            case "survey" -> {
+                Designs.Design d = designOf(s, p, a);
+                if (d == null) return;
+                for (String line : plugin.survey.report(d)) plugin.tell(s, line);
+            }
+            case "type" -> {
+                Designs.Design d = null;
+                String t = null;
+                if (a.length >= 3) {
+                    d = ds.designs.get(a[1].toLowerCase());
+                    t = a[2].toLowerCase();
+                } else if (a.length == 2 && p != null) {
+                    Designs.Building b = ds.at(p.getLocation());
+                    if (b != null) d = ds.designs.get(b.design);
+                    t = a[1].toLowerCase();
+                }
+                if (d == null || t == null) { plugin.deny(s, "/design type <type> inside a building, or /design type <id> <type>  (/design types)"); return; }
+                if (!t.equals("none") && !plugin.survey.types.containsKey(t)) { plugin.deny(s, "No type called " + t + ". /design types"); return; }
+                d.type = t.equals("none") ? null : t;
+                ds.write(d);
+                for (String line : plugin.survey.report(d)) plugin.tell(s, line);
+            }
+            case "types" -> {
+                if (a.length > 1 && a[1].equalsIgnoreCase("reload")) {
+                    plugin.survey.load();
+                    plugin.tell(s, "Read types.yml again: " + plugin.survey.types.size() + " types.");
+                    return;
+                }
+                plugin.tell(s, "Building types (types.yml in the plugin folder; /design types reload after changing it):");
+                for (Survey.Type t : plugin.survey.types.values()) {
+                    StringBuilder sb = new StringBuilder("  " + t.id + " - " + t.name + ": ");
+                    t.needs.forEach((f, c) -> sb.append(c).append(' ').append(f).append(", "));
+                    if (!t.rooms.isEmpty()) sb.append("rooms: ").append(String.join(", ", t.rooms));
+                    long ready = ds.designs.values().stream().filter(d -> t.id.equals(d.type) && plugin.survey.ready(d)).count();
+                    long all = ds.designs.values().stream().filter(d -> t.id.equals(d.type)).count();
+                    plugin.tell(s, sb.toString().replaceAll(", $", "") + "  [" + ready + " of " + all + " design(s) ready]");
+                }
+            }
+            case "lot" -> {
+                if ((p = player(s)) == null) return;
+                String op = a.length > 1 ? a[1].toLowerCase() : "";
+                if (op.equals("add")) {
+                    Location[] sel = plugin.editor.selection(p);
+                    if (sel[0] == null || sel[1] == null || sel[0].getWorld() != sel[1].getWorld()) { plugin.deny(s, "Pick two corners first: /design wand"); return; }
+                    String t = a.length > 2 ? a[2].toLowerCase() : null;
+                    if (t != null && !plugin.survey.types.containsKey(t)) { plugin.deny(s, "No type called " + t + ". /design types"); return; }
+                    int front = Math.floorMod(Math.round(p.getLocation().getYaw() / 90f) + 2, 4);
+                    Lots.Lot l = plugin.lots.add(sel[0].getWorld(), sel[0].getBlockX(), Math.min(sel[0].getBlockY(), sel[1].getBlockY()), sel[0].getBlockZ(),
+                            sel[1].getBlockX(), sel[1].getBlockZ(), front, t);
+                    plugin.tell(s, "Lot " + l.id + ": " + l.sx + " x " + l.sz + " at ground level " + l.y + ", street on the " + Survey.SIDES[front]
+                            + " side (the way you face)" + (t != null ? ", for a " + t : ", for any type") + ". /design generate fills it.");
+                } else if (op.equals("remove")) {
+                    Lots.Lot l = plugin.lots.at(p.getWorld(), p.getLocation().getBlockX(), p.getLocation().getBlockZ());
+                    if (l == null) { plugin.deny(s, "Stand on a lot"); return; }
+                    plugin.lots.lots.remove(l);
+                    plugin.lots.save();
+                    plugin.tell(s, "Lot " + l.id + " removed (its building, if any, stays).");
+                } else plugin.deny(s, "/design lot add [type]  (two corners with the wand, face the street)  or  /design lot remove");
+            }
+            case "lots" -> {
+                if (plugin.lots.lots.isEmpty()) { plugin.tell(s, "No lots yet. /design wand, two corners, face the street, /design lot add [type]"); return; }
+                for (Lots.Lot l : plugin.lots.lots) {
+                    Designs.Building b = plugin.lots.empty(l) ? null : ds.buildings.get(l.building);
+                    plugin.tell(s, "Lot " + l.id + " at " + l.x + " " + l.y + " " + l.z + ", " + l.sx + " x " + l.sz + ", street " + Survey.SIDES[l.front]
+                            + (l.type != null ? ", " + l.type : "") + ": " + (b == null ? "empty" : "#" + b.id + " " + b.design));
+                }
+            }
+            case "generate" -> {
+                String t = null;
+                int count = Integer.MAX_VALUE;
+                for (int i = 1; i < a.length; i++) {
+                    if (a[i].matches("\\d+")) count = Integer.parseInt(a[i]);
+                    else if (plugin.survey.types.containsKey(a[i].toLowerCase())) t = a[i].toLowerCase();
+                    else { plugin.deny(s, "/design generate [type] [how many]"); return; }
+                }
+                for (String line : plugin.lots.generate(t, count)) plugin.tell(s, line);
+            }
             case "landmark" -> {
                 if ((p = player(s)) == null) return;
                 Designs.Building b = ds.at(p.getLocation());
@@ -213,7 +302,8 @@ final class CityCommand implements TabExecutor {
                 plugin.tell(s, "Designs: every NPC-built or generated building is a copy of a design. Fix the design once and every copy follows.");
                 plugin.tell(s, "/design edit (inside a building), /design save <what you fixed>, /design cancel, /design furniture, /design tool, /design nudge x y z");
                 plugin.tell(s, "/design list, info, check, history <id>, rollback <id> <v>, apply <id>, place <id> [turns], owner <player|npc>, landmark, remove, demolish");
-                plugin.tell(s, "New design: /design wand, click two corners, /design create <id> <name>");
+                plugin.tell(s, "New design: /design wand, click two corners, /design create <id> <name>, then /design type <type>");
+                plugin.tell(s, "What's inside: /design survey [id], /design types. City: /design lot add [type], /design lots, /design generate [type] [n]");
             }
         }
     }
@@ -427,7 +517,8 @@ final class CityCommand implements TabExecutor {
         if (a.length == 1) {
             switch (cmd.getName()) {
                 case "design" -> opts.addAll(List.of("edit", "save", "cancel", "furniture", "tool", "nudge", "wand", "pos1", "pos2", "create", "place",
-                        "list", "info", "check", "history", "rollback", "apply", "owner", "landmark", "remove", "demolish"));
+                        "list", "info", "check", "history", "rollback", "apply", "owner", "landmark", "remove", "demolish", "survey", "type", "types",
+                        "lot", "lots", "generate"));
                 case "car" -> {
                     opts.addAll(List.of("list", "call", "lock"));
                     if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("give", "spawn", "park", "remove", "colours", "engines"));
@@ -438,7 +529,14 @@ final class CityCommand implements TabExecutor {
             }
         } else if (a.length == 2 && cmd.getName().equals("design") && a[0].equalsIgnoreCase("furniture")) {
             opts.addAll(plugin.catalog.models.keySet());
-        } else if (a.length == 2 && cmd.getName().equals("design") && List.of("place", "history", "rollback", "apply").contains(a[0].toLowerCase())) {
+        } else if (cmd.getName().equals("design") && ((a.length == 2 && a[0].equalsIgnoreCase("generate")) || (a.length == 3 && a[0].equalsIgnoreCase("lot"))
+                || (a.length == 2 && a[0].equalsIgnoreCase("type")) || (a.length == 3 && a[0].equalsIgnoreCase("type")))) {
+            opts.addAll(plugin.survey.types.keySet());
+            if (a[0].equalsIgnoreCase("type")) opts.add("none");
+            if (a.length == 2 && a[0].equalsIgnoreCase("type")) opts.addAll(plugin.designs.designs.keySet());
+        } else if (a.length == 2 && cmd.getName().equals("design") && a[0].equalsIgnoreCase("lot")) {
+            opts.addAll(List.of("add", "remove"));
+        } else if (a.length == 2 && cmd.getName().equals("design") && List.of("place", "history", "rollback", "apply", "survey").contains(a[0].toLowerCase())) {
             opts.addAll(plugin.designs.designs.keySet());
         } else if (cmd.getName().equals("car") && ((a.length == 2 && a[0].equalsIgnoreCase("spawn")) || (a.length == 3 && a[0].equalsIgnoreCase("give")))) {
             opts.addAll(plugin.catalog.colours);

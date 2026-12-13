@@ -232,6 +232,7 @@ final class Editor implements Listener {
         int others = plugin.designs.ofDesign(b.design).size() - 1;
         plugin.tell(p, "Saved " + b.design + " version " + v.number + ". Rebuilding " + others + " other building(s): the loaded ones now, the rest when they next load.");
         plugin.getLogger().info(p.getName() + " saved design " + b.design + " v" + v.number + ": " + v.note);
+        for (String line : plugin.survey.report(plugin.designs.designs.get(b.design))) plugin.tell(p, line);
     }
 
     void cancel(Player p) {

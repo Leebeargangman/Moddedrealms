@@ -30,6 +30,7 @@ small models sit flush on top.
 | `sounds.py` | Every car sound, made in code: the engine at nine rpm bands on and off the throttle, start, stop, doors, horn, tyre squeal, crash, lock |
 | `catalog.py` | `furniture.json` for the plugin: each model's scale, size and seats, the furniture menu, the car layout (doors, seats, wheels, steering wheel) |
 | `scene.py` | The test set as a street corner: server commands that build it, and preview pictures |
+| `designs.py` | The plugin's starter designs (café, restaurant, shop, home) as design files in `../plugin/src/main/resources/starter` |
 | `preview.py`, `views.py`, `montage.py` | Preview pictures of single models or groups |
 
 ```bash

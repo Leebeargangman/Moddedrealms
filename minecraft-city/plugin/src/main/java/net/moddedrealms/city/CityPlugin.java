@@ -28,6 +28,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     Furniture furniture;
     Designs designs;
     Editor editor;
+    Survey survey;
+    Lots lots;
     Cars cars;
     Roads roads;
     Traffic traffic;
@@ -48,6 +50,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         furniture = new Furniture(this);
         editor = new Editor(this);
         designs = new Designs(this);
+        survey = new Survey(this);
+        lots = new Lots(this);
         cars = new Cars(this);
         roads = new Roads(this);
         traffic = new Traffic(this);

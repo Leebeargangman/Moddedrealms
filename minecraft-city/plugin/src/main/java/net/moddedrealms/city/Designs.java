@@ -80,6 +80,7 @@ final class Designs {
 
     static final class Design {
         String id, name;
+        String type; // a building type from types.yml (restaurant, shop, home...), or null
         int current;
         boolean landmark;
         List<Entry> history = new ArrayList<>();
@@ -196,6 +197,7 @@ final class Designs {
 
     private void load() {
         dir.mkdirs();
+        installStarters();
         File[] subs = dir.listFiles(File::isDirectory);
         if (subs != null) for (File f : subs) {
             File meta = new File(f, "design.json");
@@ -229,6 +231,34 @@ final class Designs {
         plugin.getLogger().info(designs.size() + " designs, " + buildings.size() + " buildings");
     }
 
+    /** The starter designs in the jar (a café, a restaurant, a shop, a home) go into the designs folder once each,
+     *  so staff can place and adjust them. One that was installed before is not put back if staff deleted it. */
+    private void installStarters() {
+        File done = new File(dir, ".starters");
+        Set<String> had = new HashSet<>();
+        try {
+            if (done.exists()) had.addAll(Files.readAllLines(done.toPath()));
+            var in = plugin.getResource("starter/index.txt");
+            if (in == null) return;
+            List<String> ids = new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().filter(l -> !l.isBlank()).toList();
+            for (String id : ids) {
+                if (had.contains(id) || new File(dir, id).exists()) continue;
+                for (String f : new String[]{"design.json", "v1.json"}) {
+                    var r = plugin.getResource("starter/" + id + "/" + f);
+                    if (r == null) continue;
+                    File to = new File(new File(dir, id), f);
+                    to.getParentFile().mkdirs();
+                    Files.write(to.toPath(), r.readAllBytes());
+                }
+                had.add(id);
+                plugin.getLogger().info("Installed starter design " + id);
+            }
+            Files.write(done.toPath(), had);
+        } catch (IOException e) {
+            plugin.getLogger().warning("Can't install the starter designs: " + e.getMessage());
+        }
+    }
+
     Version version(String id, int n) {
         String key = id + "#" + n;
         Version v = versions.get(key);
@@ -249,7 +279,7 @@ final class Designs {
         return version(d.id, d.current);
     }
 
-    private void write(Design d) {
+    void write(Design d) {
         try {
             File f = new File(dir, d.id);
             f.mkdirs();
@@ -265,6 +295,7 @@ final class Designs {
             f.mkdirs();
             Files.writeString(new File(f, "v" + v.number + ".json").toPath(), compact.toJson(v), StandardCharsets.UTF_8);
             versions.put(id + "#" + v.number, v);
+            if (plugin.survey != null) plugin.survey.forget(id);
         } catch (IOException e) {
             plugin.getLogger().warning("Can't save design " + id + " v" + v.number + ": " + e.getMessage());
         }

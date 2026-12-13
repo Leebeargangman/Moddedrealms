@@ -6,7 +6,7 @@ It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); se
 to players.
 
 ```bash
-JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.0.0.jar
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.1.0.jar
 ```
 
 ## Designs (admins)
@@ -39,6 +39,40 @@ alone too. Every version is kept: `/design history <id>`, `/design rollback <id>
 
 Data: `plugins/ModdedrealmsCity/designs/<id>/design.json` (name, current version, history) and `v<n>.json` (blocks
 as a palette plus furniture), `buildings.json` (every building: design, version, corner, turn, owner, hand edits).
+
+## What's inside, building types and filling the city (admins)
+
+Staff build something, save it as a design, and set what it is (`/design type restaurant`). The plugin then maps
+out what is in it: the **rooms** (spaces closed in by walls, windows, doors and a roof), what each room has (seats,
+tables, a cooker, a fridge, a toilet, a bed, shelves, lights...), the doors to the outside and which side the front
+door is on. It names each room (kitchen, bathroom, bedroom, dining room, living room, office, shop floor, bar, store
+room) and checks the building has what its type needs: a restaurant needs 4 tables, 8 seats, a kitchen with a
+cooker, a fridge and a sink, and a toilet, for example. It tells you after every `/design create` and `/design save`,
+so you see straight away what is missing.
+
+Only designs that pass are used to fill the city. Mark out empty **lots** with the wand and `/design lot add [type]`
+(stand facing the street when you type it), then `/design generate` puts a ready design of the right type on every
+empty lot, turned so its front door faces the street and against the pavement. Each is an ordinary building of its
+design, so when staff improve a design later, every generated copy follows.
+
+| Command | What it does |
+| --- | --- |
+| `/design survey [id]` | The rooms, what is in each, and the type check (the building you stand in, or a design by id) |
+| `/design type <type>`, `/design type <id> <type\|none>` | Sets what a design is |
+| `/design types`, `/design types reload` | The types, what each needs and how many designs are ready; read `types.yml` again |
+| `/design lot add [type]`, `/design lot remove`, `/design lots` | Mark, remove or list empty lots |
+| `/design generate [type] [how many]` | Fills empty lots with ready designs (a lot's own type, or the one given) |
+
+`types.yml` in the plugin folder says what counts as what (furniture models, and blocks such as `block:*_bed` or
+`block:barrel`), how rooms are named and what each type needs. Types so far: restaurant, café, bar, shop, home, block
+of flats, office, hotel.
+
+**Starter designs.** The plugin comes with four furnished buildings to start from, put into the designs folder the
+first time it runs: a corner café, a family restaurant (dining room, kitchen, toilet), a corner shop and a small home
+(living room, kitchen, bathroom, bedroom). All face north and pass their type. They are made by
+`../models/designs.py`; staff place one (`/design place <id>`), adjust it with `/design edit`, and save.
+
+Data: `types.yml`, `lots.json`.
 
 ## Furniture and seats
 
@@ -97,6 +131,10 @@ On a local Paper 1.21.11 server with a bot (mineflayer):
   - An admin edit (a glass window and an armchair) rebuilt both copies: 0 blocks differed and each had 50 of 50
     pieces of furniture.
   - The owner's hand-placed block survived the update and a rollback.
+- **Survey and generating:** all four starter designs passed their type with the right rooms (the restaurant: a
+  dining room with 4 tables and 8 seats, a kitchen, a toilet). Five lots (four with the street to the north, one to
+  the east) were each filled with a design of their type. Every front door was on the street side, the east one
+  included, and `/design check` found 0 blocks different and all furniture in every building.
 - **Seats:** the bot sat on a seat and stood up again.
 - **Cars:** the bot got in by the driver's door and drove about 33 blocks. It steered, braked, got out beside the car,
   and locked and unlocked it by punching a door.
