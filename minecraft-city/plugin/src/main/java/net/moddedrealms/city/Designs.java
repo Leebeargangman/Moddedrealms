@@ -407,7 +407,7 @@ final class Designs {
                     int[] p = b.toWorld(lx, ly, lz);
                     Block block = w.getBlockAt(p[0], p[1], p[2]);
                     BlockData want = pal.get(v.cells[c]);
-                    if (block.getBlockData().equals(want)) continue;
+                    if (same(block.getBlockData(), want)) continue;
                     (want.getMaterial().isSolid() ? job.changes : late).add(new Change(block, want));
                 }
         job.changes.addAll(late);
@@ -490,6 +490,17 @@ final class Designs {
     }
 
     // ---------------------------------------------------------------------------------------------- admin actions
+
+    /** Blocks that change by themselves (grass under a floor turns to dirt, leaves, crops, farmland, snowy grass)
+     *  count as unchanged, so rebuilds leave them alone and checks don't call them wrong. */
+    static boolean same(BlockData have, BlockData want) {
+        if (have.equals(want)) return true;
+        Material a = have.getMaterial(), b = want.getMaterial();
+        if ((a == Material.GRASS_BLOCK || a == Material.DIRT) && (b == Material.GRASS_BLOCK || b == Material.DIRT)) return true;
+        if (a != b) return false;
+        return org.bukkit.Tag.LEAVES.isTagged(a) || a == Material.FARMLAND || have instanceof org.bukkit.block.data.Ageable
+                || have instanceof org.bukkit.block.data.Snowable;
+    }
 
     static boolean validId(String id) {
         return id.matches("[a-z0-9_]{1,32}");
@@ -700,7 +711,7 @@ final class Designs {
                     if (b.edits.contains(c)) continue;
                     int[] p = b.toWorld(lx, ly, lz);
                     BlockData have = w.getBlockAt(p[0], p[1], p[2]).getBlockData();
-                    if (!have.equals(pal.get(v.cells[c]))) {
+                    if (!same(have, pal.get(v.cells[c]))) {
                         diff++;
                         if (examples.size() < 4) examples.add(p[0] + " " + p[1] + " " + p[2] + ": " + have.getAsString() + " (design: " + pal.get(v.cells[c]).getAsString() + ")");
                     }

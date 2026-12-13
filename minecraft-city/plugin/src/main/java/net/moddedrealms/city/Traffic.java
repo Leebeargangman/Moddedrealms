@@ -26,7 +26,8 @@ final class Traffic {
     static final class Driver {
         Roads.Lane lane, next;
         Integer holding; // the junction this driver has claimed
-        int waiting, honkCooldown;
+        int waiting, honkCooldown, slowTicks, reverseTicks;
+        double reverseSteer;
     }
 
     private static final String[] SKINS = {"alex", "ari", "efe", "kai", "makena", "noor", "steve", "sunny", "zuri"};
@@ -155,6 +156,16 @@ final class Traffic {
             return;
         }
         if (g.out == null) g.rebuild();
+        if (d.reverseTicks > 0) { // backing up during a three-point turn
+            d.reverseTicks--;
+            if (c.speed > 0.02) k.brake = 1;
+            else {
+                k.reverse = true;
+                k.throttle = 0.7;
+                k.steer = d.reverseSteer;
+            }
+            return;
+        }
         // move on to the next lane once past the end of this one
         double t = d.lane.progress(c.x, c.z);
         double toEnd = Math.hypot(d.lane.bx - c.x, d.lane.bz - c.z);
@@ -243,6 +254,15 @@ final class Traffic {
                 d.honkCooldown = 0;
             }
         } else d.honkCooldown = Math.max(0, d.honkCooldown - 1);
+
+        // can't make the turn (a dead end, a tight corner, a kerb in the way): back up with the wheels the other way
+        if (want > 0.1 && v < 0.06) d.slowTicks++;
+        else d.slowTicks = 0;
+        if (d.slowTicks > 20) {
+            d.slowTicks = 0;
+            d.reverseTicks = 28;
+            d.reverseSteer = -Math.signum(k.steer == 0 ? 1 : k.steer);
+        }
 
         double diff = want - c.speed;
         if (diff > 0.01) k.throttle = Math.max(0.15, Math.min(1, diff * 12));

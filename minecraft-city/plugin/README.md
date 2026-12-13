@@ -1,0 +1,100 @@
+# ModdedrealmsCity
+
+The Realm City server plugin (Paper 1.21.11): building designs that admins fix once for every building, furniture
+you can sit on, cars with opening doors, interiors and engine sounds, and NPC traffic on a road network admins draw.
+It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); set its URL in `config.yml` to send it
+to players.
+
+```bash
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.0.0.jar
+```
+
+## Designs (admins)
+
+Every auto-generated or NPC-built building is a copy of a **design**. When one looks wrong, fix the design once and
+every building of it follows, the ones already built and the ones still to come.
+
+1. Stand in any building of the design and type `/design edit`. If the owner changed blocks by hand, the building
+   shows the pure design while you edit; their blocks come back afterwards.
+2. Fix it with normal blocks. `/design furniture` opens the furniture menu (or `/design furniture <model>`); right-click
+   a floor and the piece faces you, right-click a wall and its back goes against the wall. The **Furniture tool**
+   (`/design tool`) turns a piece 45° (right-click, sneak for the other way) and picks it up (left-click);
+   `/design nudge x y z` moves the last piece you touched by fractions of a block.
+3. `/design save <what you fixed>` writes the next version and rebuilds every other building of the design: the
+   loaded ones straight away (a few thousand blocks a tick), the rest when their chunks next load. `/design cancel`
+   puts the building back as it was.
+
+Owners keep their own changes: a block an owner places or breaks in their own building is theirs, and design updates
+skip it. Blocks that change by themselves (grass under a floor turning to dirt, leaves, crops, snowy grass) are left
+alone too. Every version is kept: `/design history <id>`, `/design rollback <id> <version>` (saved as a new version).
+
+| Command | What it does |
+| --- | --- |
+| `/design wand`, then left/right-click two corners, `/design create <id> <name>` | A new design from a box of the world. Realm City item displays inside it become its furniture. The box becomes its first building. |
+| `/design place <id> [turns 0-3]` | A new building of the design in front of you (what the NPC builders will call) |
+| `/design info`, `/design check` | The building you are in: design, version, owner, hand edits; `check` counts blocks that differ from the design |
+| `/design owner <player\|npc>`, `/design landmark` | Who owns the building; landmarks are never demolished |
+| `/design apply <id>` | Rebuilds every building of a design to its current version |
+| `/design remove`, `/design demolish` | Unlinks the building from its design (blocks stay) / clears it |
+
+Data: `plugins/ModdedrealmsCity/designs/<id>/design.json` (name, current version, history) and `v<n>.json` (blocks
+as a palette plus furniture), `buildings.json` (every building: design, version, corner, turn, owner, hand edits).
+
+## Furniture and seats
+
+Furniture is an item display showing a `realmcity:<model>` item model. Sofas, armchairs, chairs, stools, the office
+chair, benches and the bus shelter have a click box per seat: right-click to sit, sneak to stand up.
+
+## Cars
+
+`/car give <player> [colour]` or `/car spawn [colour]` (admins); colours: black, blue, green, red, silver, white,
+yellow. A car is a body with a cabin and seats inside, four doors on hinges, four wheels that spin and steer and a
+steering wheel that turns, all display entities moved together every tick.
+
+- Right-click a door: it opens, you sit in that seat, it shuts. The driver's door starts the engine.
+- W/S drive and brake (S again to reverse), A/D steer, space is the handbrake, Ctrl the horn, sneak to get out
+  (the door opens and you step out beside it).
+- Owners punch a door to lock or unlock (`/car lock` too). Locked cars only open for their owner.
+- `/car list`, `/car call` (brings your car to you).
+
+The driving model: an automatic five-speed gearbox (rpm from wheel speed and gear, clutch slip pulling away, up-shifts
+near the red line under power and early when cruising), less steering lock at speed, bumps up kerbs and slabs, stops
+at walls with a crash, knocks people out of the way (`cars.hit-damage`). Engine sound: nine recorded-in-code rpm bands,
+on and off the throttle; the plugin plays the nearest band pitched to the exact rpm and overlaps short pieces so it
+never stops. Starting, stopping, doors, horn, tyre squeal, crashes and the lock chirp have their own sounds.
+
+Player cars are saved in `cars.json` and stay parked where they were left; they are drawn only while a player is near.
+
+## Roads and NPC traffic (admins)
+
+NPC drivers follow a road network: `/roads tool`, then right-click along the middle of each road. Points join as you
+go; right-click an existing point to join it or carry on from it, sneak-right-click to pick one without joining,
+left-click to delete. Points where three or more roads meet are junctions. While holding the tool you see the network
+(green two-way, orange one-way). `/roads oneway` and `/roads speed <km/h>` change the last link; `/roads stop` ends a
+road.
+
+NPC cars (driven by mannequins with the default player skins) appear on roads out of sight of players and go when
+nobody is near. They keep to the right, slow for bends, keep a gap to the car in front, take junctions one car at a
+time, stop for people in the road (and honk if they stay), and do a three-point turn at dead ends. Leave room to turn
+at a dead end (about 6 blocks across), or better, join roads into loops. `/traffic` lists them; `/traffic on|off`,
+`/traffic max <n>`, `/traffic spawn [n]` (ignores the max), `/traffic clear`.
+
+## Tested
+
+On a local Paper 1.21.11 server with a bot (mineflayer):
+
+- **Designs:** a 18 x 18 x 18 test building with 49 pieces of furniture became a design. Two copies were placed,
+  turned 90° and 180°.
+  - An admin edit (a glass window and an armchair) rebuilt both copies: 0 blocks differed and each had 50 of 50
+    pieces of furniture.
+  - The owner's hand-placed block survived the update and a rollback.
+- **Seats:** the bot sat on a seat and stood up again.
+- **Cars:** the bot got in by the driver's door and drove about 33 blocks. It steered, braked, got out beside the car,
+  and locked and unlocked it by punching a door.
+- **Traffic:** three NPC cars drove a cross-shaped road for 45 seconds.
+  - They used the junction one at a time and turned onto the other roads.
+  - They did three-point turns at a dead end, stopped for the bot standing in the road, and queued behind each other.
+  - Server memory stayed flat.
+
+Not checked in a real client yet: how the doors, wheels and steering wheel look while moving, and what the sounds
+sound like.
