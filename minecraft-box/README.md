@@ -20,7 +20,12 @@ seconds, and your own plot with gens and workers that keep earning.
 - **Battle Pit**, north of the Golem: the only place with PvP (fists, guns, powers, clones). A knockout takes 2% of
   the victim's money (at most the killer's next rank cost). Everyone keeps their items.
 - **Clones** (Workers menu, from Rank 3, up to 6): copies of you with your skin that follow you, mine the cube you're
-  standing by (half pay), fight the Ore Golem with you and fight players and clones in the Battle Pit.
+  standing by (half pay) and fight with you: anything that goes for you, the Ore Golem, the Wither Storm (once you've
+  joined that fight), bank guards when you're the robber, Dungeon and Rift mobs and bosses, and players and clones in
+  the Battle Pit. **Clone weapons** (`/clones`, or sneak + right-click your clone): hand each clone a sword, axe, mace,
+  trident, spear or gun. It fights with it (vanilla damage plus Sharpness/Smite/Bane, Fire Aspect, the Abyssal
+  Blade's dungeon bonus; maces slam everything close; guns shoot from up to 20 blocks without bullets) and keeps it,
+  saved in players.yml (`clone-weapons`), until you take it back with an empty hand.
 - **Guns**: Wooden, Stone, Iron, Golden, Diamond, Netherite (unlocked at Rank 1/4/8/12/16/22), each with its own
   bullets (a gun also takes weaker bullets). Right-click to shoot. Shop: click = gun + 32 bullets, shift = bullets.
 - **Cosmetics** (`/cosmetics`): trails, auras, kill effects and chat titles in the same five rarities.

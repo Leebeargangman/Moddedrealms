@@ -682,7 +682,7 @@ final class Menus {
             double cost = plugin.clones.cost(clones);
             set(m, 7, item(Material.PLAYER_HEAD, t("Make a Clone", NamedTextColor.AQUA).decorate(TextDecoration.BOLD),
                     List.of(t("A copy of you that follows you,", NamedTextColor.GRAY), t("mines the cube you're by (half pay),", NamedTextColor.GRAY),
-                            t("fights the Ore Golem and in the Battle Pit", NamedTextColor.GRAY), t("Clones: " + clones + "/" + maxClones, NamedTextColor.GRAY),
+                            t("fights bosses, dungeon mobs and the Ore Golem", NamedTextColor.GRAY), t("Clones: " + clones + "/" + maxClones, NamedTextColor.GRAY),
                             price(p, cost))), c -> {
                 if (buy(pl, p, cost)) {
                     p.clones++;
@@ -693,6 +693,9 @@ final class Menus {
             });
         } else set(m, 7, item(Material.PLAYER_HEAD, t("Clones: " + clones + "/" + maxClones, NamedTextColor.AQUA),
                 List.of(t("More clones at higher ranks (max 6)", NamedTextColor.GRAY))), null);
+        if (clones > 0) set(m, 8, item(Material.DIAMOND_SWORD, t("Clone Weapons", NamedTextColor.AQUA).decorate(TextDecoration.BOLD),
+                List.of(t("Give your clones swords, axes,", NamedTextColor.GRAY), t("maces, tridents or guns", NamedTextColor.GRAY),
+                        t("Also: sneak + right-click a clone", NamedTextColor.DARK_GRAY), t("/clones", NamedTextColor.DARK_GRAY))), c -> plugin.clones.menu(pl));
         int slot = 18;
         int idx = 0;
         for (Profile.Worker w : p.workers) {
