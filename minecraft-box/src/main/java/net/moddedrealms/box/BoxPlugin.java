@@ -177,6 +177,7 @@ public final class BoxPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, () -> plots.genTick(world), 100, 100);
         Bukkit.getScheduler().runTaskTimer(this, () -> mines.tick(world), 60, 60);
         Bukkit.getScheduler().runTaskTimer(this, golem::second, 20, 20);
+        Bukkit.getScheduler().runTaskTimer(this, bank::guardStep, 40, 4);
         Bukkit.getScheduler().runTaskTimer(this, powers::secondTick, 20, 20);
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             dungeon.second(ticks / 20);

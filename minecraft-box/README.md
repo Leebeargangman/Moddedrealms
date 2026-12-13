@@ -89,7 +89,9 @@ seconds, and your own plot with gens and workers that keep earning.
   deposit at the Bank Teller (1% an hour, safe from Battle Pit knockouts), optionally send gen/machine income
   straight in. Rank 8+ can buy a Vault Drill and rob it: 90 s drilling inside the bank while Bank Guards come and
   anyone inside can fight; success takes 5% of the vault (max 4x the robber's next rank cost) from depositors,
-  failure costs the drill and a 2% fine. One heist per 30 min.
+  failure costs the drill and a 2% fine. One heist per 30 min. Guards (1.5.3) walk along the floor (never onto the
+  roof), go round walls, surround the robber instead of stacking, and only hit from the same floor with a clear view.
+  `/genbank testheist [player]` lets staff start a heist without a drill to watch the guards.
 - **The Wither Storm** (1.4.0): every 40 min a giant three-headed wither of blocks with a command block heart rises
   over spawn and grows through 3 stages (bigger, tougher, more attacks). Tractor beams drag players up into it and
   tear blocks out of the mines to heal it (the mines refill); its heads spit wither skulls; at 2/3 and 1/3 health it
