@@ -59,7 +59,9 @@ def catalog():
             e["seat_height"] = round(h / 16 * m.scale, 4)
         items[n] = e
     colours = sorted({n[len("car_saloon_"):] for n in MODELS if n.startswith("car_saloon_")})
-    return {"furniture": items, "groups": groups, "car": dict(CAR, colours=colours)}
+    import sounds
+    return {"furniture": items, "groups": groups,
+            "car": dict(CAR, colours=colours, engines=sounds.engine_catalog(), default_engine=sounds.DEFAULT_ENGINE)}
 
 
 def write(path):

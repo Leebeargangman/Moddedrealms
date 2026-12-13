@@ -69,10 +69,12 @@ players' heads clear the roof. The plugin reads it from `furniture.json`.
 
 ## Sounds
 
-`sounds.py` builds every car sound with numpy (no recordings). The engine is modelled on a four-cylinder four-stroke:
+`sounds.py` builds every car sound with numpy (no recordings). There are five engines (`ENGINES`: four-cylinder,
+three-cylinder, V8, diesel with injector clatter, flat-six); each differs in which engine orders lead, its exhaust
+and body resonances, and its rev range. Each engine is modelled on a four-stroke:
 the harmonics of the engine speed (the firing note, R/30 Hz at R rpm, leads; the half orders that make a
 burble are kept quiet), shaped by a few broad exhaust and body resonances, plus an exhaust rush that rises with load.
-Each band keeps the set of harmonic phases (out of twelve tried) that pulses least, so it hums rather than puffs. Nine bands from 800 to 6000 rpm, on and off the
+Each band keeps the set of harmonic phases (out of twelve tried) that pulses least, so it hums rather than puffs. Nine bands per engine from idle to the red line, on and off the
 throttle, each about 0.6 s (a whole number of engine cycles, so pieces join cleanly) with soft ends; the plugin plays the nearest band pitched to the exact rpm and overlaps
 the pieces.
 

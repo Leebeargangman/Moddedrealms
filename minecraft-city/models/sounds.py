@@ -15,7 +15,37 @@ import json, os, subprocess, sys, tempfile, wave
 import numpy as np
 
 SR = 22050
-ENGINE_BANDS = [800, 1100, 1500, 2000, 2600, 3300, 4100, 5000, 6000]
+# Engine types. Each has its own harmonic pattern (which engine orders lead), exhaust and body resonances
+# (centre Hz, width Hz, gain, extra gain under load), and the numbers the plugin drives with (idle and red line rpm,
+# pull and top-speed multipliers). fire = firing order: cylinders x 1/2 for a four-stroke.
+ENGINES = {
+    "i4": dict(name="1.6 four-cylinder", fire=2, half=0.05, odd=0.22, hp=90, lp=2800, rush=1.0, clatter=0.0,
+               env=[(150, 80, 0.45, 0), (380, 180, 1.0, 0), (900, 350, 0.40, 0.30), (2000, 800, 0.10, 0.25)],
+               idle=850, redline=6000, pull=1.0, top=1.0),
+    "i3": dict(name="1.0 three-cylinder", fire=1.5, half=0.07, odd=0.18, hp=110, lp=3200, rush=0.8, clatter=0.0,
+               env=[(200, 100, 0.45, 0), (520, 220, 1.0, 0), (1250, 420, 0.45, 0.30), (2600, 900, 0.10, 0.25)],
+               idle=900, redline=6300, pull=0.8, top=0.88),
+    "v8": dict(name="5.0 V8", fire=4, half=0.11, odd=0.30, hp=50, lp=2400, rush=1.2, clatter=0.0,
+               env=[(85, 45, 0.70, 0), (230, 110, 1.0, 0), (560, 240, 0.50, 0.30), (1500, 600, 0.08, 0.25)],
+               idle=700, redline=6500, pull=1.35, top=1.15),
+    "diesel": dict(name="2.0 diesel", fire=2, half=0.04, odd=0.20, hp=70, lp=2200, rush=0.7, clatter=0.35,
+                   env=[(120, 70, 0.60, 0), (300, 150, 1.0, 0), (700, 300, 0.35, 0.20), (1800, 700, 0.08, 0.10)],
+                   idle=750, redline=4500, pull=1.1, top=0.85),
+    "flat6": dict(name="3.0 flat-six", fire=3, half=0.03, odd=0.18, hp=100, lp=3600, rush=1.0, clatter=0.0,
+                  env=[(180, 90, 0.35, 0), (460, 200, 1.0, 0), (1150, 420, 0.60, 0.30), (2700, 900, 0.25, 0.35)],
+                  idle=900, redline=7500, pull=1.25, top=1.2),
+}
+DEFAULT_ENGINE = "i4"
+
+
+def engine_bands(kind):
+    """Nine rpm bands from just under idle to the red line, evenly spaced in pitch."""
+    e = ENGINES[kind]
+    lo, hi = e["idle"] * 0.95, e["redline"]
+    return [int(round(lo * (hi / lo) ** (i / 8) / 10) * 10) for i in range(9)]
+
+
+ENGINE_BANDS = engine_bands("i4")
 PIECE = 0.6    # seconds per engine piece (rounded to whole engine cycles)
 FADE = 0.06    # fade in and out at each end; the plugin overlaps pieces by this much
 rng = np.random.default_rng(7)
@@ -57,29 +87,29 @@ def fades(sig, fin, fout):
     return sig
 
 
-def _engine_env(f, load):
+def _engine_env(f, load, e):
     """How loud each frequency comes out of the exhaust and body: a few broad resonances, more top end under load."""
-    def peak(fr, bw, g):
-        return g / (1 + ((f - fr) / bw) ** 2)
-    env = (peak(150, 80, 0.45) + peak(380, 180, 1.0) + peak(900, 350, 0.40 + 0.30 * load)
-           + peak(2000, 800, 0.10 + 0.25 * load) + 0.04)
-    hp = (f / 90) ** 4 / (1 + (f / 90) ** 4)  # little below 90 Hz: deep boom reads as rumble and buzz on speakers
-    lp = 1 / (1 + (f / (2800 + 1500 * load)) ** 4)
+    env = 0.04
+    for fr, bw, g, gl in e["env"]:
+        env = env + (g + gl * load) / (1 + ((f - fr) / bw) ** 2)
+    hp = (f / e["hp"]) ** 4 / (1 + (f / e["hp"]) ** 4)  # little deep boom: it reads as rumble and buzz on speakers
+    lp = 1 / (1 + (f / (e["lp"] + 1500 * load)) ** 4)
     return env * hp * lp
 
 
-def _order_amp(h):
-    """Strength of half-order h (h = 2 x engine order) for a smooth inline four: the firing order (2) and its
-    multiples lead, other whole orders are quiet, half orders (the burble) are very quiet."""
+def _order_amp(h, e):
+    """Strength of half-order h (h = 2 x engine order): the firing order and its multiples lead, other whole orders
+    are quieter, half orders (the burble) quieter still; how much of each is what makes engines sound different."""
+    hf = int(round(2 * e["fire"]))
     o = h / 2
-    if h % 4 == 0:
-        return 1.0 / (o / 2) ** 0.85
+    if h % hf == 0:
+        return 1.0 / (h / hf) ** 0.85
     if h % 2 == 0:
-        return 0.22 / o ** 0.9
-    return 0.05 / o ** 0.8
+        return e["odd"] / o ** 0.9
+    return e["half"] / o ** 0.8
 
 
-def _tone(phase, rpm, load, seed, hmax=160):
+def _tone(phase, rpm, load, seed, e, hmax=160):
     """Harmonics of the engine. phase counts cycles of half the crank speed (one per two turns)."""
     r = np.random.default_rng(seed)
     out = np.zeros_like(phase)
@@ -87,7 +117,7 @@ def _tone(phase, rpm, load, seed, hmax=160):
         f = h * rpm / 120.0
         if np.min(f) > 5500:
             break
-        amp = _order_amp(h) * _engine_env(f, load) * (f < 6000)
+        amp = _order_amp(h, e) * _engine_env(f, load, e) * (f < 6000)
         out += amp * np.sin(2 * np.pi * h * phase + r.uniform(0, 2 * np.pi))
     return out
 
@@ -102,59 +132,84 @@ def _shaped_noise(n, lo, hi, r, periodic):
     return band(r.standard_normal(n), lo, hi) / 3
 
 
-def _engine_mix(phase, rpm, load, seed, periodic):
+def _rms(x):
+    return x / (np.sqrt(np.mean(x ** 2)) + 1e-9)
+
+
+def _engine_mix(phase, rpm, load, seed, periodic, e):
     n = len(phase)
     r = np.random.default_rng(seed + 7)
-    tone = _tone(phase, rpm, load, seed)
-    tone /= np.sqrt(np.mean(tone ** 2)) + 1e-9
-    rate = np.mean(rpm) / 6000
+    hf = 2 * e["fire"]
+    tone = _rms(_tone(phase, rpm, load, seed, e))
+    rate = np.mean(rpm) / e["redline"]
     # exhaust rush that breathes with each firing (gentle, so it never turns into separate puffs)
-    fire = 1 + 0.35 * np.sin(2 * np.pi * 4 * phase)
-    rush = _shaped_noise(n, 180, 1400 + 1200 * load, r, periodic) * fire
-    rush /= np.sqrt(np.mean(rush ** 2)) + 1e-9
-    mech = _shaped_noise(n, 2200, 6000, r, periodic)
-    mech /= np.sqrt(np.mean(mech ** 2)) + 1e-9
-    sig = tone + rush * (0.10 + 0.22 * load) * (0.5 + rate) + mech * 0.04 * (0.3 + rate)
+    fire = 1 + 0.35 * np.sin(2 * np.pi * hf * phase)
+    rush = _rms(_shaped_noise(n, 180, 1400 + 1200 * load, r, periodic) * fire)
+    mech = _rms(_shaped_noise(n, 2200, 6000, r, periodic))
+    sig = tone + rush * (0.10 + 0.22 * load) * (0.5 + rate) * e["rush"] + mech * 0.04 * (0.3 + rate)
+    if e["clatter"]:  # diesel knock: a short high tick at every firing
+        frac = np.mod(phase * hf, 1.0)
+        tick = np.exp(-frac / 0.07)
+        sig = sig + _rms(_shaped_noise(n, 1500, 5000, r, periodic) * tick) * e["clatter"] * (1.2 - 0.5 * rate)
     sig = np.tanh(sig / (np.max(np.abs(sig)) + 1e-9) * 1.3) / np.tanh(1.3)  # soft, warm limit
     # louder at higher revs and under load, so pitch-shifted pieces keep a natural loudness
     level = (0.45 + 0.4 * rate) * (0.75 + 0.25 * load)
     return sig / (np.max(np.abs(sig)) + 1e-9) * level
 
 
-def engine(rpm_curve, load, sec, seed=1):
+def engine(rpm_curve, load, sec, seed=1, kind=DEFAULT_ENGINE):
     """An engine whose rpm follows rpm_curve(time array), load 0..1 (0 = off the throttle). For start and stop."""
     x = np.arange(int(sec * SR)) / SR
     rpm = np.maximum(rpm_curve(x), 1.0)
     phase = np.cumsum(rpm / 120.0) / SR
-    return _engine_mix(phase, rpm, load, seed, periodic=False)
+    return _engine_mix(phase, rpm, load, seed, False, ENGINES[kind])
 
 
-def engine_piece(rpm, load, seed):
+def piece_cycles(rpm):
+    """Whole engine cycles (two crank turns each) in one piece at this rpm."""
+    return max(1, int(PIECE * rpm / 120.0 + 0.5))
+
+
+def piece_seconds(rpm):
+    return int(round(piece_cycles(rpm) / (rpm / 120.0) * SR)) / SR
+
+
+def engine_piece(rpm, load, seed, kind=DEFAULT_ENGINE):
     """One engine piece at a steady rpm that loops seamlessly: its length holds a whole number of engine cycles,
     and its noise repeats over the same length, so back-to-back pieces join without a clash. Short fades let the
     plugin overlap them by FADE seconds."""
-    half = rpm / 120.0
-    cycles = max(1, int(PIECE * half + 0.5))  # the plugin works out the same length
-    n = int(round(cycles / half * SR))
+    cycles = piece_cycles(rpm)
+    n = int(round(piece_seconds(rpm) * SR))
     phase = np.arange(n) * cycles / n  # exactly `cycles` cycles over n samples
-    sig = _engine_mix(phase, np.full(n, cycles / n * SR * 120.0), load, seed, periodic=True)
+    sig = _engine_mix(phase, np.full(n, cycles / n * SR * 120.0), load, seed, True, ENGINES[kind])
     return fades(sig, FADE, FADE)
 
 
-def throb(sig, rpm):
-    """How much the loudness pulses at the firing rate (and half and double it), relative to the average loudness.
-    High values sound like separate puffs; a running engine should be a steady hum."""
+def throb(sig, rpm, fire=2):
+    """How much the loudness pulses at the firing rate (and a quarter, half and double it), relative to the average
+    loudness. High values sound like separate puffs; a running engine should be a steady hum."""
     env = np.abs(sig[len(sig) // 6: -len(sig) // 6])
     n = len(env)
     win = np.hanning(n)
     e = np.abs(np.fft.rfft(env * win)) / (np.sum(win) / 2)
     f = np.fft.rfftfreq(n, 1 / SR)
-    return sum(e[np.argmin(np.abs(f - k * rpm / 30))] for k in (0.25, 0.5, 1, 2)) / np.mean(env)
+    return sum(e[np.argmin(np.abs(f - k * fire * rpm / 60))] for k in (0.25, 0.5, 1, 2)) / np.mean(env)
 
 
-def steady_piece(rpm, load, tries=12):
+def steady_piece(rpm, load, kind=DEFAULT_ENGINE, tries=8):
     """The engine piece whose (random) harmonic phases give the steadiest hum."""
-    return min((engine_piece(rpm, load, 100 + k) for k in range(tries)), key=lambda p: throb(p, rpm))
+    fire = ENGINES[kind]["fire"]
+    return min((engine_piece(rpm, load, 100 + k, kind) for k in range(tries)), key=lambda p: throb(p, rpm, fire))
+
+
+def engine_catalog():
+    """What the plugin needs to know about each engine: names, how it drives, its bands and piece lengths."""
+    out = {}
+    for kind, e in ENGINES.items():
+        bands = engine_bands(kind)
+        out[kind] = {"name": e["name"], "idle": e["idle"], "redline": e["redline"], "pull": e["pull"], "top": e["top"],
+                     "bands": bands, "pieces": [piece_seconds(b) for b in bands]}
+    return out
 
 
 def start():
@@ -260,9 +315,10 @@ def lock():
 def sounds():
     """name -> (signal, attenuation distance in blocks)."""
     s = {}
-    for i, rpm in enumerate(ENGINE_BANDS):
-        s[f"car.engine.on{i}"] = (steady_piece(rpm, 1.0), 40)
-        s[f"car.engine.off{i}"] = (steady_piece(rpm, 0.15), 28)
+    for kind in ENGINES:
+        for i, rpm in enumerate(engine_bands(kind)):
+            s[f"car.engine.{kind}.on{i}"] = (steady_piece(rpm, 1.0, kind), 40)
+            s[f"car.engine.{kind}.off{i}"] = (steady_piece(rpm, 0.15, kind), 28)
     s.update({"car.start": (start(), 32), "car.stop": (stop(), 24), "car.door_open": (door_open(), 16),
               "car.door_close": (door_close(), 20), "car.horn": (horn(), 64), "car.skid": (skid(), 40),
               "car.crash": (crash(), 40), "car.lock": (lock(), 20)})

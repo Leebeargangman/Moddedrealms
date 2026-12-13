@@ -47,8 +47,10 @@ chair, benches and the bus shelter have a click box per seat: right-click to sit
 
 ## Cars
 
-`/car give <player> [colour]` or `/car spawn [colour]` (admins); colours: black, blue, green, red, silver, white,
-yellow. A car is a body with a cabin and seats inside, four doors on hinges, four wheels that spin and steer and a
+`/car give <player> [colour] [engine]` or `/car spawn [colour] [engine]` (admins); colours: black, blue, green, red,
+silver, white, yellow; engines (`/car engines`): `i4` 1.6 four-cylinder (the default), `i3` 1.0 three-cylinder,
+`v8` 5.0 V8, `diesel` 2.0 diesel, `flat6` 3.0 flat-six. Each engine has its own sound and drives differently
+(idle, red line, pull and top speed); the speed shows it. A car is a body with a cabin and seats inside, four doors on hinges, four wheels that spin and steer and a
 steering wheel that turns, all display entities moved together every tick.
 
 - Right-click a door: it opens, you sit in that seat, it shuts. The driver's door starts the engine.
@@ -56,7 +58,7 @@ steering wheel that turns, all display entities moved together every tick.
   (the door opens and you step out beside it).
 - Owners punch a door to lock or unlock (`/car lock` too). Locked cars only open for their owner.
 - `/car list`, `/car call` (brings your car to you).
-- `/car park <colour> <x> <y> <z> <yaw> [world]` (admins, works from the console): an unowned, unlocked car anyone
+- `/car park <colour> <x> <y> <z> <yaw> [engine] [world]` (admins, works from the console): an unowned, unlocked car anyone
   can drive, for parked cars along streets. Park at the kerb, clear of the NPC lanes (1.7 blocks either side of the
   road line), or NPC cars will queue behind it.
 
@@ -79,9 +81,11 @@ road.
 
 NPC cars (driven by mannequins with the default player skins) appear on roads out of sight of players and go when
 nobody is near. They keep to the right, slow for bends, keep a gap to the car in front, take junctions one car at a
-time, stop for people in the road (and honk if they stay; spectators don't count), and do a three-point turn at dead
-ends. Leave room to turn at a dead end (the full road width with no posts or kerbs), or better, join roads into
-loops; a car that wedges itself anyway is removed once nobody is near. `/traffic` lists them; `/traffic on|off`,
+time, stop for people in the road (and honk if they stay; spectators don't count), drive round parked cars (once
+nothing is coming the other way), and do a three-point turn at dead ends (early, if a parked car blocks the end).
+NPC cars get a mix of engines, mostly everyday ones. `/traffic` says why any car is stopped (a junction, the car in
+front, someone in the road, turning round, or what it is touching). Leave room to turn at a dead end (the full road width with no posts or kerbs), or better, join roads into
+loops; a car that wedges itself anyway is removed after 30 s once nobody is near, or after 90 s regardless. `/traffic` lists them; `/traffic on|off`,
 `/traffic max <n>`, `/traffic spawn [n]` (ignores the max), `/traffic clear`.
 
 ## Tested

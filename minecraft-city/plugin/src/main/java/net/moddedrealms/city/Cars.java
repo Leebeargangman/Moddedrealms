@@ -38,14 +38,7 @@ import org.bukkit.persistence.PersistentDataType;
  */
 final class Cars implements Listener {
 
-    static final double[] ENGINE_BANDS = {800, 1100, 1500, 2000, 2600, 3300, 4100, 5000, 6000}; // sounds.py
-    static final double PIECE = 0.6, FADE = 0.06; // sounds.py
-
-    /** Length in seconds of engine piece `band` (sounds.py cuts each to a whole number of engine cycles). */
-    static double pieceLength(int band) {
-        double half = ENGINE_BANDS[band] / 120.0;
-        return Math.max(1, Math.floor(PIECE * half + 0.5)) / half;
-    }
+    static final double FADE = 0.06; // engine pieces overlap by this much (sounds.py)
 
     private final CityPlugin plugin;
     private final File file;
@@ -203,6 +196,7 @@ final class Cars implements Listener {
         int kmh = (int) Math.round(Math.abs(c.speed) * 72);
         String g = !c.engineOn ? (c.startTicks > 0 ? "starting" : "off") : c.gear == 0 ? "R" : String.valueOf(c.gear);
         p.sendActionBar(Component.text(kmh + " km/h", NamedTextColor.WHITE)
+                .append(Component.text("   " + plugin.catalog.engine(c.engine).name, NamedTextColor.DARK_AQUA))
                 .append(Component.text("   gear " + g + "   " + Math.round(c.rpm / 100) * 100 + " rpm", NamedTextColor.GRAY))
                 .append(Component.text("   sneak to get out, Ctrl horn, space handbrake", NamedTextColor.DARK_GRAY)));
     }

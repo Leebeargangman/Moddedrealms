@@ -39,7 +39,6 @@ final class Car {
         }
     }
 
-    static final double IDLE = 850, RED_LINE = 6000;
     static final double[] GEAR_TOP = {0.28, 0.48, 0.68, 0.88, 1.08}; // speed at the red line, blocks per tick
     static final double[] GEAR_PULL = {0.020, 0.012, 0.0085, 0.0062, 0.0046};
     static final double DOOR_OPEN = 68;
@@ -47,6 +46,7 @@ final class Car {
 
     // saved
     String id, owner, colour, world;
+    String engine; // engine type (Catalog.engines); null = the default
     double x, y, z;
     float yaw;
     boolean locked = true;
@@ -59,6 +59,7 @@ final class Car {
     transient Interaction[] hitboxes;
     transient LivingEntity npcDriver;
     transient double speed, vy, steer, rpm, wheelSpin;
+    transient String bump; // what stopped the car moving last tick, if anything (for /traffic)
     transient int gear = 1, shiftCut, startTicks, stopTicks, nextEngineSound, skidCooldown, hornCooldown, crashCooldown, stillTicks;
     transient boolean engineOn, hornWasDown;
     transient double[] doorAngle;
@@ -305,9 +306,11 @@ final class Car {
     /** One tick of driving. Returns false if nothing moved (a parked car with nobody in it). */
     boolean tick(CityPlugin plugin, int now) {
         Catalog c = plugin.catalog;
+        Catalog.Engine eng = c.engine(engine);
+        final double IDLE = eng.idle, RED_LINE = eng.redline;
         Controls in = controls;
         boolean hasDriver = rider(0) != null;
-        double top = plugin.getConfig().getDouble("cars.top-speed", 1.05);
+        double top = plugin.getConfig().getDouble("cars.top-speed", 1.05) * eng.top;
         // engine: starting, running, stopping
         if (startTicks > 0 && --startTicks == 0) {
             engineOn = true;
@@ -338,13 +341,13 @@ final class Car {
         double v = Math.abs(speed);
         if (in.reverse) gear = 0;
         else if (gear == 0 && speed >= -0.01) gear = 1;
-        double wheelRpm = gear == 0 ? RED_LINE * v / 0.25 : RED_LINE * v / GEAR_TOP[gear - 1];
+        double wheelRpm = gear == 0 ? RED_LINE * v / 0.25 : RED_LINE * v / (GEAR_TOP[gear - 1] * eng.top);
         if (gear >= 1) {
-            if (gear < 5 && wheelRpm > (in.throttle > 0.5 ? 5600 : 2700)) {
+            if (gear < 5 && wheelRpm > (in.throttle > 0.5 ? RED_LINE * 0.93 : RED_LINE * 0.45)) {
                 gear++;
                 shiftCut = 4;
-            } else if (gear > 1 && wheelRpm < 1500) gear--;
-            wheelRpm = RED_LINE * v / GEAR_TOP[gear - 1];
+            } else if (gear > 1 && wheelRpm < RED_LINE * 0.25) gear--;
+            wheelRpm = RED_LINE * v / (GEAR_TOP[gear - 1] * eng.top);
         }
         double target = engineOn ? Math.max(wheelRpm, IDLE + (gear <= 1 && v < 0.2 ? 2000 * in.throttle : 300 * in.throttle)) : 0;
         target = Math.min(target, RED_LINE + 150);
@@ -354,7 +357,7 @@ final class Car {
         double torque = 0.78 + 0.22 * Math.sin(Math.PI * Math.min(1, Math.max(0, (rpm - IDLE) / (RED_LINE - IDLE))));
         if (shiftCut > 0) shiftCut--;
         if (gear >= 1 && in.throttle > 0 && speed > -0.02) {
-            speed += in.throttle * GEAR_PULL[gear - 1] * torque * (shiftCut > 0 ? 0.25 : 1);
+            speed += in.throttle * GEAR_PULL[gear - 1] * eng.pull * torque * (shiftCut > 0 ? 0.25 : 1);
         } else if (gear == 0 && in.throttle > 0 && speed < 0.02) {
             speed -= in.throttle * 0.010;
             speed = Math.max(speed, -0.24);
@@ -387,6 +390,7 @@ final class Car {
             else blocked = true;
         }
         if (blocked) {
+            bump = hitCar != null ? "touching car " + hitCar.id : ground > y + 0.6 && ground <= y + 3 ? "kerb or step too high" : "against a wall";
             if (v > 0.22 && crashCooldown <= 0) {
                 sound(plugin, "car.crash", (float) Math.min(1, v * 1.4), 0.9f + (float) Math.random() * 0.2f);
                 w.spawnParticle(Particle.CRIT, x + f[0] * halfLength(c), y + 0.6, z + f[1] * halfLength(c), 12, 0.4, 0.3, 0.4, 0.2);
@@ -399,6 +403,7 @@ final class Car {
             x = nx;
             z = nz;
             yaw = newYaw;
+            if (v > 0.005) bump = null;
         }
         if (crashCooldown > 0) crashCooldown--;
         // ground and gravity
@@ -504,20 +509,21 @@ final class Car {
 
     /** Plays the engine piece nearest the rpm, pitched the rest of the way; the next piece overlaps its fade. */
     private void engineSound(CityPlugin plugin, boolean onThrottle, int now) {
-        double r = Math.max(IDLE * 0.9, rpm);
+        Catalog.Engine e = plugin.catalog.engine(engine);
+        double r = Math.max(e.idle * 0.9, rpm);
         int best = 0;
         double bestD = 1e9;
-        for (int i = 0; i < Cars.ENGINE_BANDS.length; i++) {
-            double d = Math.abs(Math.log(r / Cars.ENGINE_BANDS[i]));
+        for (int i = 0; i < e.bands.length; i++) {
+            double d = Math.abs(Math.log(r / e.bands[i]));
             if (d < bestD) {
                 bestD = d;
                 best = i;
             }
         }
-        float pitch = (float) Math.max(0.5, Math.min(2.0, r / Cars.ENGINE_BANDS[best]));
+        float pitch = (float) Math.max(0.5, Math.min(2.0, r / e.bands[best]));
         // NPC cars hum in the background so a street full of them doesn't drown out the car you're in
-        sound(plugin, "car.engine." + (onThrottle ? "on" : "off") + best, npc ? 0.3f : (onThrottle ? 0.9f : 0.65f), pitch);
-        nextEngineSound = now + Math.max(2, (int) Math.round((Cars.pieceLength(best) / pitch - Cars.FADE) * 20));
+        sound(plugin, "car.engine." + e.id + "." + (onThrottle ? "on" : "off") + best, npc ? 0.3f : (onThrottle ? 0.9f : 0.65f), pitch);
+        nextEngineSound = now + Math.max(2, (int) Math.round((e.pieces[best] / pitch - Cars.FADE) * 20));
     }
 
     void sound(CityPlugin plugin, String name, float volume, float pitch) {

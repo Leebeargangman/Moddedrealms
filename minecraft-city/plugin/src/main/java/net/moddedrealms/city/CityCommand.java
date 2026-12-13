@@ -39,6 +39,12 @@ final class CityCommand implements TabExecutor {
         return true;
     }
 
+    private String engineList() {
+        StringBuilder b = new StringBuilder("Engines: ");
+        for (Catalog.Engine e : plugin.catalog.engines.values()) b.append(e.id).append(" (").append(e.name).append(")  ");
+        return b.toString().trim();
+    }
+
     private Player player(CommandSender s) {
         if (s instanceof Player p) return p;
         plugin.deny(s, "Players only");
@@ -223,7 +229,7 @@ final class CityCommand implements TabExecutor {
                 List<Car> mine = cars.ownedBy(p);
                 if (mine.isEmpty()) { plugin.tell(s, "You don't have a car yet."); return; }
                 for (Car c : mine)
-                    plugin.tell(s, c.id + ": " + c.colour + " saloon at " + (int) c.x + " " + (int) c.y + " " + (int) c.z + " in " + c.world + (c.locked ? ", locked" : ", unlocked"));
+                    plugin.tell(s, c.id + ": " + c.colour + " saloon (" + plugin.catalog.engine(c.engine).name + ") at " + (int) c.x + " " + (int) c.y + " " + (int) c.z + " in " + c.world + (c.locked ? ", locked" : ", unlocked"));
             }
             case "call" -> {
                 Player p = player(s);
@@ -248,34 +254,48 @@ final class CityCommand implements TabExecutor {
             }
             case "give", "spawn" -> {
                 if (!admin(s)) return;
-                Player target = sub.equals("give") ? (a.length > 1 ? plugin.getServer().getPlayer(a[1]) : null) : player(s);
-                if (target == null) { plugin.deny(s, sub.equals("give") ? "/car give <online player> [colour]" : "Players only"); return; }
-                String colour = a.length > (sub.equals("give") ? 2 : 1) ? a[sub.equals("give") ? 2 : 1].toLowerCase() : plugin.catalog.colours.get((int) (Math.random() * plugin.catalog.colours.size()));
+                boolean give = sub.equals("give");
+                Player target = give ? (a.length > 1 ? plugin.getServer().getPlayer(a[1]) : null) : player(s);
+                if (target == null) { plugin.deny(s, give ? "/car give <online player> [colour] [engine]" : "Players only"); return; }
+                int ci = give ? 2 : 1;
+                String colour = a.length > ci ? a[ci].toLowerCase() : plugin.catalog.colours.get((int) (Math.random() * plugin.catalog.colours.size()));
                 if (!plugin.catalog.colours.contains(colour)) { plugin.deny(s, "Colours: " + String.join(", ", plugin.catalog.colours)); return; }
+                String engine = a.length > ci + 1 ? a[ci + 1].toLowerCase() : plugin.catalog.defaultEngine;
+                if (!plugin.catalog.engines.containsKey(engine)) { plugin.deny(s, engineList()); return; }
                 Location l = target.getLocation();
                 double yaw = Math.toRadians(l.getYaw());
                 Location at = new Location(target.getWorld(), l.getX() - Math.sin(yaw) * 4, l.getY(), l.getZ() + Math.cos(yaw) * 4, l.getYaw() + 90, 0);
                 Car c = cars.add(target.getUniqueId().toString(), colour, at, false);
+                c.engine = engine;
                 cars.moveTo(c, at);
                 c.spawn(plugin);
-                plugin.tell(s, "A " + colour + " saloon for " + target.getName() + " (" + c.id + ").");
-                if (target != s) plugin.tell(target, "You have a new " + colour + " car! Right-click a door to get in; punch a door to lock or unlock it.");
+                String what = colour + " saloon with the " + plugin.catalog.engine(engine).name;
+                plugin.tell(s, "A " + what + " for " + target.getName() + " (" + c.id + ").");
+                if (target != s) plugin.tell(target, "You have a new " + what + "! Right-click a door to get in; punch a door to lock or unlock it.");
             }
             case "park" -> { // an unowned, unlocked car anyone can drive; works from the console
                 if (!admin(s)) return;
-                if (a.length < 6) { plugin.deny(s, "/car park <colour> <x> <y> <z> <yaw> [world]"); return; }
+                String usage = "/car park <colour> <x> <y> <z> <yaw> [engine] [world]";
+                if (a.length < 6) { plugin.deny(s, usage); return; }
                 String colour = a[1].toLowerCase();
                 if (!plugin.catalog.colours.contains(colour)) { plugin.deny(s, "Colours: " + String.join(", ", plugin.catalog.colours)); return; }
-                org.bukkit.World w = a.length > 6 ? plugin.getServer().getWorld(a[6]) : s instanceof Player p ? p.getWorld() : plugin.getServer().getWorlds().getFirst();
-                if (w == null) { plugin.deny(s, "No world " + a[6]); return; }
+                String engine = plugin.catalog.defaultEngine, worldName = null;
+                for (int i = 6; i < a.length; i++) {
+                    if (plugin.catalog.engines.containsKey(a[i].toLowerCase())) engine = a[i].toLowerCase();
+                    else worldName = a[i];
+                }
+                org.bukkit.World w = worldName != null ? plugin.getServer().getWorld(worldName) : s instanceof Player p ? p.getWorld() : plugin.getServer().getWorlds().getFirst();
+                if (w == null) { plugin.deny(s, "No world or engine called " + worldName + ". " + engineList()); return; }
                 Location at;
                 try {
                     at = new Location(w, Double.parseDouble(a[2]), Double.parseDouble(a[3]), Double.parseDouble(a[4]), Float.parseFloat(a[5]), 0);
-                } catch (NumberFormatException e) { plugin.deny(s, "/car park <colour> <x> <y> <z> <yaw> [world]"); return; }
+                } catch (NumberFormatException e) { plugin.deny(s, usage); return; }
                 Car c = cars.add(null, colour, at, false);
+                c.engine = engine;
                 c.locked = false;
                 cars.moveTo(c, at);
-                plugin.tell(s, "Parked a " + colour + " saloon (" + c.id + ") at " + (int) at.getX() + " " + (int) c.y + " " + (int) at.getZ() + ".");
+                plugin.tell(s, "Parked a " + colour + " saloon with the " + plugin.catalog.engine(engine).name + " (" + c.id + ") at "
+                        + (int) at.getX() + " " + (int) c.y + " " + (int) at.getZ() + ".");
             }
             case "remove" -> {
                 if (!admin(s)) return;
@@ -288,9 +308,10 @@ final class CityCommand implements TabExecutor {
                 plugin.tell(s, "Removed car " + c.id + ".");
             }
             case "colours", "colors" -> plugin.tell(s, "Colours: " + String.join(", ", plugin.catalog.colours));
+            case "engines" -> plugin.tell(s, engineList());
             default -> {
                 plugin.tell(s, "Right-click a car door to get in, sneak to get out. W/S drive, A/D steer, space handbrake, Ctrl horn. Punch a door to lock or unlock.");
-                plugin.tell(s, "/car list, /car call (brings your car), /car lock" + (s.hasPermission("realmcity.admin") ? "; admins: /car give <player> [colour], /car spawn [colour], /car remove" : ""));
+                plugin.tell(s, "/car list, /car call (brings your car), /car lock" + (s.hasPermission("realmcity.admin") ? "; admins: /car give <player> [colour] [engine], /car spawn [colour] [engine], /car park, /car engines, /car remove" : ""));
             }
         }
     }
@@ -391,8 +412,8 @@ final class CityCommand implements TabExecutor {
                 for (Car c : plugin.cars.cars.values()) {
                     if (!c.npc) continue;
                     Traffic.Driver d = plugin.traffic.drivers.get(c.id);
-                    plugin.tell(s, "  " + c.id + " at " + (int) c.x + " " + (int) c.y + " " + (int) c.z + ", " + Math.round(Math.abs(c.speed) * 72) + " km/h"
-                            + (d != null && d.lane != null ? ", heading for point " + d.lane.to.id : "") + (d != null && d.waiting > 0 ? ", waiting at a junction" : ""));
+                    plugin.tell(s, "  " + c.id + " (" + (c.engine == null ? plugin.catalog.defaultEngine : c.engine) + ") at " + (int) c.x + " " + (int) c.y + " " + (int) c.z + ", " + Math.round(Math.abs(c.speed) * 72) + " km/h"
+                            + (d != null && d.lane != null ? ", heading for point " + d.lane.to.id : "") + (d != null && !d.why.isEmpty() ? ", " + d.why : "") + (c.bump != null && Math.abs(c.speed) < 0.01 ? ", " + c.bump : ""));
                 }
             }
         }
@@ -409,7 +430,7 @@ final class CityCommand implements TabExecutor {
                         "list", "info", "check", "history", "rollback", "apply", "owner", "landmark", "remove", "demolish"));
                 case "car" -> {
                     opts.addAll(List.of("list", "call", "lock"));
-                    if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("give", "spawn", "park", "remove", "colours"));
+                    if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("give", "spawn", "park", "remove", "colours", "engines"));
                 }
                 case "roads" -> opts.addAll(List.of("tool", "stop", "oneway", "speed", "link", "unlink", "add", "delete", "list", "clear"));
                 case "traffic" -> opts.addAll(List.of("on", "off", "max", "spawn", "clear"));
@@ -420,6 +441,11 @@ final class CityCommand implements TabExecutor {
         } else if (a.length == 2 && cmd.getName().equals("design") && List.of("place", "history", "rollback", "apply").contains(a[0].toLowerCase())) {
             opts.addAll(plugin.designs.designs.keySet());
         } else if (cmd.getName().equals("car") && ((a.length == 2 && a[0].equalsIgnoreCase("spawn")) || (a.length == 3 && a[0].equalsIgnoreCase("give")))) {
+            opts.addAll(plugin.catalog.colours);
+        } else if (cmd.getName().equals("car") && ((a.length == 3 && a[0].equalsIgnoreCase("spawn")) || (a.length == 4 && a[0].equalsIgnoreCase("give"))
+                || (a.length >= 7 && a[0].equalsIgnoreCase("park")))) {
+            opts.addAll(plugin.catalog.engines.keySet());
+        } else if (a.length == 2 && cmd.getName().equals("car") && a[0].equalsIgnoreCase("park")) {
             opts.addAll(plugin.catalog.colours);
         } else if (a.length == 2 && cmd.getName().equals("car") && a[0].equalsIgnoreCase("give")) {
             for (Player p : plugin.getServer().getOnlinePlayers()) opts.add(p.getName());

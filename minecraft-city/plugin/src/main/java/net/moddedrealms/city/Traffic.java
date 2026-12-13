@@ -30,6 +30,11 @@ final class Traffic {
         double reverseSteer;
         boolean turning; // a three-point turn at a dead end, onto `lane`
         int leg = 1, legTicks, legs, stuckTicks; // leg: 1 forward, -1 backward
+        String passing; // the parked car being driven round
+        int passTicks;
+        double shift, shiftTarget; // how far left of the lane line the driver aims (to pass a parked car)
+        int blockedTicks;
+        String why = ""; // why the car is stopped, for /traffic
     }
 
     private static final String[] SKINS = {"alex", "ari", "efe", "kai", "makena", "noor", "steve", "sunny", "zuri"};
@@ -64,7 +69,8 @@ final class Traffic {
         for (Car c : new ArrayList<>(plugin.cars.cars.values())) {
             if (!c.npc) continue;
             World w = c.bukkitWorld(plugin);
-            if (!drivers.containsKey(c.id) || (c.stillTicks > 600 && plugin.cars.nearestPlayer(w, c.x, c.z) > 24)) remove(c);
+            // stuck: gone after 30 s out of a player's way, or after 90 s regardless
+            if (!drivers.containsKey(c.id) || (c.stillTicks > 600 && plugin.cars.nearestPlayer(w, c.x, c.z) > 24) || c.stillTicks > 1800) remove(c);
         }
     }
 
@@ -94,7 +100,8 @@ final class Traffic {
             c.locked = true;
             c.spawn(plugin);
             c.engineOn = true;
-            c.rpm = Car.IDLE;
+            c.engine = randomEngine();
+            c.rpm = plugin.catalog.engine(c.engine).idle;
             c.speed = 0.2;
             Driver dr = new Driver();
             dr.lane = lane;
@@ -104,6 +111,17 @@ final class Traffic {
             return c;
         }
         return null;
+    }
+
+    /** NPC traffic is mostly everyday cars, with the odd diesel, V8 or sports car. */
+    private String randomEngine() {
+        String[] kinds = {"i4", "i3", "diesel", "v8", "flat6"};
+        double[] weight = {0.45, 0.2, 0.15, 0.12, 0.08};
+        double x = random.nextDouble();
+        for (int i = 0; i < kinds.length; i++) {
+            if ((x -= weight[i]) < 0 && plugin.catalog.engines.containsKey(kinds[i])) return kinds[i];
+        }
+        return plugin.catalog.defaultEngine;
     }
 
     private void seatDriver(Car c) {
@@ -176,6 +194,8 @@ final class Traffic {
             d.lane = d.next;
             d.next = choose(g, d.lane);
             t = d.lane.progress(c.x, c.z);
+            d.passing = null;
+            d.shiftTarget = 0;
             if (back) { // a dead end: turn round onto the other side of the road
                 d.turning = true;
                 d.leg = 1;
@@ -195,6 +215,11 @@ final class Traffic {
         // steering: aim at a point a little way down the road (pure pursuit)
         double look = 3.5 + v * 8;
         double[] target = pointAhead(d, t, look);
+        // passing a parked car: aim to the left of the lane line
+        d.shift += Math.max(-0.06, Math.min(0.06, d.shiftTarget - d.shift));
+        target[0] += d.lane.dz * d.shift;
+        target[1] -= d.lane.dx * d.shift;
+        d.why = "";
         double rx = target[0] - c.x, rz = target[1] - c.z;
         double[] f = c.forward(), l = c.left();
         double along = rx * f[0] + rz * f[1], side = rx * l[0] + rz * l[1];
@@ -233,19 +258,39 @@ final class Traffic {
             } else {
                 d.waiting++;
                 want = Math.min(want, toNode < 7.5 ? 0 : 0.15);
+                d.why = "waiting at a junction";
             }
         }
         // the car or person in front
         double check = 5 + v * 18;
         boolean person = false;
+        Car blocker = null;
+        double blockerGap = 1e9;
         for (Car o : plugin.cars.cars.values()) {
-            if (o == c || !o.spawned() || !o.world.equals(c.world)) continue;
+            if (o == c || !o.spawned() || !o.world.equals(c.world) || o.id.equals(d.passing)) continue;
             double ox = o.x - c.x, oz = o.z - c.z;
             if (Math.abs(ox) > check + 5 || Math.abs(oz) > check + 5) continue;
             double a = ox * f[0] + oz * f[1], s = ox * l[0] + oz * l[1];
             if (a <= 0 || a > check + 4.5 || Math.abs(s) > 1.5) continue;
             double gap = a - c.halfLength(cat) * 2;
             want = Math.min(want, Math.max(0, (gap - 1.2) * 0.06));
+            if (gap < blockerGap) {
+                blockerGap = gap;
+                blocker = o;
+            }
+        }
+        if (blocker != null && want < 0.02) d.why = "behind car " + blocker.id;
+        want = pass(c, d, blocker, blockerGap, want, cat);
+        if (want < 0) { // a parked car blocks the way to a dead end: turn round here instead of squeezing past
+            d.lane = d.next;
+            d.next = choose(g, d.lane);
+            d.passing = null;
+            d.shiftTarget = 0;
+            d.turning = true;
+            d.leg = 1;
+            d.legTicks = d.legs = d.stuckTicks = 0;
+            k.brake = 1;
+            return;
         }
         for (Entity e : w.getNearbyEntities(new Location(w, c.x + f[0] * check / 2, c.y + 1, c.z + f[1] * check / 2), check / 2 + 1, 2, check / 2 + 1)) {
             if (!(e instanceof LivingEntity) || e instanceof Mannequin || e instanceof org.bukkit.entity.ArmorStand
@@ -259,6 +304,7 @@ final class Traffic {
             if (limit < want) {
                 want = limit;
                 person = e instanceof Player;
+                if (want < 0.02) d.why = "someone in the road";
             }
         }
         if (person && want == 0 && v < 0.02) {
@@ -311,6 +357,7 @@ final class Traffic {
             if (e instanceof LivingEntity && !(e instanceof Mannequin) && !(e instanceof org.bukkit.entity.ArmorStand) && e.getVehicle() == null
                     && !(e instanceof Player pl && pl.getGameMode() == org.bukkit.GameMode.SPECTATOR)) someone = true;
         double v = Math.abs(c.speed);
+        d.why = "turning round (" + (d.legs + 1) + (d.leg > 0 ? ", forward)" : ", back)");
         d.legTicks++;
         if (d.legTicks > 8 && v < 0.01) d.stuckTicks++;
         else d.stuckTicks = 0;
@@ -328,6 +375,72 @@ final class Traffic {
         }
         k.reverse = d.leg < 0;
         k.throttle = v < 0.1 ? 0.55 : 0;
+    }
+
+    /**
+     * Driving round a parked car: after waiting a moment behind a car that isn't going anywhere (a parked player car,
+     * or an NPC car stuck for a long time; never a queue), pull out to the left far enough to clear it, once nothing
+     * is coming the other way, and pull back in once past it. Returns the speed to aim for.
+     */
+    private double pass(Car c, Driver d, Car blocker, double blockerGap, double want, Catalog cat) {
+        Roads.Lane L = d.lane;
+        double leftX = L.dz, leftZ = -L.dx;
+        if (d.passing != null) {
+            Car p = plugin.cars.cars.get(d.passing);
+            double behind = p == null ? 1e9 : -((p.x - c.x) * L.dx + (p.z - c.z) * L.dz);
+            if (p == null || !p.spawned() || behind > c.halfLength(cat) * 2 + 1.5) { // past it: back into the lane
+                d.passing = null;
+                d.shiftTarget = 0;
+            } else if (++d.passTicks > 240) { // taking too long: something else is in the way
+                d.passing = null;
+                d.shiftTarget = 0;
+            } else if (d.shift < 0.8 && oncoming(c, d)) {
+                d.why = "waiting to pass car " + d.passing;
+                return 0;
+            } else {
+                d.why = "passing car " + d.passing;
+                return Math.min(Math.max(want, 0.12), 0.2);
+            }
+            return want;
+        }
+        double[] cf = c.forward();
+        boolean lined = cf[0] * L.dx + cf[1] * L.dz > 0.9; // only pass once lined up with the lane (not mid-turn)
+        boolean parked = lined && blocker != null && Math.abs(blocker.speed) < 0.02
+                && (blocker.npc ? blocker.stillTicks > 300 : blocker.rider(0) == null);
+        if (!parked || want > 0.02) {
+            d.blockedTicks = 0;
+            return want;
+        }
+        if (++d.blockedTicks < 30) return want;
+        d.blockedTicks = 0;
+        // nothing to pass into when the road ends just past it: turn round (the caller does)
+        boolean deadEnd = d.next != null && d.next.from == L.to && d.next.to == L.from;
+        double toEnd = Math.hypot(L.bx - c.x, L.bz - c.z);
+        if (deadEnd && toEnd < blockerGap + c.halfLength(cat) * 4 + 6) return -1;
+        // how far left the blocker sits from our lane line, and how far left we need to be to clear it
+        double bs = (blocker.x - L.ax) * leftX + (blocker.z - L.az) * leftZ;
+        d.shiftTarget = Math.max(1.0, Math.min(3.6, bs + c.halfWidth(cat) * 2 + 0.45));
+        d.passing = blocker.id;
+        d.passTicks = 0;
+        if (blockerGap < 3) { // too close to steer out: back up a little first
+            d.reverseTicks = 14;
+            d.reverseSteer = 0;
+        }
+        return want;
+    }
+
+    /** A car coming the other way on our left within the next 30 blocks, or one standing in the gap we'd use. */
+    private boolean oncoming(Car c, Driver d) {
+        Roads.Lane L = d.lane;
+        for (Car o : plugin.cars.cars.values()) {
+            if (o == c || !o.spawned() || !o.world.equals(c.world) || o.id.equals(d.passing)) continue;
+            double ox = o.x - c.x, oz = o.z - c.z;
+            double a = ox * L.dx + oz * L.dz, s = ox * L.dz - oz * L.dx;
+            if (a < -2 || a > 30 || s < 0.6 || s > 6) continue;
+            double[] of = o.forward();
+            if (Math.abs(o.speed) < 0.02 ? a < 12 : of[0] * L.dx + of[1] * L.dz < -0.3) return true; // moving towards us, or parked in the gap
+        }
+        return false;
     }
 
     /** The point `dist` blocks ahead along the lanes, from progress t on the current lane. */

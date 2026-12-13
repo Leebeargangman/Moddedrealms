@@ -57,6 +57,32 @@ final class Catalog {
         }
     }
 
+    /** An engine type: its sound (bands and piece lengths, sounds.py) and how it drives. */
+    static final class Engine {
+        final String id, name;
+        final double idle, redline, pull, top;
+        final double[] bands, pieces;
+
+        Engine(String id, JsonObject o) {
+            this.id = id;
+            name = o.get("name").getAsString();
+            idle = o.get("idle").getAsDouble();
+            redline = o.get("redline").getAsDouble();
+            pull = o.get("pull").getAsDouble();
+            top = o.get("top").getAsDouble();
+            bands = nums(o.getAsJsonArray("bands"));
+            pieces = nums(o.getAsJsonArray("pieces"));
+        }
+    }
+
+    final Map<String, Engine> engines = new LinkedHashMap<>();
+    String defaultEngine;
+
+    Engine engine(String id) {
+        Engine e = id == null ? null : engines.get(id);
+        return e != null ? e : engines.get(defaultEngine);
+    }
+
     final Map<String, Model> models = new LinkedHashMap<>();
     final Map<String, List<String>> groups = new LinkedHashMap<>();
     // car layout
@@ -90,6 +116,9 @@ final class Catalog {
             steeringTilt = st.get("tilt").getAsDouble();
             exhaust = nums(car.getAsJsonArray("exhaust"));
             for (JsonElement e : car.getAsJsonArray("colours")) colours.add(e.getAsString());
+            for (Map.Entry<String, JsonElement> e : car.getAsJsonObject("engines").entrySet())
+                engines.put(e.getKey(), new Engine(e.getKey(), e.getValue().getAsJsonObject()));
+            defaultEngine = car.get("default_engine").getAsString();
         } catch (Exception e) {
             throw new IllegalStateException("furniture.json is missing or broken", e);
         }
