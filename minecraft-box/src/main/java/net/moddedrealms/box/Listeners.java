@@ -289,6 +289,10 @@ final class Listeners implements Listener {
         String id = e.getRightClicked().getPersistentDataContainer().get(plugin.tag, PersistentDataType.STRING);
         Player pl = e.getPlayer();
         if (e.getRightClicked() instanceof Minecart) return; // the train: sitting down is handled when you board
+        if (e.getHand() == EquipmentSlot.HAND && pl.isSneaking() && plugin.clones.isClone(e.getRightClicked()) && plugin.clones.handOver(pl, e.getRightClicked())) {
+            e.setCancelled(true); // sneak + right-click your clone: give it the weapon in your hand, or take its weapon back
+            return;
+        }
         if (id == null || !id.startsWith("npc:")) {
             if (e.getHand() != EquipmentSlot.HAND) return;
             // right-clicking someone with the power or a gun still uses it
