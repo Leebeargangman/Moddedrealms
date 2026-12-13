@@ -1,0 +1,537 @@
+package net.moddedrealms.city;
+
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
+import org.bukkit.World;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Mannequin;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.profile.PlayerTextures;
+
+/**
+ * City jobs, the first way to earn city money. A shift lends you a work car parked at the nearest kerb, and the bar
+ * at the top of the screen (the GPS) points at each stop.
+ *
+ * - Delivery driver: pick up a parcel at a shop, café, restaurant or bar and take it to a home, flats, office or
+ *   hotel. Pay grows with the distance, plus a bonus for a fast delivery.
+ * - Taxi driver: a passenger waits on the pavement; stop next to them and they get in the back. Drive them to their
+ *   address and stop: the fare grows with the distance, and they tip a fast, smooth ride.
+ *
+ * Stops are the pavement in front of the city's lots (built ones first), addressed "No. <lot> <street>".
+ */
+final class Jobs implements Listener {
+
+    enum Kind {
+        DELIVERY("delivery", "Delivery driver", "white", "diesel"),
+        TAXI("taxi", "Taxi driver", "yellow", "i4");
+
+        final String id, title, colour, engine;
+
+        Kind(String id, String title, String colour, String engine) {
+            this.id = id;
+            this.title = title;
+            this.colour = colour;
+            this.engine = engine;
+        }
+
+        static Kind of(String s) {
+            for (Kind k : values()) if (k.id.equalsIgnoreCase(s) || k.name().equalsIgnoreCase(s)) return k;
+            return null;
+        }
+    }
+
+    /** A spot on the pavement in front of a lot. */
+    record Stop(String place, String address, double x, double y, double z, float facing) {}
+
+    static final class Shift {
+        final UUID player;
+        final Kind kind;
+        Car car;              // the car lent for this shift
+        Stop from, to;
+        int stage;            // 0: on the way to the pick-up, 1: on the way to the drop-off
+        int stageStart;       // plugin tick the stage started
+        int nextAt;           // the next job is handed out at this tick (0 = not waiting)
+        int bumps, warnedAt;
+        Mannequin passenger;
+        String passengerName;
+        long done, earned;
+
+        Shift(UUID player, Kind kind) {
+            this.player = player;
+            this.kind = kind;
+        }
+    }
+
+    static final Set<String> BUSINESSES = Set.of("shop", "cafe", "restaurant", "bar");
+    static final Set<String> DOORSTEPS = Set.of("home", "flats", "office", "hotel");
+    private static final String[] NAMES = {"Ari", "Mo", "Priya", "Jonas", "Lena", "Tomás", "Kemi", "Sam", "Yuki", "Dev",
+            "Rosa", "Theo", "Nadia", "Felix", "Ines", "Omar", "Hana", "Luca", "Maya", "Bo"};
+    private static final String[] GREETINGS = {"Thanks for stopping!", "Finally, a taxi!", "I'm running late, step on it!",
+            "Nice car.", "Take the scenic route, I'm in no hurry.", "Phew, my feet hurt."};
+
+    private final CityPlugin plugin;
+    final Map<UUID, Shift> shifts = new HashMap<>();
+    private final Random random = new Random();
+
+    Jobs(CityPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    Shift of(Player p) {
+        return shifts.get(p.getUniqueId());
+    }
+
+    private int pay(String key, int def) {
+        return plugin.getConfig().getInt("jobs." + key, def);
+    }
+
+    private double payD(String key, double def) {
+        return plugin.getConfig().getDouble("jobs." + key, def);
+    }
+
+    // ---------------------------------------------------------------------------------------------- shifts
+
+    void start(Player p, Kind kind) {
+        World w = plugin.city.world();
+        if (w == null || p.getWorld() != w) {
+            plugin.deny(p, "Jobs are in Realm City. /city spawn takes you there.");
+            return;
+        }
+        if (plugin.lots.lots.stream().noneMatch(l -> l.world.equals(w.getName()))) {
+            plugin.deny(p, "The city has no addresses yet (an admin runs /city build).");
+            return;
+        }
+        Shift old = of(p);
+        if (old != null) {
+            if (old.kind == kind) {
+                plugin.tell(p, "You're already on a " + kind.title.toLowerCase() + " shift. /job quit ends it.");
+                return;
+            }
+            end(p, old, false);
+        }
+        Shift s = new Shift(p.getUniqueId(), kind);
+        shifts.put(s.player, s);
+        s.car = lendCar(p, kind);
+        if (kind == Kind.TAXI) plugin.tell(p, "You're a taxi driver. Your yellow taxi is parked at the kerb nearby: right-click its driver's door. "
+                + "The bar at the top leads you to your fare; stop right next to them and they get in.");
+        else plugin.tell(p, "You're a delivery driver. Your white van is parked at the kerb nearby: right-click its driver's door. "
+                + "The bar at the top leads you to each pick-up and drop-off; pull up and stop there.");
+        plugin.tell(p, "Pay goes straight into your bank (phone, or /money). /job quit ends the shift.");
+        p.playSound(p, Sound.BLOCK_NOTE_BLOCK_PLING, SoundCategory.PLAYERS, 0.7f, 1.4f);
+        next(p, s);
+    }
+
+    void end(Player p, Shift s, boolean quiet) {
+        shifts.remove(s.player);
+        removePassenger(s, false);
+        if (s.car != null && plugin.cars.cars.containsKey(s.car.id)) {
+            if (p != null && p.getVehicle() != null && s.car.id.equals(carId(p.getVehicle()))) p.leaveVehicle();
+            plugin.cars.remove(s.car);
+        }
+        plugin.city.gps.remove(s.player);
+        if (!quiet && p != null)
+            plugin.tell(p, "Shift over: " + s.done + (s.done == 1 ? " job, " : " jobs, ") + Money.fmt(s.earned) + " earned. You have "
+                    + Money.fmt(plugin.money.cash(p)) + ". The work car has gone back to the depot.");
+    }
+
+    void shutdown() {
+        for (Shift s : new ArrayList<>(shifts.values())) end(plugin.getServer().getPlayer(s.player), s, true);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        Shift s = of(e.getPlayer());
+        if (s != null) end(e.getPlayer(), s, true);
+    }
+
+    @EventHandler
+    public void onWorld(PlayerChangedWorldEvent e) {
+        Shift s = of(e.getPlayer());
+        if (s != null) end(e.getPlayer(), s, false);
+    }
+
+    // ---------------------------------------------------------------------------------------------- the work car
+
+    /** A car of the job's colour and engine, parked at the kerb of the nearest road and facing along it. */
+    private Car lendCar(Player p, Kind kind) {
+        Location at = kerbNear(p.getLocation());
+        Car c = plugin.cars.add(p.getUniqueId().toString(), kind.colour, at, false);
+        c.engine = plugin.catalog.engines.containsKey(kind.engine) ? kind.engine : null;
+        c.work = true;
+        plugin.cars.moveTo(c, at);
+        if (!c.spawned() && at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) c.spawn(plugin);
+        return c;
+    }
+
+    Location kerbNear(Location l) {
+        World w = l.getWorld();
+        Roads.Graph g = plugin.roads.graphIfAny(w);
+        Location best = null;
+        double bd = 48 * 48;
+        if (g != null) for (Roads.Lane ln : g.lanes()) {
+            if (ln.length < 12) continue;
+            double t = Math.max(0.25, Math.min(0.75, ln.progress(l.getX(), l.getZ())));
+            double rx = -ln.dz, rz = ln.dx; // over to the kerb on the lane's right
+            double px = ln.ax + ln.dx * ln.length * t + rx * 2.0, pz = ln.az + ln.dz * ln.length * t + rz * 2.0;
+            double d = (px - l.getX()) * (px - l.getX()) + (pz - l.getZ()) * (pz - l.getZ());
+            if (d < bd && Math.abs(ln.y(t) - l.getY()) < 12) {
+                bd = d;
+                best = new Location(w, px, ln.y(t), pz, (float) Math.toDegrees(Math.atan2(-ln.dx, ln.dz)), 0);
+            }
+        }
+        if (best != null) return best;
+        double yaw = Math.toRadians(l.getYaw());
+        return new Location(w, l.getX() - Math.sin(yaw) * 4, l.getY(), l.getZ() + Math.cos(yaw) * 4, l.getYaw() + 90, 0);
+    }
+
+    private String carId(Entity seat) {
+        if (!"carseat".equals(seat.getPersistentDataContainer().get(plugin.kKind, PersistentDataType.STRING))) return null;
+        return seat.getPersistentDataContainer().get(plugin.kCar, PersistentDataType.STRING);
+    }
+
+    /** The car this player is driving, or null. */
+    Car driving(Player p) {
+        Entity v = p.getVehicle();
+        if (v == null || carId(v) == null) return null;
+        Integer idx = v.getPersistentDataContainer().get(plugin.kDoor, PersistentDataType.INTEGER);
+        return idx != null && idx == 0 ? plugin.cars.carOf(v) : null;
+    }
+
+    /** The car this player sits in (any seat), or null. */
+    Car riding(Player p) {
+        Entity v = p.getVehicle();
+        return v == null || carId(v) == null ? null : plugin.cars.carOf(v);
+    }
+
+    // ---------------------------------------------------------------------------------------------- stops
+
+    static String typeName(String type) {
+        if (type == null) return "Building site";
+        return switch (type) {
+            case "cafe" -> "Café";
+            case "flats" -> "Block of flats";
+            default -> Character.toUpperCase(type.charAt(0)) + type.substring(1);
+        };
+    }
+
+    Stop stop(World w, Lots.Lot l) {
+        double x = l.x + l.sx / 2.0, z = l.z + l.sz / 2.0, ox = 0, oz = 0;
+        switch (l.front) {
+            case 0 -> { z = l.z - 1.5; oz = -1; }
+            case 1 -> { x = l.x + l.sx + 1.5; ox = 1; }
+            case 2 -> { z = l.z + l.sz + 1.5; oz = 1; }
+            default -> { x = l.x - 1.5; ox = -1; }
+        }
+        float facing = (float) Math.toDegrees(Math.atan2(-ox, oz));
+        CityPlan.Street st = null;
+        for (int out = 0; out <= 8 && st == null; out += 2) st = plugin.city.streetAt(x + ox * out, z + oz * out);
+        String street = st != null ? st.name : l.district != null ? l.district : "Realm City";
+        int roadY = plugin.city.built != null ? plugin.city.built.roadY : l.y - 1;
+        double y = Car.groundAt(w, x, z, roadY + 3);
+        if (y < roadY - 1) y = roadY + 1;
+        String place = typeName(l.type);
+        if (!plugin.lots.empty(l)) {
+            Designs.Building b = plugin.designs.buildings.get(l.building);
+            Designs.Design d = b == null ? null : plugin.designs.designs.get(b.design);
+            if (d != null && d.name != null && !d.name.isBlank()) place = d.name;
+        }
+        return new Stop(place, "No. " + l.id + " " + street, x, y, z, facing);
+    }
+
+    /** A random stop between min and max blocks from (fx, fz), of one of the types, built lots first; widens if none. */
+    private Stop pick(World w, double fx, double fz, double min, double max, Set<String> types) {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            List<Lots.Lot> built = new ArrayList<>(), any = new ArrayList<>();
+            for (Lots.Lot l : plugin.lots.lots) {
+                if (!l.world.equals(w.getName())) continue;
+                if (attempt < 2 && types != null && (l.type == null || !types.contains(l.type))) continue;
+                double d = Math.hypot(l.x + l.sx / 2.0 - fx, l.z + l.sz / 2.0 - fz);
+                if (attempt == 0 && (d < min || d > max)) continue;
+                if (d < 20) continue;
+                any.add(l);
+                if (!plugin.lots.empty(l)) built.add(l);
+            }
+            List<Lots.Lot> from = !built.isEmpty() ? built : any;
+            if (!from.isEmpty()) return stop(w, from.get(random.nextInt(from.size())));
+        }
+        return null;
+    }
+
+    // ---------------------------------------------------------------------------------------------- the jobs
+
+    private void next(Player p, Shift s) {
+        World w = p.getWorld();
+        removePassenger(s, false);
+        s.stage = 0;
+        s.stageStart = plugin.ticks();
+        s.bumps = 0;
+        if (s.kind == Kind.DELIVERY) {
+            s.from = pick(w, p.getX(), p.getZ(), 30, 300, BUSINESSES);
+            s.to = s.from == null ? null : pick(w, s.from.x(), s.from.z(), 120, 500, DOORSTEPS);
+        } else {
+            s.from = pick(w, p.getX(), p.getZ(), 40, 220, null);
+            s.to = s.from == null ? null : pick(w, s.from.x(), s.from.z(), 150, 600, null);
+            s.passengerName = NAMES[random.nextInt(NAMES.length)];
+        }
+        if (s.from == null || s.to == null) {
+            plugin.deny(p, "There are no addresses to work with yet.");
+            end(p, s, true);
+            return;
+        }
+        guide(p, s);
+        if (s.kind == Kind.DELIVERY)
+            plugin.tell(p, "New pick-up: " + s.from.place() + ", " + s.from.address() + " (" + far(p, s.from) + " m). Follow the bar at the top.");
+        else plugin.tell(p, "New fare: " + s.passengerName + " is waiting at " + s.from.address() + " (" + far(p, s.from) + " m). Follow the bar at the top.");
+    }
+
+    private long far(Player p, Stop t) {
+        return Math.round(Math.hypot(t.x() - p.getX(), t.z() - p.getZ()));
+    }
+
+    private void guide(Player p, Shift s) {
+        String label;
+        Stop t = s.stage == 0 ? s.from : s.to;
+        if (s.kind == Kind.DELIVERY) label = s.stage == 0 ? "Pick up: " + s.from.place() : "Deliver: " + s.to.address();
+        else label = s.stage == 0 ? "Fare: " + s.passengerName + ", " + s.from.address() : "Drop " + s.passengerName + ": " + s.to.address();
+        plugin.city.gps.put(p.getUniqueId(), new CityPlan.Target(label, t.x(), t.y(), t.z()));
+    }
+
+    /** Every 10 ticks. */
+    void tick() {
+        int now = plugin.ticks();
+        World city = plugin.city.world();
+        for (Shift s : new ArrayList<>(shifts.values())) {
+            Player p = plugin.getServer().getPlayer(s.player);
+            if (p == null) {
+                end(null, s, true);
+                continue;
+            }
+            if (p.getWorld() != city) {
+                end(p, s, false);
+                continue;
+            }
+            if (s.car != null && !plugin.cars.cars.containsKey(s.car.id)) s.car = null; // removed by an admin
+            if (s.car != null && !s.car.spawned() && Math.hypot(s.car.x - p.getX(), s.car.z - p.getZ()) < 48
+                    && p.getWorld().isChunkLoaded((int) Math.floor(s.car.x) >> 4, (int) Math.floor(s.car.z) >> 4)) s.car.spawn(plugin);
+            if (s.nextAt > 0) {
+                if (now >= s.nextAt) {
+                    s.nextAt = 0;
+                    next(p, s);
+                }
+                continue;
+            }
+            if (s.from == null) continue;
+            if (s.kind == Kind.DELIVERY) delivery(p, s, now);
+            else taxi(p, s, now);
+        }
+    }
+
+    private void delivery(Player p, Shift s, int now) {
+        Stop t = s.stage == 0 ? s.from : s.to;
+        Car c = riding(p);
+        double x = c != null ? c.x : p.getX(), z = c != null ? c.z : p.getZ();
+        if (Math.hypot(t.x() - x, t.z() - z) > 7) return;
+        if (c != null && Math.abs(c.speed) > 0.12) {
+            slowDown(p, s, now);
+            return;
+        }
+        if (s.stage == 0) {
+            s.stage = 1;
+            s.stageStart = now;
+            p.playSound(p, Sound.ENTITY_ITEM_PICKUP, SoundCategory.PLAYERS, 0.9f, 0.8f);
+            plugin.tell(p, "Picked up a parcel from " + s.from.place() + ". Deliver it to " + s.to.address() + " ("
+                    + Math.round(Math.hypot(s.to.x() - x, s.to.z() - z)) + " m).");
+            guide(p, s);
+            return;
+        }
+        double dist = Math.hypot(s.to.x() - s.from.x(), s.to.z() - s.from.z());
+        long pay = Math.round(pay("delivery.base", 25) + dist * payD("delivery.per-block", 0.12));
+        double secs = (now - s.stageStart) / 20.0, target = 20 + dist / 6;
+        long bonus = secs <= target ? pay("delivery.fast-bonus", 15) : 0;
+        paid(p, s, pay + bonus, "Parcel delivered to " + s.to.address() + ".", bonus > 0 ? "fast delivery +" + Money.fmt(bonus) : null);
+    }
+
+    private void taxi(Player p, Shift s, int now) {
+        Car c = driving(p);
+        if (s.stage == 0) {
+            if (s.passenger == null || !s.passenger.isValid()) {
+                s.passenger = null;
+                if (Math.hypot(s.from.x() - p.getX(), s.from.z() - p.getZ()) < 80
+                        && p.getWorld().isChunkLoaded((int) Math.floor(s.from.x()) >> 4, (int) Math.floor(s.from.z()) >> 4))
+                    s.passenger = spawnPassenger(p.getWorld(), s);
+            } else if ((now / 10) % 4 == 0) s.passenger.swingMainHand(); // waving
+            if (now - s.stageStart > 20 * 60 * pay("taxi.wait-minutes", 5)) {
+                plugin.tell(p, s.passengerName + " got tired of waiting and walked off.");
+                s.nextAt = now + 40;
+                removePassenger(s, true);
+                return;
+            }
+            if (c == null || s.passenger == null) return;
+            if (Math.hypot(s.passenger.getX() - c.x, s.passenger.getZ() - c.z) > 7) return;
+            if (Math.abs(c.speed) > 0.05) {
+                slowDown(p, s, now);
+                return;
+            }
+            int seat = -1;
+            for (int i : new int[]{2, 3, 1}) if (i < c.seats.length && c.rider(i) == null) { seat = i; break; }
+            if (seat < 0) {
+                if (now - s.warnedAt > 100) plugin.deny(p, "Your car is full: " + s.passengerName + " can't get in.");
+                s.warnedAt = now;
+                return;
+            }
+            board(c, seat, s.passenger);
+            s.stage = 1;
+            s.stageStart = now;
+            s.bumps = 0;
+            plugin.tell(p, s.passengerName + " gets in: \"" + GREETINGS[random.nextInt(GREETINGS.length)] + "\" Take them to "
+                    + s.to.address() + " (" + Math.round(Math.hypot(s.to.x() - c.x, s.to.z() - c.z)) + " m).");
+            guide(p, s);
+            return;
+        }
+        // on the way: the passenger is in a car (normally the one the player drives)
+        Mannequin m = s.passenger;
+        Car rc = m == null || !m.isValid() || m.getVehicle() == null ? null : plugin.cars.carOf(m.getVehicle());
+        if (rc == null) {
+            plugin.tell(p, s.passengerName + " got out. Off to the next fare.");
+            removePassenger(s, true);
+            plugin.city.gps.remove(p.getUniqueId());
+            s.nextAt = now + 60;
+            return;
+        }
+        if (rc.crashCooldown > 0 && now - s.warnedAt > 30) {
+            s.bumps++;
+            s.warnedAt = now;
+            p.sendMessage(Component.text(s.passengerName + ": ", NamedTextColor.YELLOW).append(Component.text(
+                    s.bumps == 1 ? "Whoa, careful!" : s.bumps == 2 ? "Are you even looking at the road?" : "No tip for you.", NamedTextColor.WHITE)));
+        }
+        if (Math.hypot(s.to.x() - rc.x, s.to.z() - rc.z) > 8) return;
+        if (Math.abs(rc.speed) > 0.05) {
+            slowDown(p, s, now);
+            return;
+        }
+        m.leaveVehicle(); // Cars puts them on the pavement beside their door
+        m.setDescription(null);
+        Mannequin leaving = m;
+        s.passenger = null;
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> vanish(leaving), 50);
+        double dist = Math.hypot(s.to.x() - s.from.x(), s.to.z() - s.from.z());
+        long fare = Math.round(pay("taxi.base", 20) + dist * payD("taxi.per-block", 0.15));
+        double secs = (now - s.stageStart) / 20.0, target = 20 + dist / 6;
+        int max = pay("taxi.max-tip", 20);
+        long tip = s.bumps >= 3 ? 0 : secs <= target ? max : secs <= target * 1.5 ? max / 2 : 0;
+        tip = Math.max(0, tip - s.bumps * (max / 4L));
+        paid(p, s, fare + tip, s.passengerName + " paid the fare at " + s.to.address() + ".", tip > 0 ? "tip +" + Money.fmt(tip) : null);
+    }
+
+    private void slowDown(Player p, Shift s, int now) {
+        if (now - s.warnedAt < 60) return;
+        s.warnedAt = now;
+        p.showTitle(Title.title(Component.empty(), Component.text("Stop here", NamedTextColor.GOLD),
+                Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1200), Duration.ofMillis(300))));
+    }
+
+    private void paid(Player p, Shift s, long amount, String what, String extra) {
+        plugin.money.earn(p, amount);
+        s.done++;
+        s.earned += amount;
+        s.from = s.to = null;
+        s.nextAt = plugin.ticks() + 60;
+        plugin.city.gps.remove(p.getUniqueId());
+        p.playSound(p, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, SoundCategory.PLAYERS, 0.8f, 1.2f);
+        p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BELL, SoundCategory.PLAYERS, 0.6f, 1.6f);
+        Component msg = Component.text("[City] ", NamedTextColor.GOLD).append(Component.text(what + " ", NamedTextColor.YELLOW))
+                .append(Component.text("+" + Money.fmt(amount), NamedTextColor.GREEN));
+        if (extra != null) msg = msg.append(Component.text(" (" + extra + ")", NamedTextColor.GRAY));
+        msg = msg.append(Component.text("  You have " + Money.fmt(plugin.money.cash(p)) + ". Next job in a moment...", NamedTextColor.YELLOW));
+        p.sendMessage(msg);
+        p.showTitle(Title.title(Component.empty(), Component.text("+" + Money.fmt(amount), NamedTextColor.GREEN),
+                Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(1500), Duration.ofMillis(400))));
+    }
+
+    /** Admins, for testing: puts you (and the car you sit in, with everyone in it) at your job's next stop. */
+    boolean skipTo(Player p) {
+        Shift s = of(p);
+        if (s == null || s.from == null) return false;
+        Stop t = s.stage == 0 ? s.from : s.to;
+        World w = p.getWorld();
+        double fx = -Math.sin(Math.toRadians(t.facing())), fz = Math.cos(Math.toRadians(t.facing()));
+        Car c = riding(p);
+        if (c != null) {
+            c.x = t.x() + fx * 3.5;
+            c.z = t.z() + fz * 3.5;
+            w.getChunkAt((int) Math.floor(c.x) >> 4, (int) Math.floor(c.z) >> 4);
+            c.y = Car.groundAt(w, c.x, c.z, t.y() + 1);
+            c.yaw = t.facing() + 90;
+            c.speed = 0;
+            c.place(plugin);
+        } else p.teleport(new Location(w, t.x(), t.y(), t.z(), t.facing() + 180, 0));
+        return true;
+    }
+
+    // ---------------------------------------------------------------------------------------------- taxi passengers
+
+    private Mannequin spawnPassenger(World w, Shift s) {
+        String skin = Traffic.SKINS[random.nextInt(Traffic.SKINS.length)];
+        boolean slim = random.nextBoolean();
+        Location at = new Location(w, s.from.x(), s.from.y(), s.from.z(), s.from.facing(), 0);
+        return w.spawn(at, Mannequin.class, mm -> {
+            mm.setProfile(ResolvableProfile.resolvableProfile().skinPatch(sp -> sp
+                    .body(Key.key("minecraft", "entity/player/" + (slim ? "slim/" : "wide/") + skin))
+                    .model(slim ? PlayerTextures.SkinModel.SLIM : PlayerTextures.SkinModel.CLASSIC)).build());
+            mm.customName(Component.text(s.passengerName, NamedTextColor.YELLOW));
+            mm.setCustomNameVisible(true);
+            mm.setDescription(Component.text("Waiting for a taxi", NamedTextColor.GRAY));
+            mm.setImmovable(true);
+            mm.setInvulnerable(true);
+            mm.setSilent(true);
+            mm.setPersistent(false);
+            mm.getPersistentDataContainer().set(plugin.kKind, PersistentDataType.STRING, "passenger");
+        });
+    }
+
+    private void board(Car c, int seat, Mannequin m) {
+        int door = plugin.cars.doorOf(seat);
+        c.swing(plugin, door, true);
+        c.doorCloseAt[door] = plugin.ticks() + 16;
+        m.setDescription(null);
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            if (!m.isValid() || !c.spawned()) return;
+            if (c.rider(seat) == null) c.seat(plugin, seat).addPassenger(m);
+        }, 6);
+    }
+
+    private void removePassenger(Shift s, boolean puff) {
+        if (s.passenger != null && s.passenger.isValid()) {
+            if (puff) vanish(s.passenger);
+            else s.passenger.remove();
+        }
+        s.passenger = null;
+    }
+
+    private void vanish(Mannequin m) {
+        if (!m.isValid()) return;
+        if (m.getVehicle() != null) m.leaveVehicle();
+        m.getWorld().spawnParticle(Particle.POOF, m.getLocation().add(0, 1, 0), 8, 0.25, 0.5, 0.25, 0.01);
+        m.remove();
+    }
+}

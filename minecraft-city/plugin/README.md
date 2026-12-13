@@ -6,7 +6,7 @@ It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); se
 to players.
 
 ```bash
-JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.2.0.jar
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.3.0.jar
 ```
 
 ## Designs (admins)
@@ -93,6 +93,34 @@ first time it runs: a corner café, a family restaurant (dining room, kitchen, t
 `../models/designs.py`; staff place one (`/design place <id>`), adjust it with `/design edit`, and save.
 
 Data: `types.yml`, `lots.json`.
+
+## Money, the phone and jobs
+
+City money is the city's own (`money.json`), earned slowly from jobs and never mixed with Box money. New players
+start with `money.start` ($100). Everyone in the city carries a **phone** (an echo shard in the last hotbar slot;
+`/phone` gives it back): right-click it for Jobs, Bank, GPS (points the bar at the top at the plaza or a district)
+and My car (brings your car, or your work car, to the nearest kerb).
+
+**Jobs** lend you a work car for the shift, parked at the nearest kerb and gone when the shift ends (quit, log out,
+leave the city or a restart). The bar at the top becomes the GPS for each stop, with a column of sparks over it once
+you are close. Stops are the pavement in front of the city's lots, built lots first, addressed `No. <lot> <street>`.
+
+- **Delivery driver** (white diesel van): pick up a parcel at a shop, café, restaurant or bar, take it to a home,
+  flats, office or hotel and stop there (on foot works too). Pays $25 + $0.12 a block, +$15 if it's quick.
+- **Taxi driver** (yellow taxi): a passenger waits on the pavement, waving. Stop next to them and they get in the back
+  seat, then drive them to their address and stop. Pays $20 + $0.15 a block plus a tip of up to $20 for a quick ride,
+  less for every crash on the way. A passenger walks off after 5 minutes.
+
+Every rate is in `config.yml` under `jobs:`.
+
+| Command | What it does |
+| --- | --- |
+| `/phone` | Opens the phone (and gives you one if you lost it) |
+| `/job delivery`, `/job taxi`, `/job`, `/job quit` | Start a shift, see how it's going, end it |
+| `/money`, `/money <player>`, `/money top` | Cash, someone else's cash, the five richest |
+| `/pay <player> <amount>` | Send money to an online player |
+| `/money give\|take\|set <player> <amount>` (admins) | Change someone's cash |
+| `/job goto` (admins) | Jumps you, and the car you sit in, to your job's next stop (for testing) |
 
 ## Furniture and seats
 

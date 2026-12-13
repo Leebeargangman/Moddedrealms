@@ -29,3 +29,22 @@ traffic:
   despawn-distance: 128
   # default road speed in blocks per tick (0.5 is 36 km/h)
   speed: 0.5
+
+money:
+  # city money new players start with (city money is earned slowly and never mixes with Box money)
+  start: 100
+
+jobs:
+  # pay = base + per-block x the straight distance from the pick-up to the drop-off
+  delivery:
+    base: 25
+    per-block: 0.12
+    # extra for a delivery made in under 20 s + distance / 6 blocks a second
+    fast-bonus: 15
+  taxi:
+    base: 20
+    per-block: 0.15
+    # tip for a quick ride (half for a slower one), less for every crash on the way
+    max-tip: 20
+    # a passenger walks off after waiting this long
+    wait-minutes: 5

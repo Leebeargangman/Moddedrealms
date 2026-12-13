@@ -67,6 +67,9 @@ final class CityPlan {
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
     private final Map<UUID, BossBar> bars = new HashMap<>();
     private final Map<UUID, String> shown = new HashMap<>();
+    /** A player's GPS: where the arrow on their bar points instead of the plaza (set by jobs and the phone). */
+    record Target(String label, double x, double y, double z) {}
+    final Map<UUID, Target> gps = new HashMap<>();
 
     CityPlan(CityPlugin plugin) {
         this.plugin = plugin;
@@ -166,20 +169,35 @@ final class CityPlan {
     }
 
     String where(Location l) {
+        return where(l, null);
+    }
+
+    /** "District · Street | Plaza ↗ 210 m", or with a GPS target "District · Street | Pick up: ... ↗ 120 m". */
+    String where(Location l, Target t) {
         String d = district(l.getX(), l.getZ());
         Street s = streetAt(l.getX(), l.getZ());
         Location sp = spawn();
         StringBuilder sb = new StringBuilder(d == null ? "Outside the city" : d);
         if (s != null) sb.append("  ·  ").append(s.name);
-        if (sp != null) {
+        if (t != null) {
+            double dx = t.x() - l.getX(), dz = t.z() - l.getZ(), dist = Math.hypot(dx, dz);
+            sb.append("   |   ").append(t.label());
+            if (dist > 6) sb.append(' ').append(arrow(l, dx, dz)).append(' ').append(Math.round(dist)).append(" m");
+            else sb.append("  (here)");
+        } else if (sp != null) {
             double dx = sp.getX() - l.getX(), dz = sp.getZ() - l.getZ(), dist = Math.hypot(dx, dz);
             if (dist > 12) {
-                double to = Math.toDegrees(Math.atan2(-dx, dz)); // Minecraft yaw towards the plaza
-                double rel = ((to - l.getYaw()) % 360 + 360 + 22.5) % 360;
-                sb.append("   |   Plaza ").append(ARROWS[(int) (rel / 45) % 8]).append(' ').append(Math.round(dist)).append(" m");
+                sb.append("   |   Plaza ").append(arrow(l, dx, dz)).append(' ').append(Math.round(dist)).append(" m");
             } else sb.append("   |   City Plaza");
         }
         return sb.toString();
+    }
+
+    /** An arrow from where someone looks towards (dx, dz). */
+    static String arrow(Location l, double dx, double dz) {
+        double to = Math.toDegrees(Math.atan2(-dx, dz)); // Minecraft yaw towards the target
+        double rel = ((to - l.getYaw()) % 360 + 360 + 22.5) % 360;
+        return ARROWS[(int) (rel / 45) % 8];
     }
 
     /** Every 10 ticks: the bar for each player in the city's world. */
@@ -195,7 +213,9 @@ final class CityPlan {
                 }
                 continue;
             }
-            String text = where(p.getLocation());
+            Target t = gps.get(p.getUniqueId());
+            String text = where(p.getLocation(), t);
+            if (t != null) beacon(p, t);
             if (bar == null) {
                 bar = BossBar.bossBar(Component.text(text, NamedTextColor.WHITE), 1f, colour(district(p.getX(), p.getZ())), BossBar.Overlay.PROGRESS);
                 bars.put(p.getUniqueId(), bar);
@@ -207,5 +227,14 @@ final class CityPlan {
             shown.put(p.getUniqueId(), text);
         }
         bars.keySet().removeIf(id -> plugin.getServer().getPlayer(id) == null);
+        gps.keySet().removeIf(id -> plugin.getServer().getPlayer(id) == null);
+    }
+
+    /** A column of sparks over a GPS target, seen only by that player, once they are close enough to look for it. */
+    private void beacon(Player p, Target t) {
+        double d = Math.hypot(t.x() - p.getX(), t.z() - p.getZ());
+        if (d > 96 || d < 2) return;
+        for (double y = 0; y < 12; y += 0.75)
+            p.spawnParticle(org.bukkit.Particle.END_ROD, t.x(), t.y() + y, t.z(), 1, 0.08, 0.1, 0.08, 0.0);
     }
 }

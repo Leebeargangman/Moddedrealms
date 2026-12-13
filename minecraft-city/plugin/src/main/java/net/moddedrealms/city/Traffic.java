@@ -37,7 +37,7 @@ final class Traffic {
         String why = ""; // why the car is stopped, for /traffic
     }
 
-    private static final String[] SKINS = {"alex", "ari", "efe", "kai", "makena", "noor", "steve", "sunny", "zuri"};
+    static final String[] SKINS = {"alex", "ari", "efe", "kai", "makena", "noor", "steve", "sunny", "zuri"};
 
     private final CityPlugin plugin;
     private final Random random = new Random();

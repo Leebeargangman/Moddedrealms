@@ -35,6 +35,9 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     Cars cars;
     Roads roads;
     Traffic traffic;
+    Money money;
+    Jobs jobs;
+    Phone phone;
     private int ticks;
 
     @Override
@@ -59,11 +62,21 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         cars = new Cars(this);
         roads = new Roads(this);
         traffic = new Traffic(this);
+        money = new Money(this);
+        jobs = new Jobs(this);
+        phone = new Phone(this);
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
         pm.registerEvents(editor, this);
         pm.registerEvents(cars, this);
         pm.registerEvents(roads, this);
+        pm.registerEvents(jobs, this);
+        pm.registerEvents(phone, this);
+        for (String c : new String[]{"phone", "job", "money", "pay"}) {
+            var pc = getCommand(c);
+            pc.setExecutor(phone);
+            pc.setTabCompleter(phone);
+        }
         CityCommand cmd = new CityCommand(this);
         for (String c : new String[]{"design", "car", "roads", "traffic", "city"}) {
             var pc = getCommand(c);
@@ -74,7 +87,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         for (var w : getServer().getWorlds())
             for (Entity e : w.getEntities()) {
                 String k = e.getPersistentDataContainer().get(kKind, PersistentDataType.STRING);
-                if (k != null && (k.startsWith("car") || k.equals("driver") || k.equals(Furniture.KIND_SEAT_STAND) || k.equals(Furniture.KIND_EDIT_HIT))) e.remove();
+                if (k != null && (k.startsWith("car") || k.equals("driver") || k.equals("passenger") || k.equals(Furniture.KIND_SEAT_STAND) || k.equals(Furniture.KIND_EDIT_HIT))) e.remove();
             }
         designs.queueOutdated();
         getServer().getScheduler().runTaskTimer(this, this::tick, 1, 1);
@@ -84,6 +97,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (jobs != null) jobs.shutdown();
+        if (money != null) money.save();
         if (editor != null) editor.shutdown();
         if (traffic != null) traffic.clear();
         if (cars != null) cars.shutdown();
@@ -109,6 +124,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         traffic.tick(ticks);
         if (ticks % 10 == 0) roads.show();
         if (ticks % 10 == 5) city.tick();
+        if (ticks % 10 == 0) jobs.tick();
+        if (ticks % 200 == 0) money.save();
         builder.tick();
         if (ticks % 20 == 0) consoleIn();
         if (ticks % 20 == 0) furniture.tick();
