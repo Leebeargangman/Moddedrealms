@@ -166,6 +166,7 @@ class Scene:
         zb = np.full((H, W), np.inf, np.float32)
         light_dir = np.array([0.3, 1.0, 0.5])
         light_dir /= np.linalg.norm(light_dir)
+        later = []
         for world, uvs, tex, fixed in self.quads:
             rel = world - eye
             cz = rel @ fwd
@@ -189,10 +190,15 @@ class Scene:
             tw, th = tex.shape[1], tex.shape[0]
             for tri in ((0, 1, 2), (0, 2, 3)):
                 _raster(img, zb, sx[list(tri)], sy[list(tri)], cz[list(tri)], [uvs[i] for i in tri], tex, tw, th, shade)
+            if tex.dtype == np.float32 and _translucent(tex):
+                later.append((float(cz.mean()), sx, sy, cz, uvs, tex, tw, th, shade))
+        for _, sx, sy, cz, uvs, tex, tw, th, shade in sorted(later, key=lambda q: -q[0]):
+            for tri in ((0, 1, 2), (0, 2, 3)):
+                _raster(img, zb, sx[list(tri)], sy[list(tri)], cz[list(tri)], [uvs[i] for i in tri], tex, tw, th, shade, True)
         return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
 
 
-def _raster(img, zb, xs, ys, zs, uvs, tex, tw, th, shade):
+def _raster(img, zb, xs, ys, zs, uvs, tex, tw, th, shade, blend=False):
     H, W = zb.shape
     x0, x1 = max(int(math.floor(xs.min())), 0), min(int(math.ceil(xs.max())), W - 1)
     y0, y1 = max(int(math.floor(ys.min())), 0), min(int(math.ceil(ys.max())), H - 1)
@@ -216,8 +222,26 @@ def _raster(img, zb, xs, ys, zs, uvs, tex, tw, th, shade):
     tu = np.clip((u / 16 * tw).astype(int), 0, tw - 1)
     tv = np.clip((v / 16 * th).astype(int), 0, th - 1)
     col = tex[tv, tu]
-    m &= col[..., 3] > 127
+    a = col[..., 3]
     sub = zb[y0:y1 + 1, x0:x1 + 1]
+    if blend:  # see-through glass: mixes over what is behind it, doesn't hide what comes later
+        m &= (a > 10) & (a <= 235) & (z < sub)
+        dst = img[y0:y1 + 1, x0:x1 + 1]
+        k = (a[m] / 255.0)[:, None]
+        dst[m] = dst[m] * (1 - k) + col[..., :3][m] * shade * k
+        return
+    m &= a > (235 if tex.dtype == np.float32 and _translucent(tex) else 127)
     m &= z < sub
     sub[m] = z[m]
     img[y0:y1 + 1, x0:x1 + 1][m] = col[..., :3][m] * shade
+
+
+_TRANSLUCENT = {}
+
+
+def _translucent(tex):
+    k = id(tex)
+    if k not in _TRANSLUCENT:
+        a = tex[..., 3]
+        _TRANSLUCENT[k] = bool(((a > 10) & (a <= 235)).mean() > 0.2)
+    return _TRANSLUCENT[k]

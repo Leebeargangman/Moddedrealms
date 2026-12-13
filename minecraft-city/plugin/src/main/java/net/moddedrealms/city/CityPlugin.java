@@ -1,0 +1,146 @@
+package net.moddedrealms.city;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.NamespacedKey;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Interaction;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/**
+ * Realm City: building designs (fixed once by an admin, every building of the design follows), furniture you can sit
+ * on, cars with opening doors, interiors and engine sounds, and NPC traffic on an admin-drawn road network.
+ */
+public final class CityPlugin extends JavaPlugin implements Listener {
+
+    NamespacedKey kKind, kModel, kBuilding, kLink, kHeight, kTool, kCar, kDoor;
+    Catalog catalog;
+    Furniture furniture;
+    Designs designs;
+    Editor editor;
+    Cars cars;
+    Roads roads;
+    Traffic traffic;
+    private int ticks;
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        kKind = key("kind");
+        kModel = key("model");
+        kBuilding = key("building");
+        kLink = key("link");
+        kHeight = key("height");
+        kTool = key("tool");
+        kCar = key("car");
+        kDoor = key("door");
+        catalog = new Catalog(this);
+        furniture = new Furniture(this);
+        editor = new Editor(this);
+        designs = new Designs(this);
+        cars = new Cars(this);
+        roads = new Roads(this);
+        traffic = new Traffic(this);
+        var pm = getServer().getPluginManager();
+        pm.registerEvents(this, this);
+        pm.registerEvents(editor, this);
+        pm.registerEvents(cars, this);
+        pm.registerEvents(roads, this);
+        CityCommand cmd = new CityCommand(this);
+        for (String c : new String[]{"design", "car", "roads", "traffic"}) {
+            var pc = getCommand(c);
+            pc.setExecutor(cmd);
+            pc.setTabCompleter(cmd);
+        }
+        // leftovers from a crash: car parts and seat stands are never saved, but be sure
+        for (var w : getServer().getWorlds())
+            for (Entity e : w.getEntities()) {
+                String k = e.getPersistentDataContainer().get(kKind, PersistentDataType.STRING);
+                if (k != null && (k.startsWith("car") || k.equals("driver") || k.equals(Furniture.KIND_SEAT_STAND) || k.equals(Furniture.KIND_EDIT_HIT))) e.remove();
+            }
+        designs.queueOutdated();
+        getServer().getScheduler().runTaskTimer(this, this::tick, 1, 1);
+        getLogger().info(catalog.models.size() + " furniture models, " + catalog.colours.size() + " car colours, "
+                + cars.cars.size() + " cars, " + roads.graphs.values().stream().mapToInt(g -> g.nodes.size()).sum() + " road points");
+    }
+
+    @Override
+    public void onDisable() {
+        if (editor != null) editor.shutdown();
+        if (traffic != null) traffic.clear();
+        if (cars != null) cars.shutdown();
+        if (furniture != null) furniture.shutdown();
+        if (designs != null) {
+            designs.markDirty();
+            designs.saveBuildings();
+        }
+    }
+
+    private NamespacedKey key(String k) {
+        return new NamespacedKey(this, k);
+    }
+
+    int ticks() {
+        return ticks;
+    }
+
+    private void tick() {
+        ticks++;
+        designs.tick();
+        cars.tick(ticks);
+        traffic.tick(ticks);
+        if (ticks % 10 == 0) roads.show();
+        if (ticks % 20 == 0) furniture.tick();
+        if (ticks % 600 == 0) designs.saveBuildings();
+    }
+
+    void tell(CommandSender s, String msg) {
+        s.sendMessage(Component.text("[City] ", NamedTextColor.GOLD).append(Component.text(msg, NamedTextColor.YELLOW)));
+    }
+
+    void deny(CommandSender s, String msg) {
+        s.sendMessage(Component.text("[City] ", NamedTextColor.GOLD).append(Component.text(msg, NamedTextColor.RED)));
+    }
+
+    /** A driver moves with the car: no fall damage when they get out. */
+    void guard(Player p) {
+        p.setFallDistance(0);
+    }
+
+    // ---------------------------------------------------------------------------------------------- events
+
+    /** Right-click a seat to sit (after the editor has had its say). */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onSeat(PlayerInteractEntityEvent e) {
+        if (e.getHand() != EquipmentSlot.HAND || !(e.getRightClicked() instanceof Interaction box)) return;
+        if (!Furniture.KIND_SEAT.equals(furniture.kind(box))) return;
+        if (furniture.sit(e.getPlayer(), box)) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onChunkLoad(ChunkLoadEvent e) {
+        designs.chunkLoaded(e.getChunk());
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        String url = getConfig().getString("resource-pack.url", "");
+        if (url == null || url.isBlank()) return;
+        String sha1 = getConfig().getString("resource-pack.sha1", "");
+        boolean required = getConfig().getBoolean("resource-pack.required", false);
+        getServer().getScheduler().runTaskLater(this, () -> {
+            if (e.getPlayer().isOnline()) e.getPlayer().setResourcePack(url, sha1 == null || sha1.isBlank() ? null : sha1,
+                    required, Component.text("Realm City models, furniture and car sounds"));
+        }, 20);
+    }
+}

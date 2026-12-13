@@ -1,0 +1,796 @@
+{
+ "furniture": {
+  "sofa": {
+   "about": "Three-seat sofa, 2.5 blocks wide",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -1.25,
+    0.0,
+    -0.5,
+    1.25,
+    1.062,
+    0.438
+   ],
+   "seats": [
+    [
+     -0.6669,
+     0.0312
+    ],
+    [
+     0.0,
+     0.0312
+    ],
+    [
+     0.6669,
+     0.0312
+    ]
+   ],
+   "seat_height": 0.5938
+  },
+  "coffee_table": {
+   "about": "Walnut coffee table with a mug and two books",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.75,
+    0.0,
+    -0.375,
+    0.75,
+    0.581,
+    0.375
+   ]
+  },
+  "tv_stand": {
+   "about": "Low walnut TV cabinet, 2 blocks wide",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -1.0,
+    0.0,
+    -0.312,
+    1.0,
+    0.5,
+    0.312
+   ]
+  },
+  "tv": {
+   "about": "Flat TV on a stand, about 1.75 blocks wide; the screen glows",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.875,
+    0.0,
+    -0.125,
+    0.875,
+    1.188,
+    0.125
+   ]
+  },
+  "painting": {
+   "about": "Framed picture to hang on a wall (back against z 0)",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.75,
+    0.125,
+    -0.5,
+    0.75,
+    1.0,
+    -0.45
+   ]
+  },
+  "dining_table": {
+   "about": "Oak dining table, 1.5 x 1.5 blocks",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.75,
+    0.0,
+    -0.75,
+    0.75,
+    0.844,
+    0.75
+   ]
+  },
+  "chair": {
+   "about": "Oak chair with a cushion; faces +z",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.312,
+    0.0,
+    -0.312,
+    0.312,
+    1.125,
+    0.312
+   ],
+   "seats": [
+    [
+     0.0,
+     0.0
+    ]
+   ],
+   "seat_height": 0.55
+  },
+  "laptop": {
+   "about": "Open laptop; the screen glows",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.25,
+    0.0,
+    -0.2,
+    0.25,
+    0.375,
+    0.188
+   ]
+  },
+  "counter": {
+   "about": "Kitchen counter, a full block; back against z 0",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.5,
+    0.0,
+    -0.5,
+    0.5,
+    1.0,
+    0.5
+   ]
+  },
+  "counter_drawers": {
+   "about": "Kitchen counter, a full block; back against z 0",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.5,
+    0.0,
+    -0.5,
+    0.5,
+    1.0,
+    0.5
+   ]
+  },
+  "counter_sink": {
+   "about": "Kitchen counter with a sink and tap",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.5,
+    0.0,
+    -0.5,
+    0.5,
+    1.312,
+    0.5
+   ]
+  },
+  "counter_hob": {
+   "about": "Kitchen counter with a hob and an oven",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.5,
+    0.0,
+    -0.5,
+    0.5,
+    1.0,
+    0.5
+   ]
+  },
+  "wall_cabinet": {
+   "about": "Wall cupboard; hang it with its bottom 1.6 blocks above the floor",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.5,
+    0.0,
+    -0.5,
+    0.5,
+    0.688,
+    -0.062
+   ]
+  },
+  "fridge": {
+   "about": "Tall fridge-freezer, 2 blocks tall",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.438,
+    0.0,
+    -0.438,
+    0.438,
+    1.875,
+    0.438
+   ]
+  },
+  "microwave": {
+   "about": "Microwave for the counter top",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.375,
+    0.0,
+    -0.25,
+    0.375,
+    0.438,
+    0.312
+   ]
+  },
+  "washing_machine": {
+   "about": "Washing machine, fits under a counter",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.438,
+    0.0,
+    -0.438,
+    0.438,
+    0.875,
+    0.438
+   ]
+  },
+  "bar_stool": {
+   "about": "Bar stool for the kitchen island",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.219,
+    0.0,
+    -0.219,
+    0.219,
+    1.094,
+    0.219
+   ],
+   "seats": [
+    [
+     0.0,
+     0.0
+    ]
+   ],
+   "seat_height": 1.0938
+  },
+  "wardrobe": {
+   "about": "Two-door wardrobe, 2 blocks wide and 2 tall; back against z 0",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -1.0,
+    0.0,
+    -0.5,
+    1.0,
+    2.0,
+    0.281
+   ]
+  },
+  "street_lamp": {
+   "about": "Street lamp, 6 blocks tall; the arm reaches 1.5 blocks over +z",
+   "scale": 2.0,
+   "base": -2.0,
+   "bounds": [
+    -0.312,
+    0.0,
+    -0.25,
+    0.312,
+    5.688,
+    1.812
+   ]
+  },
+  "traffic_light": {
+   "about": "Traffic light pole with heads facing +z and +x, about 5 blocks tall",
+   "scale": 2.0,
+   "base": -2.0,
+   "bounds": [
+    -0.25,
+    0.0,
+    -0.25,
+    0.625,
+    5.25,
+    0.625
+   ]
+  },
+  "hydrant": {
+   "about": "Fire hydrant",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.344,
+    0.0,
+    -0.25,
+    0.344,
+    0.875,
+    0.312
+   ]
+  },
+  "bench": {
+   "about": "Park bench, 2 blocks wide; you sit facing +z",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -1.0,
+    0.0,
+    -0.375,
+    1.0,
+    1.062,
+    0.312
+   ],
+   "seats": [
+    [
+     -0.5,
+     0.0
+    ],
+    [
+     0.5,
+     0.0
+    ]
+   ],
+   "seat_height": 0.5
+  },
+  "trash_bin": {
+   "about": "Street bin",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.281,
+    0.0,
+    -0.281,
+    0.281,
+    0.969,
+    0.281
+   ]
+  },
+  "mailbox": {
+   "about": "Realm City Post box",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.25,
+    0.0,
+    -0.188,
+    0.25,
+    1.344,
+    0.188
+   ]
+  },
+  "sign_post": {
+   "about": "Stop sign with a street-name sign on top, about 4 blocks tall",
+   "scale": 2.0,
+   "base": 0.0,
+   "bounds": [
+    -0.875,
+    0.0,
+    -0.05,
+    0.875,
+    3.875,
+    0.1
+   ]
+  },
+  "traffic_cone": {
+   "about": "Traffic cone",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.312,
+    0.0,
+    -0.312,
+    0.312,
+    0.75,
+    0.312
+   ]
+  },
+  "bus_shelter": {
+   "about": "Bus shelter, 3 blocks wide and 2.5 tall; open side faces +z",
+   "scale": 2.0,
+   "base": 0.0,
+   "bounds": [
+    -1.5,
+    0.0,
+    -1.062,
+    1.5,
+    2.562,
+    0.562
+   ],
+   "seats": [
+    [
+     -0.4375,
+     -0.6875
+    ]
+   ],
+   "seat_height": 0.7
+  },
+  "billboard": {
+   "about": "Rooftop billboard, 6 blocks wide; the board glows a little",
+   "scale": 3.0,
+   "base": 0.0,
+   "bounds": [
+    -3.094,
+    0.0,
+    -0.188,
+    3.094,
+    4.5,
+    0.938
+   ]
+  },
+  "armchair": {
+   "about": "Armchair; you sit facing +z",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.438,
+    0.0,
+    -0.5,
+    0.438,
+    1.062,
+    0.375
+   ],
+   "seats": [
+    [
+     0.0,
+     0.0
+    ]
+   ],
+   "seat_height": 0.5938
+  },
+  "side_table": {
+   "about": "Small walnut side table",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.312,
+    0.0,
+    -0.312,
+    0.312,
+    0.688,
+    0.312
+   ]
+  },
+  "desk": {
+   "about": "Oak desk with a drawer unit; you sit on the +z side",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.75,
+    0.0,
+    -0.375,
+    0.75,
+    0.812,
+    0.375
+   ]
+  },
+  "office_chair": {
+   "about": "Office chair on castors; faces +z",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.375,
+    0.031,
+    -0.375,
+    0.375,
+    1.25,
+    0.375
+   ],
+   "seats": [
+    [
+     0.0,
+     0.0
+    ]
+   ],
+   "seat_height": 0.5312
+  },
+  "monitor": {
+   "about": "Computer monitor; the screen glows",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.5,
+    0.0,
+    -0.125,
+    0.5,
+    0.781,
+    0.344
+   ]
+  },
+  "desk_lamp": {
+   "about": "Desk lamp",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.156,
+    0.0,
+    -0.156,
+    0.156,
+    0.656,
+    0.344
+   ]
+  },
+  "coat_rack": {
+   "about": "Coat stand with two coats",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.219,
+    0.0,
+    -0.219,
+    0.219,
+    1.75,
+    0.188
+   ]
+  },
+  "shoe_cabinet": {
+   "about": "Low cabinet for the hall with shoes on top; back against z 0",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.5,
+    0.0,
+    -0.5,
+    0.5,
+    0.594,
+    -0.125
+   ]
+  },
+  "curtain": {
+   "about": "Curtain, 3 blocks tall at scale 1.5; hangs against z 0",
+   "scale": 1.5,
+   "base": 0.0,
+   "bounds": [
+    -0.844,
+    0.047,
+    -0.75,
+    0.188,
+    2.963,
+    -0.619
+   ]
+  },
+  "kettle": {
+   "about": "Kettle",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.188,
+    0.0,
+    -0.156,
+    0.213,
+    0.375,
+    0.156
+   ]
+  },
+  "toilet": {
+   "about": "Toilet; faces +z",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.281,
+    0.0,
+    -0.45,
+    0.281,
+    0.912,
+    0.312
+   ]
+  },
+  "bathtub": {
+   "about": "Bath, 2 blocks long along z",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.438,
+    0.0,
+    -1.0,
+    0.438,
+    0.812,
+    1.0
+   ]
+  },
+  "basin": {
+   "about": "Washbasin on a cabinet with a mirror above; back against z 0",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.469,
+    0.0,
+    -0.5,
+    0.469,
+    1.875,
+    0.125
+   ]
+  },
+  "towel_rail": {
+   "about": "Towel rail with two towels; back against z 0",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.438,
+    0.625,
+    -0.5,
+    0.438,
+    1.375,
+    -0.325
+   ]
+  }
+ },
+ "groups": [
+  {
+   "title": "Living room",
+   "models": [
+    "sofa",
+    "armchair",
+    "coffee_table",
+    "side_table",
+    "tv_stand",
+    "tv",
+    "painting",
+    "curtain"
+   ]
+  },
+  {
+   "title": "Kitchen and dining",
+   "models": [
+    "dining_table",
+    "chair",
+    "counter",
+    "counter_drawers",
+    "counter_sink",
+    "counter_hob",
+    "wall_cabinet",
+    "fridge",
+    "microwave",
+    "washing_machine",
+    "bar_stool",
+    "kettle"
+   ]
+  },
+  {
+   "title": "Bathroom",
+   "models": [
+    "toilet",
+    "bathtub",
+    "basin",
+    "towel_rail"
+   ]
+  },
+  {
+   "title": "Work and hall",
+   "models": [
+    "desk",
+    "office_chair",
+    "monitor",
+    "laptop",
+    "desk_lamp",
+    "coat_rack",
+    "shoe_cabinet",
+    "wardrobe"
+   ]
+  },
+  {
+   "title": "Street",
+   "models": [
+    "street_lamp",
+    "traffic_light",
+    "hydrant",
+    "bench",
+    "trash_bin",
+    "mailbox",
+    "sign_post",
+    "traffic_cone",
+    "bus_shelter",
+    "billboard"
+   ]
+  }
+ ],
+ "car": {
+  "scale": 1.5,
+  "wheels": [
+   [
+    0.2,
+    3.6,
+    -5.5
+   ],
+   [
+    15.8,
+    3.6,
+    -5.5
+   ],
+   [
+    0.2,
+    3.6,
+    22.5
+   ],
+   [
+    15.8,
+    3.6,
+    22.5
+   ]
+  ],
+  "wheel_radius": 3.6,
+  "doors": [
+   {
+    "model": "car_door_fl",
+    "hinge": [
+     17.5,
+     19.0
+    ],
+    "side": 1,
+    "seat": 0,
+    "length": 12.0
+   },
+   {
+    "model": "car_door_fr",
+    "hinge": [
+     -1.5,
+     19.0
+    ],
+    "side": -1,
+    "seat": 1,
+    "length": 12.0
+   },
+   {
+    "model": "car_door_rl",
+    "hinge": [
+     17.5,
+     7.0
+    ],
+    "side": 1,
+    "seat": 2,
+    "length": 9.0
+   },
+   {
+    "model": "car_door_rr",
+    "hinge": [
+     -1.5,
+     7.0
+    ],
+    "side": -1,
+    "seat": 3,
+    "length": 9.0
+   }
+  ],
+  "seats": [
+   [
+    12.0,
+    5.8,
+    9.4
+   ],
+   [
+    4.0,
+    5.8,
+    9.4
+   ],
+   [
+    12.0,
+    5.8,
+    -1.4
+   ],
+   [
+    4.0,
+    5.8,
+    -1.4
+   ]
+  ],
+  "steering": {
+   "model": "car_steering",
+   "centre": [
+    12.0,
+    11.9,
+    15.0
+   ],
+   "tilt": 24.0
+  },
+  "exhaust": [
+   12.5,
+   3.0,
+   -16.2
+  ],
+  "length": 48.0,
+  "width": 19.0,
+  "height": 19.0,
+  "colours": [
+   "black",
+   "blue",
+   "green",
+   "red",
+   "silver",
+   "white",
+   "yellow"
+  ]
+ }
+}

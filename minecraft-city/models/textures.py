@@ -96,23 +96,42 @@ def glass_panel(w, h, frame=None, streak=True):
     return im
 
 
-def body_side(colour):
-    """Lower side of the saloon: 128 x 32 over the whole side (rear on the left as seen from the car's right side is
-    handled by drawing it symmetric). Wheel arches, door shut lines, handles, a chrome strip, sill shadow."""
+def side_panel(colour, length, height, top_y, arch=None, handle=None, strip=True, sill=True):
+    """A painted side panel drawn for the car's left (east) face: u runs from the front (u 0) to the rear, v from
+    the top down. Sizes in car units (8 px each). arch: (distance from the front edge, wheel centre y) cuts a
+    see-through wheel arch; handle: distance from the front edge of a door handle."""
     c = paint(colour)
-    W, H = 128, 32
-    im = vgrad(shade(c, 1.15), shade(c, 0.75), H, W)
+    W, H = int(length * 8), int(height * 8)
+    im = vgrad(shade(c, 1.15), shade(c, 0.78), H, W)
     d = ImageDraw.Draw(im)
-    d.line([(0, 3), (W, 3)], fill=shade(c, 1.35) + (255,), width=1)  # shoulder highlight
-    d.rectangle([0, H - 5, W, H], fill=shade(c, 0.45) + (255,))  # sill
-    for cx in (25, 103):  # arches: wheels sit behind them
-        d.ellipse([cx - 15, 14, cx + 15, 46], fill=(14, 14, 16, 255))
-        d.arc([cx - 16, 13, cx + 16, 47], 180, 360, fill=shade(c, 0.6) + (255,), width=1)
-    for x in (46, 76):
-        d.line([(x, 4), (x, H - 6)], fill=shade(c, 0.5) + (255,), width=1)  # door shut lines
-    for x in (52, 82):
-        d.rectangle([x, 8, x + 5, 9], fill=(200, 205, 210, 255))  # handles
-    d.line([(36, 18), (92, 18)], fill=(190, 195, 200, 255), width=1)  # chrome strip
+    d.line([(0, 1), (W, 1)], fill=shade(c, 1.35) + (255,), width=1)  # shoulder highlight
+    if sill:
+        d.rectangle([0, H - 4, W, H], fill=shade(c, 0.5) + (255,))
+    if strip:
+        y = int(H * 0.55)
+        d.line([(0, y), (W, y)], fill=(185, 190, 196, 255), width=1)  # chrome strip
+    if handle is not None:
+        x = int(handle * 8)
+        d.rounded_rectangle([x - 6, 6, x + 6, 10], 2, fill=(205, 210, 215, 255), outline=shade(c, 0.5) + (255,))
+    if arch:
+        ax, ay = arch[0] * 8, (top_y - arch[1]) * 8
+        r = (WHEEL_ARCH) * 8
+        d.ellipse([ax - r - 2, ay - r - 2, ax + r + 2, ay + r + 2], fill=shade(c, 0.45) + (255,))  # arch lip
+        mask = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(mask).ellipse([ax - r, ay - r, ax + r, ay + r], fill=255)
+        im.paste((0, 0, 0, 0), (0, 0, W, H), mask)
+    return im
+
+
+WHEEL_ARCH = 4.0
+
+
+def door_panel(colour, length):
+    im = side_panel(colour, length, 6, 9.5, handle=length - 2.2)
+    d = ImageDraw.Draw(im)
+    W, H = im.size
+    d.line([(0, 0), (0, H)], fill=(20, 20, 22, 255))  # shut lines at both edges
+    d.line([(W - 1, 0), (W - 1, H)], fill=(20, 20, 22, 255))
     return im
 
 
@@ -146,41 +165,43 @@ def body_rear(colour):
     return im
 
 
-def cabin_side(colour):
-    """Side windows: 128 x 32; B-pillar in the middle, thin body-colour frame, chrome sill line."""
-    c = paint(colour)
-    W, H = 128, 32
-    im = Image.new("RGBA", (W, H), shade(c, 1.0) + (255,))
-    d = ImageDraw.Draw(im)
-    g1 = glass_panel(54, 26)
-    g2 = glass_panel(54, 26)
-    im.paste(g1, (7, 4))
-    im.paste(g2, (67, 4))
-    d.rectangle([61, 2, 66, H], fill=(18, 18, 20, 255))  # B pillar (black)
-    d.line([(4, H - 2), (W - 4, H - 2)], fill=(190, 195, 200, 255))
-    d.line([(0, 0), (W, 0)], fill=shade(c, 1.3) + (255,), width=2)
-    return im
-
-
 for _c in PAINTS:
     tex(f"car_paint_{_c}")(lambda c=_c: noise(vgrad(shade(paint(c), 1.12), shade(paint(c), 0.9)), 3, 7))
-    tex(f"car_side_{_c}", fit=True)(lambda c=_c: body_side(c))
     tex(f"car_front_{_c}", fit=True)(lambda c=_c: body_front(c))
     tex(f"car_rear_{_c}", fit=True)(lambda c=_c: body_rear(c))
-    tex(f"car_cabin_{_c}", fit=True)(lambda c=_c: cabin_side(c))
+    tex(f"car_fender_{_c}", fit=True)(lambda c=_c: side_panel(c, 12, 7, 9.5, arch=(31 - 22.5, 3.6)))
+    tex(f"car_quarter_{_c}", fit=True)(lambda c=_c: side_panel(c, 13, 7, 9.5, arch=(-2 + 5.5, 3.6)))
+    tex(f"car_doorf_{_c}", fit=True)(lambda c=_c: door_panel(c, 12))
+    tex(f"car_doorr_{_c}", fit=True)(lambda c=_c: door_panel(c, 9))
+
+
+def see_through(im, alpha):
+    """Glass you can see through: keeps the tint, sets the alpha (frames drawn afterwards stay solid)."""
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = px[x, y]
+            px[x, y] = (r, g, b, min(a, alpha))
+    return im
 
 
 @tex("car_windscreen", fit=True)
 def _windscreen():
-    im = glass_panel(64, 32)
-    d = ImageDraw.Draw(im)
-    d.rectangle([0, 0, 63, 31], outline=(15, 15, 17, 255), width=2)
+    im = see_through(glass_panel(64, 32), 120)
+    ImageDraw.Draw(im).rectangle([0, 0, 63, 31], outline=(15, 15, 17, 255), width=2)
     return im
 
 
-@tex("car_glass", fit=True)
-def _glass():
-    return glass_panel(32, 32)
+@tex("car_side_glass", fit=True)
+def _side_glass():
+    im = see_through(glass_panel(64, 48), 130)
+    ImageDraw.Draw(im).rectangle([0, 0, 63, 47], outline=(15, 15, 17, 255), width=2)
+    return im
+
+
+@tex("car_glass_in", fit=True)
+def _glass_in():
+    return see_through(vgrad((120, 140, 155), (70, 85, 95), 32), 60)
 
 
 @tex("car_trim")
@@ -243,6 +264,73 @@ def _wheel():
 @tex("car_interior")
 def _interior():
     return solid((40, 38, 36), n=5, seed=9)
+
+
+tex("car_carpet")(lambda: solid((34, 33, 32), n=7, seed=10))
+tex("car_headliner")(lambda: solid((168, 164, 156), n=4, seed=11))
+tex("car_dash")(lambda: solid((30, 30, 32), n=3, seed=12))
+
+
+@tex("car_dash_top")
+def _dash_top():
+    im = solid((26, 26, 28), n=3, seed=13)
+    d = ImageDraw.Draw(im)
+    for x in (2, 13):  # air vents
+        d.rectangle([x, 12, x + 1, 15], fill=(12, 12, 13, 255))
+    return im
+
+
+@tex("car_dials", fit=True)
+def _dials():
+    """The instrument panel: speedometer and rev counter, lit."""
+    im = Image.new("RGBA", (64, 16), (14, 14, 16, 255))
+    d = ImageDraw.Draw(im)
+    for cx, col in ((18, (235, 240, 245)), (46, (235, 240, 245))):
+        d.ellipse([cx - 11, 0, cx + 11, 22], outline=(120, 170, 230, 255), width=1)
+        for i in range(7):
+            a = math.radians(210 - i * 40)
+            d.line([(cx + math.cos(a) * 8, 11 - math.sin(a) * 8), (cx + math.cos(a) * 10, 11 - math.sin(a) * 10)], fill=col + (255,))
+        d.line([(cx, 11), (cx + 6, 5)], fill=(240, 90, 40, 255), width=1)
+    return im
+
+
+@tex("car_radio", fit=True)
+def _radio():
+    im = solid((22, 22, 24))
+    d = ImageDraw.Draw(im)
+    d.rectangle([2, 3, 13, 7], fill=(40, 140, 190, 255))
+    for x in (3, 7, 11):
+        d.ellipse([x - 1, 10, x + 1, 12], fill=(140, 145, 150, 255))
+    return im
+
+
+@tex("car_seat")
+def _seat():
+    im = solid((52, 50, 48), n=6, seed=14)
+    return im
+
+
+@tex("car_seat_top")
+def _seat_top():
+    im = solid((58, 56, 54), n=6, seed=15)
+    d = ImageDraw.Draw(im)
+    for x in (5, 10):  # stitched panels
+        d.line([(x, 0), (x, 15)], fill=(40, 38, 36, 255))
+    return im
+
+
+@tex("car_door_inner")
+def _door_inner():
+    im = solid((44, 42, 40), n=4, seed=16)
+    ImageDraw.Draw(im).line([(0, 5), (15, 5)], fill=(90, 90, 92, 255))
+    return im
+
+
+@tex("car_hub", fit=True)
+def _hub():
+    im = solid((24, 24, 26))
+    ImageDraw.Draw(im).ellipse([5, 5, 10, 10], fill=(150, 155, 160, 255))
+    return im
 
 
 # ------------------------------------------------------------------------------------------------ materials

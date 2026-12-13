@@ -4,7 +4,7 @@ import numpy as np
 from PIL import Image
 import textures
 from textures import TEX, FIT
-from models import MODELS, WHEELS, CAR_SCALE
+from models import MODELS, WHEELS, CAR_SCALE, car_parts
 from citykit import Scene
 
 _cache = {}
@@ -26,18 +26,18 @@ def scene():
     return Scene(lookup, FIT)
 
 
-def place(sc, name, x, y, z, yaw=0.0):
-    """Puts a model's bottom centre at (x, y, z); a car also gets its four wheels."""
+def place(sc, name, x, y, z, yaw=0.0, door_open=0.0):
+    """Puts a model's bottom centre at (x, y, z); a car body brings its doors, wheels and steering wheel."""
     m = MODELS[name]
     s = m.scale
-    sc.add(m, (x, y - m.base / 16 * s, z), yaw)
-    if name.startswith("car_saloon"):
-        w = MODELS["car_wheel"]
+    if name.startswith("car_saloon_"):
         a = math.radians(yaw)
-        for wx, wy, wz in WHEELS:
-            lx, lz = (wx - 8) / 16 * s, (wz - 8) / 16 * s
+        for part, (px, py, pz), extra in car_parts(name[len("car_saloon_"):], door_open):
+            lx, lz = (px - 8) / 16 * s, (pz - 8) / 16 * s
             dx, dz = lx * math.cos(a) - lz * math.sin(a), lx * math.sin(a) + lz * math.cos(a)
-            sc.add(w, (x + dx, y + wy / 16 * s - 8 / 16 * s, z + dz), yaw)
+            sc.add(MODELS[part], (x + dx, y + py / 16 * s, z + dz), yaw + extra)
+        return
+    sc.add(m, (x, y - m.base / 16 * s, z), yaw)
 
 
 def ground(sc, x0, z0, n, tex="minecraft:block/gray_concrete", y=0):
@@ -49,7 +49,7 @@ def ground(sc, x0, z0, n, tex="minecraft:block/gray_concrete", y=0):
 if __name__ == "__main__":
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
-    names = sys.argv[2:] or [n for n in MODELS if n != "car_wheel"]
+    names = sys.argv[2:] or [n for n in MODELS if n != "car_wheel" and not n.startswith(("car_door", "car_steering"))]
     for n in names:
         m = MODELS[n]
         sc = scene()
