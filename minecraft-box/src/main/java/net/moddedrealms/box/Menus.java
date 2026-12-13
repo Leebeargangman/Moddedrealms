@@ -693,9 +693,10 @@ final class Menus {
             });
         } else set(m, 7, item(Material.PLAYER_HEAD, t("Clones: " + clones + "/" + maxClones, NamedTextColor.AQUA),
                 List.of(t("More clones at higher ranks (max 6)", NamedTextColor.GRAY))), null);
-        if (clones > 0) set(m, 8, item(Material.DIAMOND_SWORD, t("Clone Weapons", NamedTextColor.AQUA).decorate(TextDecoration.BOLD),
-                List.of(t("Give your clones swords, axes,", NamedTextColor.GRAY), t("maces, tridents or guns", NamedTextColor.GRAY),
-                        t("Also: sneak + right-click a clone", NamedTextColor.DARK_GRAY), t("/clones", NamedTextColor.DARK_GRAY))), c -> plugin.clones.menu(pl));
+        if (clones > 0) set(m, 8, item(Material.DIAMOND_SWORD, t("Clone Orders & Weapons", NamedTextColor.AQUA).decorate(TextDecoration.BOLD),
+                List.of(t("Pick a formation, give each clone", NamedTextColor.GRAY), t("a job and a weapon, and say when", NamedTextColor.GRAY),
+                        t("it should pull back to heal", NamedTextColor.GRAY),
+                        t("Also: right-click a clone", NamedTextColor.DARK_GRAY), t("/clones", NamedTextColor.DARK_GRAY))), c -> plugin.clones.menu(pl));
         int slot = 18;
         int idx = 0;
         for (Profile.Worker w : p.workers) {

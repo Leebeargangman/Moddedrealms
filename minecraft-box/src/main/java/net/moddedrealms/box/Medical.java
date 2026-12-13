@@ -106,7 +106,12 @@ final class Medical {
         }
     }
 
-    record Treatment(Player medic, Player patient, Kind kind, int slot, long end, long total, Location medicAt) {
+    /** Someone treating a player (patient) or a clone (clone, and patient is null). */
+    record Treatment(Player medic, Player patient, Clones.Clone cloneOf, Kind kind, int slot, long end, long total, Location medicAt) {
+        Location patientAt() {
+            if (cloneOf != null) return cloneOf.body != null && cloneOf.body.isValid() ? cloneOf.body.getLocation() : null;
+            return patient.isOnline() ? patient.getLocation() : null;
+        }
     }
 
     private final BoxPlugin plugin;
@@ -128,7 +133,7 @@ final class Medical {
         return null;
     }
 
-    private static double bleedOf(Ballistics.Limb l) {
+    static double bleedOf(Ballistics.Limb l) {
         return switch (l) {
             case HEAD -> 2.0;
             case TORSO -> 1.2;
@@ -319,7 +324,27 @@ final class Medical {
             return;
         }
         long ticks = Math.round((medic == patient ? k.selfSeconds : k.otherSeconds) * 20);
-        treating.put(medic.getUniqueId(), new Treatment(medic, patient, k, medic.getInventory().getHeldItemSlot(), now + ticks, ticks, medic.getLocation()));
+        treating.put(medic.getUniqueId(), new Treatment(medic, patient, null, k, medic.getInventory().getHeldItemSlot(), now + ticks, ticks, medic.getLocation()));
+        medic.playSound(medic.getLocation(), Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.8f, 1.2f);
+    }
+
+    /** Right-click a clone with a medical item: clones in the dungeon get patched up just like players. */
+    void startCloneTreatment(Player medic, Clones.Clone c, Kind k) {
+        if (c == null || !plugin.clones.medicalOn(c)) {
+            plugin.deny(medic, "Clones only need patching up in the dungeon");
+            return;
+        }
+        if (isDowned(medic)) {
+            plugin.deny(medic, "You're down - you can't treat anyone");
+            return;
+        }
+        if (treating.containsKey(medic.getUniqueId())) return;
+        if (!plugin.clones.useful(c, k)) {
+            plugin.deny(medic, "That clone doesn't need a " + k.label + " right now");
+            return;
+        }
+        long ticks = Math.round(k.otherSeconds * 20);
+        treating.put(medic.getUniqueId(), new Treatment(medic, null, c, k, medic.getInventory().getHeldItemSlot(), now + ticks, ticks, medic.getLocation()));
         medic.playSound(medic.getLocation(), Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.8f, 1.2f);
     }
 
@@ -328,6 +353,11 @@ final class Medical {
         ItemStack hand = m.getInventory().getItemInMainHand();
         if (kindOf(hand) != t.kind()) return;
         hand.setAmount(hand.getAmount() - 1);
+        if (t.cloneOf() != null) {
+            plugin.clones.treated(t.cloneOf(), t.kind());
+            m.sendActionBar(Component.text("✚ Treated clone " + (t.cloneOf().index + 1) + " (" + t.kind().label + ")", NamedTextColor.GREEN));
+            return;
+        }
         Wounds x = w(p);
         double max = p.getAttribute(Attribute.MAX_HEALTH).getValue();
         switch (t.kind()) {
@@ -388,9 +418,10 @@ final class Medical {
         for (var it = treating.values().iterator(); it.hasNext(); ) {
             Treatment t = it.next();
             Player m = t.medic(), p = t.patient();
-            boolean broken = !m.isOnline() || !p.isOnline() || m.getInventory().getHeldItemSlot() != t.slot()
+            Location pat = t.patientAt();
+            boolean broken = !m.isOnline() || pat == null || m.getInventory().getHeldItemSlot() != t.slot()
                     || m.getLocation().getWorld() != t.medicAt().getWorld() || m.getLocation().distanceSquared(t.medicAt()) > 2.25
-                    || (m != p && m.getLocation().distanceSquared(p.getLocation()) > 16);
+                    || pat.getWorld() != m.getWorld() || (m != p && m.getLocation().distanceSquared(pat) > 16);
             if (broken) {
                 it.remove();
                 if (m.isOnline()) plugin.deny(m, "Treatment stopped - stay still and close");

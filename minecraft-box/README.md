@@ -26,6 +26,16 @@ seconds, and your own plot with gens and workers that keep earning.
   trident, spear or gun. It fights with it (vanilla damage plus Sharpness/Smite/Bane, Fire Aspect, the Abyssal
   Blade's dungeon bonus; maces slam everything close; guns shoot from up to 20 blocks without bullets) and keeps it,
   saved in players.yml (`clone-weapons`), until you take it back with an empty hand.
+  **Clone orders** (`/clones`, or right-click your clone): a formation for all of them (behind you, side by side,
+  ring, spearhead, single file), and per clone a job (fight and mine, fight only, mine only, bodyguard, stay here)
+  and whether it pulls back behind you to heal under 25% or 50% health (saved as `clone-orders`/`clone-formation`).
+  Clones walk round walls (block collision, step-ups, falls, an A* path round obstacles; stuck for 3 s they give up
+  on that target or catch up with you) and can be hurt: mobs and arrows hit them, mobs they hit often turn on them,
+  and the bosses', golem's and Wither Storm's area attacks catch them. A knocked-out clone is back in 20 s and costs
+  its owner 2 hearts (never below half a heart). In the dungeon they follow TrenchWar medical: hits land on a limb
+  and bleed, arm wounds stop two-handed guns (both arms: no fighting), leg wounds slow them, and at 0 health they go
+  down for 45 s; anyone can right-click them with a Field Dressing, Tourniquet, Surgical Kit, Morphine or
+  Transfusion, the same as a teammate.
 - **Guns**: Wooden, Stone, Iron, Golden, Diamond, Netherite (unlocked at Rank 1/4/8/12/16/22), each with its own
   bullets (a gun also takes weaker bullets). Right-click to shoot. Shop: click = gun + 32 bullets, shift = bullets.
 - **Cosmetics** (`/cosmetics`): trails, auras, kill effects and chat titles in the same five rarities.

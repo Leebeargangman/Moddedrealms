@@ -168,6 +168,7 @@ final class Golem {
             plugin.antiCheat.exempt(p, 3000);
             p.setVelocity(p.getLocation().toVector().subtract(c.toVector()).setY(0).normalize().multiply(1.1).setY(0.6));
         }
+        if (plugin.clones.splash(c, 6.5, 3, golem, null)) any = true;
         if (any) {
             golem.swingMainHand();
             plugin.world.spawnParticle(Particle.BLOCK, c, 100, 3, 0.2, 3, Material.IRON_ORE.createBlockData());
@@ -190,6 +191,7 @@ final class Golem {
                 plugin.world.playSound(l, Sound.BLOCK_STONE_BREAK, 1.5f, 0.6f);
                 for (Player p : plugin.world.getPlayers())
                     if (p.getLocation().distanceSquared(l) < 2.25 && p.getGameMode() == org.bukkit.GameMode.SURVIVAL) p.damage(4, golem);
+                plugin.clones.splash(l, 1.5, 4, golem, null);
             }
         }, 24);
     }

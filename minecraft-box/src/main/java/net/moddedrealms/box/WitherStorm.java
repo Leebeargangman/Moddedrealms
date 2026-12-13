@@ -448,6 +448,7 @@ final class WitherStorm {
             p.damage(2 + stage, hitbox);
             p.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, 40, 0));
         }
+        plugin.clones.splash(at, 2.5, 2 + stage, hitbox, this::canHurt); // clones of players in the fight
         return true;
     }
 
