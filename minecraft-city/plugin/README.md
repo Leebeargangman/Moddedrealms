@@ -6,7 +6,7 @@ It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); se
 to players.
 
 ```bash
-JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.4.0.jar
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.4.1.jar
 ```
 
 ## Designs (admins)
@@ -190,6 +190,26 @@ go; right-click an existing point to join it or carry on from it, sneak-right-cl
 left-click to delete. Points where three or more roads meet are junctions. While holding the tool you see the network
 (green two-way, orange one-way). `/roads oneway` and `/roads speed <km/h>` change the last link; `/roads stop` ends a
 road.
+
+**Hand-built roads (road scan).** Build roads with ordinary blocks (WorldEdit or Axiom are fine) and let the scanner
+work out where cars drive, instead of clicking points with the road tool:
+
+- The road surface is grey concrete (black and yellow concrete work too), with white concrete for lane dashes and
+  zebra crossings. Pavements are smooth stone, kerbs polished andesite. A 7-wide road is a normal two-way street; a
+  median (grass, 1 to 3 blocks) or a 1-block barrier down the middle makes a dual carriageway; a small round island
+  with road all round it is a roundabout (driven anticlockwise on the map). Slopes: half slabs drive smoothly, a full
+  block step makes cars crawl, two blocks stop them.
+- `python3 minecraft-city/tools/roadscan.py <world folder> <x0> <z0> <x1> <z1> --world-name <world> --into roads.json`
+  reads the region files and writes `roads-scanned.json` (the network for that world, the file's other worlds kept),
+  `road-review.png` (the network drawn on the map: green two-way, darker green dual carriageway, blue roundabouts,
+  red squares junctions, pink numbered circles problems) and `road-review.txt` (dead ends too narrow to turn round,
+  gaps between roads, roads too narrow for two cars, steps, junctions too close together, pieces not joined up).
+  Tested on the generated city: it found the same 103 junctions and 13 roundabouts as the street plan, with the
+  middle lines on average a third of a block from the plan's, and NPC traffic drove it as well as the plan's network.
+- Copy `roads-scanned.json` into `plugins/ModdedrealmsCity/` and type `/roads import` (works from the console; another
+  file name as the argument). It replaces the networks of the worlds in the file, clears the NPC cars (they come
+  back on the new roads) and keeps the old network as `roads-before-<date-time>.json`.
+- After building roads by hand, never run `/city rebuild`: it lays the planned streets again over your work.
 
 NPC cars (driven by mannequins with the default player skins) appear on roads out of sight of players and go when
 nobody is near. They keep to the right, slow for bends, keep a gap to the car in front, stop for people in the road

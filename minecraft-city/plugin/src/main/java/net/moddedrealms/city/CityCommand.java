@@ -464,6 +464,13 @@ final class CityCommand implements TabExecutor {
 
     private void roads(CommandSender s, String sub, String[] a) {
         if (!admin(s)) return;
+        if (sub.equals("import")) { // works from the console too
+            plugin.traffic.clear(); // NPC cars are driving the old network
+            String msg = plugin.roads.importFile(a.length > 1 ? a[1] : "roads-scanned.json");
+            plugin.getLogger().info(msg);
+            plugin.tell(s, msg);
+            return;
+        }
         Player p = player(s);
         if (p == null) return;
         Roads r = plugin.roads;
@@ -517,6 +524,7 @@ final class CityCommand implements TabExecutor {
             default -> {
                 plugin.tell(s, "/roads tool, then right-click along the middle of each road (points join as you go). Points where 3+ roads meet are junctions.");
                 plugin.tell(s, "/roads stop, oneway (last link), speed <km/h> (last link), link/unlink <a> <b>, add, delete <point>, list, clear confirm");
+                plugin.tell(s, "/roads import [file]: load a road scan (default roads-scanned.json in the plugin folder; tools/roadscan.py makes it)");
             }
         }
     }
@@ -577,7 +585,7 @@ final class CityCommand implements TabExecutor {
                     opts.addAll(List.of("list", "call", "lock"));
                     if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("give", "spawn", "park", "remove", "colours", "engines"));
                 }
-                case "roads" -> opts.addAll(List.of("tool", "stop", "oneway", "speed", "link", "unlink", "add", "delete", "list", "clear"));
+                case "roads" -> opts.addAll(List.of("tool", "stop", "oneway", "speed", "link", "unlink", "add", "delete", "list", "clear", "import"));
                 case "traffic" -> opts.addAll(List.of("on", "off", "max", "spawn", "clear"));
                 case "city" -> {
                     opts.addAll(List.of("where", "spawn"));
