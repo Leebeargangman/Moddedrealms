@@ -6,7 +6,7 @@ It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); se
 to players.
 
 ```bash
-JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.3.0.jar
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.3.1.jar
 ```
 
 ## Designs (admins)
@@ -162,12 +162,22 @@ left-click to delete. Points where three or more roads meet are junctions. While
 road.
 
 NPC cars (driven by mannequins with the default player skins) appear on roads out of sight of players and go when
-nobody is near. They keep to the right, slow for bends, keep a gap to the car in front, take junctions one car at a
-time, stop for people in the road (and honk if they stay; spectators don't count), drive round parked cars (once
-nothing is coming the other way), and do a three-point turn at dead ends (early, if a parked car blocks the end).
+nobody is near. They keep to the right, slow for bends, keep a gap to the car in front, stop for people in the road
+(and honk if they stay; spectators don't count), shoo animals that won't move onto the verge, drive round parked cars
+(once nothing is coming the other way, never near a junction), and do a three-point turn at dead ends (early, if a
+parked car blocks the end).
+
+**Junctions:** cars wait with their nose outside the junction (`traffic.junction-half`, 7.5 blocks from its middle)
+and go in only when nobody already in it is on a crossing path (two cars going straight on from opposite sides may
+share it; turning cars go alone) and the road out has room for the whole car, so nobody stops inside a junction and
+blocks the cross traffic. Cars look for the car in front along the road they are about to drive, round the turn, not
+straight ahead of the bonnet, so cars waiting on the other side of the road don't stop a turning car. A car that has
+sat in a junction for 10 s is taken away once nobody is near. Tested with 24 cars round the plaza for 3.5 minutes:
+cars stopped inside a junction went from 6.7 on average (11 at worst, gridlocked) to 0.6 (3 at worst, cleared within
+seconds). `traffic.log-stuck: true` logs why every car taken away was stuck.
 NPC cars get a mix of engines, mostly everyday ones. `/traffic` says why any car is stopped (a junction, the car in
 front, someone in the road, turning round, or what it is touching). Leave room to turn at a dead end (the full road width with no posts or kerbs), or better, join roads into
-loops; a car that wedges itself anyway is removed after 30 s once nobody is near, or after 90 s regardless. `/traffic` lists them; `/traffic on|off`,
+loops; a car that wedges itself anyway is removed after 30 s once nobody is near, or after 90 s regardless. `/traffic` lists them and how many were taken away as stuck; `/traffic on|off`,
 `/traffic max <n>`, `/traffic spawn [n]` (ignores the max), `/traffic clear`.
 
 ## Tested

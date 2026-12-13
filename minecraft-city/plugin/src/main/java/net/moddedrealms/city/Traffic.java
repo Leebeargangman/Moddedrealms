@@ -18,7 +18,8 @@ import org.bukkit.profile.PlayerTextures;
 /**
  * NPC traffic. NPC drivers (mannequins with the default player skins) drive cars along the road network: they keep
  * to the right, slow down for bends, follow the car in front at a safe gap, stop for people in the road (and honk
- * if they stay there), and take junctions one car at a time. Cars appear on roads out of sight of players and go
+ * if they stay there, and shoo animals off the road), and share a junction only with cars whose way through it
+ * doesn't cross theirs. Cars appear on roads out of sight of players and go
  * away when nobody is near.
  */
 final class Traffic {
@@ -26,6 +27,7 @@ final class Traffic {
     static final class Driver {
         Roads.Lane lane, next;
         Integer holding; // the junction this driver has claimed
+        int holdSince;
         int waiting, honkCooldown, slowTicks, reverseTicks;
         double reverseSteer;
         boolean turning; // a three-point turn at a dead end, onto `lane`
@@ -33,7 +35,7 @@ final class Traffic {
         String passing; // the parked car being driven round
         int passTicks;
         double shift, shiftTarget; // how far left of the lane line the driver aims (to pass a parked car)
-        int blockedTicks;
+        int blockedTicks, animalTicks;
         String why = ""; // why the car is stopped, for /traffic
     }
 
@@ -42,7 +44,9 @@ final class Traffic {
     private final CityPlugin plugin;
     private final Random random = new Random();
     final Map<String, Driver> drivers = new HashMap<>();
-    private final Map<String, Map<Integer, String>> junctions = new HashMap<>(); // world -> node -> car id
+    // world -> junction point -> the cars in it, each with its path through it
+    private final Map<String, Map<Integer, Map<String, double[][]>>> junctions = new HashMap<>();
+    int stuckRemoved; // NPC cars taken away because they were stuck (since the server started), for /traffic
 
     Traffic(CityPlugin plugin) {
         this.plugin = plugin;
@@ -71,8 +75,19 @@ final class Traffic {
             World w = c.bukkitWorld(plugin);
             // stuck: gone after 30 s out of a player's way, or after 90 s regardless
             double far = plugin.cars.nearestPlayer(w, c.x, c.z);
-            if (!drivers.containsKey(c.id) || (c.stillTicks > 600 && far > 24) || c.stillTicks > 1800
-                    || far > plugin.getConfig().getDouble("traffic.despawn-distance", 128)) remove(c);
+            boolean stuck = (c.stillTicks > 600 && far > 24) || c.stillTicks > 1800;
+            if (!drivers.containsKey(c.id) || stuck || far > plugin.getConfig().getDouble("traffic.despawn-distance", 128)) {
+                if (stuck && drivers.containsKey(c.id)) {
+                    stuckRemoved++;
+                    if (plugin.getConfig().getBoolean("traffic.log-stuck", false)) {
+                        Driver d = drivers.get(c.id);
+                        plugin.getLogger().info("stuck NPC car " + c.id + " at " + (int) c.x + " " + (int) c.z + " heading for point "
+                                + (d.lane == null ? "-" : d.lane.to.id) + ": " + d.why + (c.bump != null ? " / " + c.bump : "")
+                                + (d.turning ? " / turning round" : "") + (d.passing != null ? " / passing " + d.passing : ""));
+                    }
+                }
+                remove(c);
+            }
         }
     }
 
@@ -242,43 +257,89 @@ final class Traffic {
             }
         }
         if (Math.abs(alpha) > 0.6) want = Math.min(want, 0.2);
-        // junctions: one car at a time
-        Map<Integer, String> held = junctions.computeIfAbsent(c.world, x -> new HashMap<>());
+        // junctions. Wait with the nose out of the junction and go in only when (1) no car already in it is on a
+        // path that crosses or merges with ours (two cars going straight from opposite sides, or a right turn beside
+        // oncoming traffic, can share it) and (2) the road out has room for the whole car, so nobody stops inside a
+        // junction and blocks the cross traffic.
+        Map<Integer, Map<String, double[][]>> held = junctions.computeIfAbsent(c.world, x -> new HashMap<>());
+        double box = plugin.getConfig().getDouble("traffic.junction-half", 7.5), hl = c.halfLength(cat);
         if (d.holding != null && d.holding != d.lane.to.id) {
             Roads.Node n = g.nodes.get(d.holding);
-            if (n == null || Math.hypot(n.x - c.x, n.z - c.z) > 7) release(c, d);
+            if (n == null || Math.hypot(n.x - c.x, n.z - c.z) > box + hl + 0.5) release(c, d);
         }
-        if (g.degree(d.lane.to.id) >= 3 && toNode < 10) {
-            String holder = held.get(d.lane.to.id);
-            Car other = holder == null ? null : plugin.cars.cars.get(holder);
-            boolean free = holder == null || holder.equals(c.id) || other == null || !other.spawned()
-                    || Math.hypot(other.x - d.lane.to.x, other.z - d.lane.to.z) > 14;
-            if (free || d.waiting > 140) {
-                held.put(d.lane.to.id, c.id);
-                d.holding = d.lane.to.id;
-                d.waiting = 0;
+        double stopAt = box + hl + 0.8; // where the middle of a waiting car stands
+        int node = d.lane.to.id;
+        if (g.degree(node) >= 3 && d.next != null && toNode < stopAt + 10 && !Integer.valueOf(node).equals(d.holding)) {
+            double[][] mine = junctionPath(d.lane, d.next, box);
+            Map<String, double[][]> in = held.computeIfAbsent(node, x -> new HashMap<>());
+            boolean free = true;
+            for (var it = in.entrySet().iterator(); it.hasNext(); ) {
+                var e = it.next();
+                Car other = plugin.cars.cars.get(e.getKey());
+                Driver od = other == null ? null : drivers.get(other.id);
+                if (other == null || !other.spawned() || od == null || !Integer.valueOf(node).equals(od.holding)) {
+                    it.remove(); // gone, or no longer in this junction
+                    continue;
+                }
+                if (!crosses(mine, e.getValue())) continue;
+                free = false;
+                // a car that has sat in the junction for 10 s: take it away if nobody is watching
+                if (other.stillTicks > 200 && now - od.holdSince > 200 && plugin.cars.nearestPlayer(w, other.x, other.z) > 24) {
+                    if (plugin.getConfig().getBoolean("traffic.log-stuck", false))
+                        plugin.getLogger().info("stuck in junction " + node + ": NPC car " + other.id + " at " + String.format("%.1f %.1f yaw %.0f", other.x, other.z, other.yaw)
+                                + " lane " + od.lane.from.id + ">" + od.lane.to.id + (od.next == null ? "" : ">" + od.next.to.id) + " " + od.why
+                                + (other.bump != null ? " / " + other.bump : "") + describe(od.why));
+                    it.remove();
+                    remove(other);
+                    stuckRemoved++;
+                    free = true; // checked again next tick against the rest
+                    break;
+                }
+            }
+            boolean exit = exitClear(c, d, box, cat);
+            if (free && exit) {
+                if (toNode < stopAt + 2 + v * 12) { // claim it only when about to go in, so it is held as briefly as possible
+                    in.put(c.id, mine);
+                    d.holding = node;
+                    d.holdSince = now;
+                    d.waiting = 0;
+                }
             } else {
                 d.waiting++;
-                want = Math.min(want, toNode < 7.5 ? 0 : 0.15);
-                d.why = "waiting at a junction";
+                want = Math.min(want, Math.max(0, (toNode - stopAt) * 0.07));
+                d.why = free ? "road out of the junction is full" : "waiting at a junction";
             }
         }
-        // the car or person in front
+        // the car or person in front: cars on the road this car is about to drive (along its lanes, round the turn),
+        // not just straight ahead of the bonnet, so a car turning across a junction doesn't stop for cars waiting on
+        // the other side of the road, and they don't stop for it
         double check = 5 + v * 18;
         boolean person = false;
         Car blocker = null;
         double blockerGap = 1e9;
+        int steps = (int) Math.ceil(check + 4.5);
+        double[][] path = new double[steps][];
+        for (int i = 0; i < steps; i++) path[i] = pointAhead(d, t, i + 1);
         for (Car o : plugin.cars.cars.values()) {
             if (o == c || !o.spawned() || !o.world.equals(c.world) || o.id.equals(d.passing)) continue;
             double ox = o.x - c.x, oz = o.z - c.z;
-            if (Math.abs(ox) > check + 5 || Math.abs(oz) > check + 5) continue;
-            double a = ox * f[0] + oz * f[1], s = ox * l[0] + oz * l[1];
-            if (a <= 0 || a > check + 4.5 || Math.abs(s) > 1.5) continue;
-            double gap = a - c.halfLength(cat) * 2;
-            want = Math.min(want, Math.max(0, (gap - 1.2) * 0.06));
-            if (gap < blockerGap) {
-                blockerGap = gap;
-                blocker = o;
+            if (Math.abs(ox) > check + 6 || Math.abs(oz) > check + 6) continue;
+            if (ox * f[0] + oz * f[1] <= 0) continue; // behind us
+            double[] of = o.forward();
+            for (int i = 0; i < steps; i++) {
+                double[] p = path[i], q = i + 1 < steps ? path[i + 1] : null;
+                double px = q == null ? p[0] - path[Math.max(0, i - 1)][0] : q[0] - p[0], pz = q == null ? p[1] - path[Math.max(0, i - 1)][1] : q[1] - p[1];
+                double pl = Math.max(1e-6, Math.hypot(px, pz));
+                double cross = Math.abs((px * of[1] - pz * of[0]) / pl); // 0 when the other car runs along our path, 1 across it
+                double thr = 1.45 + cross * (o.halfLength(cat) - o.halfWidth(cat));
+                if (Math.hypot(o.x - p[0], o.z - p[1]) > thr) continue;
+                double gap = (i + 1) - c.halfLength(cat) * 2;
+                want = Math.min(want, Math.max(0, (gap - 1.2) * 0.06));
+                if (gap < blockerGap) {
+                    blockerGap = gap;
+                    blocker = o;
+                }
+                break;
             }
         }
         if (blocker != null && want < 0.02) d.why = "behind car " + blocker.id;
@@ -308,10 +369,25 @@ final class Traffic {
                 person = true;
                 if (want < 0.02) d.why = e instanceof Player ? "someone in the road" : "an animal in the road";
             }
-            // animals and other mobs get a honk and then a nudge off the road
+            // animals and other mobs get a honk and then a nudge off the road; one that won't move is shooed onto
+            // the verge (cows wander back onto junctions all day)
             if (!(e instanceof Player) && gap < 2.5 && d.honkCooldown > 30)
                 e.setVelocity(new org.bukkit.util.Vector(l[0], 0.25, l[1]).multiply(s >= 0 ? 0.45 : -0.45));
+            if (!(e instanceof Player) && gap < 3 && v < 0.03 && ++d.animalTicks > 60) {
+                d.animalTicks = 0;
+                double away = s >= 0 ? 1 : -1;
+                for (double out = 7; out <= 13; out += 2) {
+                    double nx = e.getX() + l[0] * away * out, nz = e.getZ() + l[1] * away * out;
+                    double ny = Car.groundAt(w, nx, nz, e.getY() + 3);
+                    var feet = w.getBlockAt((int) Math.floor(nx), (int) Math.floor(ny + 0.01), (int) Math.floor(nz));
+                    if (Math.abs(ny - e.getY()) > 3 || !feet.isPassable() || !feet.getRelative(0, 1, 0).isPassable()) continue;
+                    w.spawnParticle(org.bukkit.Particle.POOF, e.getLocation().add(0, 0.6, 0), 6, 0.3, 0.3, 0.3, 0.01);
+                    e.teleport(new Location(w, nx, ny, nz, e.getLocation().getYaw(), 0));
+                    break;
+                }
+            }
         }
+        if (!person) d.animalTicks = 0;
         if (person && want == 0 && v < 0.02) {
             if (++d.honkCooldown > 50) {
                 c.sound(plugin, "car.horn", 1f, 1f);
@@ -412,7 +488,11 @@ final class Traffic {
         boolean lined = cf[0] * L.dx + cf[1] * L.dz > 0.9; // only pass once lined up with the lane (not mid-turn)
         boolean parked = lined && blocker != null && Math.abs(blocker.speed) < 0.02
                 && (blocker.npc ? blocker.stillTicks > 300 : blocker.rider(0) == null);
-        if (!parked || want > 0.02) {
+        double box = plugin.getConfig().getDouble("traffic.junction-half", 7.5);
+        boolean nearJunction = (plugin.roads.graphIfAny(c.bukkitWorld(plugin)) instanceof Roads.Graph g
+                && ((g.degree(L.to.id) >= 3 && Math.hypot(L.to.x - c.x, L.to.z - c.z) < box + 14)
+                || (g.degree(L.from.id) >= 3 && Math.hypot(L.from.x - c.x, L.from.z - c.z) < box + 4)));
+        if (!parked || want > 0.02 || nearJunction) {
             d.blockedTicks = 0;
             return want;
         }
@@ -432,6 +512,21 @@ final class Traffic {
             d.reverseSteer = 0;
         }
         return want;
+    }
+
+    /** Room for the whole car on the road out of the junction: no slow car in its first few blocks. */
+    private boolean exitClear(Car c, Driver d, double box, Catalog cat) {
+        Roads.Lane n = d.next;
+        if (n == null) return true;
+        double need = box + c.halfLength(cat) * 2 + 3;
+        for (Car o : plugin.cars.cars.values()) {
+            if (o == c || !o.spawned() || !o.world.equals(c.world)) continue;
+            double ox = o.x - n.ax, oz = o.z - n.az;
+            double a = ox * n.dx + oz * n.dz, s = ox * n.dz - oz * n.dx;
+            if (a < box - 1 || a > need || Math.abs(s) > 1.8) continue;
+            if (Math.abs(o.speed) < 0.1) return false;
+        }
+        return true;
     }
 
     /** A car coming the other way on our left within the next 30 blocks, or one standing in the gap we'd use. */
@@ -463,8 +558,57 @@ final class Traffic {
 
     private void release(Car c, Driver d) {
         if (d.holding == null) return;
-        Map<Integer, String> held = junctions.get(c.world);
-        if (held != null && c.id.equals(held.get(d.holding))) held.remove(d.holding);
+        var held = junctions.get(c.world);
+        var in = held == null ? null : held.get(d.holding);
+        if (in != null) in.remove(c.id);
         d.holding = null;
+    }
+
+    /** For the stuck log: where the car a driver is waiting behind is, and what it is doing. */
+    private String describe(String why) {
+        if (why == null || !why.startsWith("behind car ")) return "";
+        Car o = plugin.cars.cars.get(why.substring(11).trim());
+        if (o == null) return " (gone)";
+        Driver od = drivers.get(o.id);
+        return " (that car at " + String.format("%.1f %.1f yaw %.0f", o.x, o.z, o.yaw) + ", " + Math.round(Math.abs(o.speed) * 72) + " km/h, "
+                + (od == null ? "no driver" : "lane " + od.lane.from.id + ">" + od.lane.to.id + ", holding " + od.holding + ", " + od.why) + ")";
+    }
+
+    /** Points every 0.75 blocks along a car's way through a junction: in along one lane, out along the next. */
+    static double[][] junctionPath(Roads.Lane in, Roads.Lane out, double box) {
+        double[][] corners = {
+                {in.bx - in.dx * (box + 1), in.bz - in.dz * (box + 1)}, {in.bx, in.bz},
+                {out.ax, out.az}, {out.ax + out.dx * (box + 1), out.az + out.dz * (box + 1)}};
+        java.util.List<double[]> pts = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            double[] p = corners[i], q = corners[i + 1];
+            int n = Math.max(1, (int) Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.75));
+            for (int k = 0; k < n; k++) pts.add(new double[]{p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n});
+        }
+        pts.add(corners[3]);
+        return pts.toArray(new double[0][]);
+    }
+
+    /**
+     * Two ways through a junction that can't be driven at the same time. Only two cars going straight on from
+     * opposite sides share a junction (their lanes stay apart); turning cars cut the corner, so they go alone.
+     */
+    static boolean crosses(double[][] a, double[][] b) {
+        double[] da = dir(a), db = dir(b);
+        boolean straightA = da[0] * da[2] + da[1] * da[3] > 0.95, straightB = db[0] * db[2] + db[1] * db[3] > 0.95;
+        boolean opposite = da[0] * db[0] + da[1] * db[1] < -0.95;
+        if (straightA && straightB && opposite) {
+            for (double[] p : a) for (double[] q : b) if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 2.6) return true;
+            return false;
+        }
+        return true;
+    }
+
+    /** The direction a junction path comes in and the direction it goes out (unit x, z each). */
+    private static double[] dir(double[][] p) {
+        int n = p.length;
+        double ix = p[1][0] - p[0][0], iz = p[1][1] - p[0][1], ox = p[n - 1][0] - p[n - 2][0], oz = p[n - 1][1] - p[n - 2][1];
+        double il = Math.max(1e-6, Math.hypot(ix, iz)), ol = Math.max(1e-6, Math.hypot(ox, oz));
+        return new double[]{ix / il, iz / il, ox / ol, oz / ol};
     }
 }

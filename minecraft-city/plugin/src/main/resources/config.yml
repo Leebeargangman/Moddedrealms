@@ -29,6 +29,11 @@ traffic:
   despawn-distance: 128
   # default road speed in blocks per tick (0.5 is 36 km/h)
   speed: 0.5
+  # half the width of a junction (blocks from its middle point): cars wait outside it and only go in when the road
+  # out has room for them, so nobody stops inside a junction
+  junction-half: 7.5
+  # write a line to the server log for every NPC car taken away as stuck, saying why (for finding traffic problems)
+  log-stuck: false
 
 money:
   # city money new players start with (city money is earned slowly and never mixes with Box money)
