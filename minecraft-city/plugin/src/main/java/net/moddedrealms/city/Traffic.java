@@ -28,6 +28,8 @@ final class Traffic {
         Integer holding; // the junction this driver has claimed
         int waiting, honkCooldown, slowTicks, reverseTicks;
         double reverseSteer;
+        boolean turning; // a three-point turn at a dead end, onto `lane`
+        int leg = 1, legTicks, legs, stuckTicks; // leg: 1 forward, -1 backward
     }
 
     private static final String[] SKINS = {"alex", "ari", "efe", "kai", "makena", "noor", "steve", "sunny", "zuri"};
@@ -156,7 +158,7 @@ final class Traffic {
             return;
         }
         if (g.out == null) g.rebuild();
-        if (d.reverseTicks > 0) { // backing up during a three-point turn
+        if (d.reverseTicks > 0) { // backing up to get round something
             d.reverseTicks--;
             if (c.speed > 0.02) k.brake = 1;
             else {
@@ -170,9 +172,19 @@ final class Traffic {
         double t = d.lane.progress(c.x, c.z);
         double toEnd = Math.hypot(d.lane.bx - c.x, d.lane.bz - c.z);
         if ((t >= 1 || toEnd < 2.0) && d.next != null) {
+            boolean back = d.next.from == d.lane.to && d.next.to == d.lane.from;
             d.lane = d.next;
             d.next = choose(g, d.lane);
             t = d.lane.progress(c.x, c.z);
+            if (back) { // a dead end: turn round onto the other side of the road
+                d.turning = true;
+                d.leg = 1;
+                d.legTicks = d.legs = d.stuckTicks = 0;
+            }
+        }
+        if (d.turning) {
+            turnRound(c, d, w);
+            return;
         } else if (t >= 1 && d.next == null) {
             k.brake = 1;
             return;
@@ -236,7 +248,8 @@ final class Traffic {
             want = Math.min(want, Math.max(0, (gap - 1.2) * 0.06));
         }
         for (Entity e : w.getNearbyEntities(new Location(w, c.x + f[0] * check / 2, c.y + 1, c.z + f[1] * check / 2), check / 2 + 1, 2, check / 2 + 1)) {
-            if (!(e instanceof LivingEntity) || e instanceof Mannequin || e instanceof org.bukkit.entity.ArmorStand) continue;
+            if (!(e instanceof LivingEntity) || e instanceof Mannequin || e instanceof org.bukkit.entity.ArmorStand
+                    || (e instanceof Player pl && pl.getGameMode() == org.bukkit.GameMode.SPECTATOR)) continue;
             if (e.getVehicle() != null) continue;
             double ox = e.getX() - c.x, oz = e.getZ() - c.z;
             double a = ox * f[0] + oz * f[1], s = ox * l[0] + oz * l[1];
@@ -268,6 +281,53 @@ final class Traffic {
         if (diff > 0.01) k.throttle = Math.max(0.15, Math.min(1, diff * 12));
         else if (diff < -0.01) k.brake = Math.max(0.1, Math.min(1, -diff * 10));
         if (want == 0 && v < 0.03) k.brake = 1;
+    }
+
+    /**
+     * A three-point turn onto d.lane, which runs back the way the car came on the other side of the road: forward
+     * with full left lock until the nose reaches the far kerb, back with full right lock until the tail reaches the
+     * near kerb, and again until the car points down the lane. Gives up after eight legs (the car is then removed as
+     * stuck if it can't move on).
+     */
+    private void turnRound(Car c, Driver d, World w) {
+        Car.Controls k = c.controls;
+        Catalog cat = plugin.catalog;
+        Roads.Lane L = d.lane;
+        double[] f = c.forward();
+        double heading = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, f[0] * L.dx + f[1] * L.dz))));
+        if (heading < 30 || d.legs >= 8) {
+            d.turning = false;
+            return;
+        }
+        double hl = c.halfLength(cat);
+        double px = c.x + f[0] * hl * d.leg, pz = c.z + f[1] * hl * d.leg; // the end of the car that leads
+        double right = (px - L.ax) * -L.dz + (pz - L.az) * L.dx; // how far right of the lane it is
+        double along = (px - L.ax) * L.dx + (pz - L.az) * L.dz; // how far down the lane (behind the dead end < 0)
+        double gap = Roads.LANE_OFFSET * 2;
+        boolean atKerb = d.leg > 0 ? (right > 1.4 || along < -2.5) : right < -(gap + 1.4);
+        // someone at the end that leads: wait
+        boolean someone = false;
+        for (Entity e : w.getNearbyEntities(new Location(w, px, c.y + 1, pz), 1.8, 2, 1.8))
+            if (e instanceof LivingEntity && !(e instanceof Mannequin) && !(e instanceof org.bukkit.entity.ArmorStand) && e.getVehicle() == null
+                    && !(e instanceof Player pl && pl.getGameMode() == org.bukkit.GameMode.SPECTATOR)) someone = true;
+        double v = Math.abs(c.speed);
+        d.legTicks++;
+        if (d.legTicks > 8 && v < 0.01) d.stuckTicks++;
+        else d.stuckTicks = 0;
+        if (!someone && (atKerb || d.legTicks > 70 || d.stuckTicks > 10)) {
+            d.leg = -d.leg;
+            d.legTicks = d.stuckTicks = 0;
+            d.legs++;
+        }
+        k.steer = d.leg > 0 ? -1 : 1; // left going forward, right going back
+        boolean wrongWay = d.leg > 0 ? c.speed < -0.01 : c.speed > 0.01;
+        if (someone || wrongWay) {
+            k.brake = 1;
+            d.stuckTicks = 0;
+            return;
+        }
+        k.reverse = d.leg < 0;
+        k.throttle = v < 0.1 ? 0.55 : 0;
     }
 
     /** The point `dist` blocks ahead along the lanes, from progress t on the current lane. */

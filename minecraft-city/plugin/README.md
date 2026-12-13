@@ -75,8 +75,9 @@ road.
 
 NPC cars (driven by mannequins with the default player skins) appear on roads out of sight of players and go when
 nobody is near. They keep to the right, slow for bends, keep a gap to the car in front, take junctions one car at a
-time, stop for people in the road (and honk if they stay), and do a three-point turn at dead ends. Leave room to turn
-at a dead end (about 6 blocks across), or better, join roads into loops. `/traffic` lists them; `/traffic on|off`,
+time, stop for people in the road (and honk if they stay; spectators don't count), and do a three-point turn at dead
+ends. Leave room to turn at a dead end (the full road width with no posts or kerbs), or better, join roads into
+loops; a car that wedges itself anyway is removed once nobody is near. `/traffic` lists them; `/traffic on|off`,
 `/traffic max <n>`, `/traffic spawn [n]` (ignores the max), `/traffic clear`.
 
 ## Tested
@@ -91,10 +92,11 @@ On a local Paper 1.21.11 server with a bot (mineflayer):
 - **Seats:** the bot sat on a seat and stood up again.
 - **Cars:** the bot got in by the driver's door and drove about 33 blocks. It steered, braked, got out beside the car,
   and locked and unlocked it by punching a door.
-- **Traffic:** three NPC cars drove a cross-shaped road for 45 seconds.
+- **Traffic:** three NPC cars drove a cross-shaped road (four dead ends round one junction) for several one-minute runs.
   - They used the junction one at a time and turned onto the other roads.
-  - They did three-point turns at a dead end, stopped for the bot standing in the road, and queued behind each other.
-  - Server memory stayed flat.
+  - They turned round at all four dead ends (one of about ten turns wedged against something at one dead end, and
+    that car was removed). They stopped for the bot standing in the road and queued behind each other.
+  - Server memory stayed flat (about 1.2 GB, run with a 2 GB heap).
 
 Not checked in a real client yet: how the doors, wheels and steering wheel look while moving, and what the sounds
 sound like.

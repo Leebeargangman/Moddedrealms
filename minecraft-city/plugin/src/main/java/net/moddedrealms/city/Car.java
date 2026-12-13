@@ -327,6 +327,12 @@ final class Car {
         if (!hasDriver && !npc) in.brake = 0.4; // the handbrake goes on when you get out
         if (Math.abs(speed) < 0.001 && in.throttle == 0 && vy == 0 && !hasDriver && !npc && steer == 0) return false;
 
+        // throttle the other way to the car's motion brakes it first (it only reverses with reverse selected)
+        if (in.throttle > 0 && (in.reverse ? speed > 0.02 : speed < -0.02)) {
+            in.brake = Math.max(in.brake, 1);
+            in.throttle = 0;
+        }
+
         // gearbox and engine speed
         double v = Math.abs(speed);
         if (in.reverse) gear = 0;
