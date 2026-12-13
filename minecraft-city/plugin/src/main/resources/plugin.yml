@@ -1,0 +1,25 @@
+name: ModdedrealmsCity
+version: '${project.version}'
+main: net.moddedrealms.city.CityPlugin
+api-version: '1.21'
+description: "Realm City: building designs that admins fix once for every building, furniture you can sit on, cars with doors, interiors and engine sounds, roads and NPC traffic."
+author: Moddedrealms
+commands:
+  design:
+    description: Building designs (admins)
+    aliases: [designs]
+  car:
+    description: Your cars
+    aliases: [cars]
+  roads:
+    description: The road network NPC drivers follow (admins)
+    aliases: [road]
+  traffic:
+    description: NPC traffic (admins)
+  city:
+    description: Where you are in Realm City, /city spawn for the plaza
+    aliases: [where]
+permissions:
+  realmcity.admin:
+    description: Edit designs, roads and traffic, give cars
+    default: op

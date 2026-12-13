@@ -6,10 +6,13 @@ component). Textures are drawn by textures.py and saved square, a power of two i
 Output: OUT_DIR/realmcity-<sha1[:10]>.zip; prints the path and the sha1.
 Run: python3 build_pack.py [OUT_DIR]   (default: ./hosted)
 """
-import hashlib, io, json, os, sys, zipfile
+import hashlib, io, json, os, sys, tempfile, zipfile
+import numpy as np
 from PIL import Image
 from textures import TEX, FIT
 from models import MODELS
+import catalog
+import sounds
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -21,13 +24,37 @@ def square(im):
     return im if im.size == (n, n) else im.resize((n, n), Image.LANCZOS if min(im.size) > 16 else Image.NEAREST)
 
 
+SUBTITLES = {"engine": "Car engine", "start": "Car starts", "stop": "Car engine stops", "door_open": "Car door opens",
+             "door_close": "Car door shuts", "horn": "Car horn", "skid": "Tyres squeal", "crash": "Car crashes", "lock": "Car locks"}
+
+
+def icon_display(m):
+    """How a model looks as an item (menus, hand): shrunk to fit a slot. Item displays use 'none', left alone."""
+    lo = [min(b.frm[i] for b in m.boxes) for i in range(3)]
+    hi = [max(b.to[i] for b in m.boxes) for i in range(3)]
+    size = max(hi[i] - lo[i] for i in range(3))
+    k = min(1.0, 16 / max(size, 1))
+    centre = np.array([(lo[i] + hi[i]) / 2 - 8 for i in range(3)])
+    sc = 0.625 * k
+    rx, ry = np.radians(30), np.radians(225)  # Minecraft applies translation, then rotation (x, then y), then scale
+    Rx = np.array([[1, 0, 0], [0, np.cos(rx), -np.sin(rx)], [0, np.sin(rx), np.cos(rx)]])
+    Ry = np.array([[np.cos(ry), 0, np.sin(ry)], [0, 1, 0], [-np.sin(ry), 0, np.cos(ry)]])
+    t = [round(float(v), 3) for v in np.clip(-(Rx @ Ry @ (centre * sc)), -80, 80)]
+    gui = {"rotation": [30, 225, 0], "translation": t, "scale": [round(sc, 3)] * 3}
+    hand = {"rotation": [0, 45, 0], "translation": [0, 2, 0], "scale": [round(0.4 * k, 3)] * 3}
+    return {"gui": gui, "ground": {"scale": [round(0.25 * k, 3)] * 3}, "fixed": {"scale": [round(0.5 * k, 3)] * 3},
+            "thirdperson_righthand": hand, "firstperson_righthand": hand, "head": {"scale": [round(0.6 * k, 3)] * 3}}
+
+
 def build(out_dir):
     files = {"pack.mcmeta": json.dumps({"pack": {
-        "description": [{"text": "Realm City", "color": "#F08A5D"}, {"text": " - test set", "color": "gray"}],
+        "description": [{"text": "Realm City", "color": "#F08A5D"}, {"text": " - models, furniture, cars", "color": "gray"}],
         "min_format": 75, "max_format": 99}}, indent=1).encode()}
     used = set()
     for name, m in MODELS.items():
-        files[f"assets/realmcity/models/item/{name}.json"] = json.dumps(m.json(FIT), indent=1).encode()
+        j = m.json(FIT)
+        j["display"] = icon_display(m)
+        files[f"assets/realmcity/models/item/{name}.json"] = json.dumps(j, indent=1).encode()
         files[f"assets/realmcity/items/{name}.json"] = json.dumps(
             {"model": {"type": "minecraft:model", "model": f"realmcity:item/{name}"}}, indent=1).encode()
         used.update(t for t in m.textures() if ":" not in t)
@@ -37,6 +64,15 @@ def build(out_dir):
         buf = io.BytesIO()
         square(TEX[t]().convert("RGBA")).save(buf, "PNG", optimize=True)
         files[f"assets/realmcity/textures/block/{t}.png"] = buf.getvalue()
+    # car sounds (made by sounds.py) and their subtitles
+    with tempfile.TemporaryDirectory() as tmp:
+        entries = sounds.write(tmp)
+        for f in sorted(os.listdir(tmp)):
+            files[f"assets/realmcity/sounds/car/{f}"] = open(os.path.join(tmp, f), "rb").read()
+    files["assets/realmcity/sounds.json"] = json.dumps(entries, indent=1).encode()
+    files["assets/realmcity/lang/en_us.json"] = json.dumps({e["subtitle"]: SUBTITLES.get(k.split(".")[1].rstrip("0123456789"), k)
+                                                             for k, e in entries.items()}, indent=1).encode()
+    catalog.write(catalog.PLUGIN_RES)  # the plugin's copy of the model list and car layout
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for name in sorted(files):

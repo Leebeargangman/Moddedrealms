@@ -1,0 +1,168 @@
+# ModdedrealmsCity
+
+The Realm City server plugin (Paper 1.21.11): building designs that admins fix once for every building, furniture
+you can sit on, cars with opening doors, interiors and engine sounds, and NPC traffic on a road network admins draw.
+It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); set its URL in `config.yml` to send it
+to players.
+
+```bash
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.2.0.jar
+```
+
+## Designs (admins)
+
+Every auto-generated or NPC-built building is a copy of a **design**. When one looks wrong, fix the design once and
+every building of it follows, the ones already built and the ones still to come.
+
+1. Stand in any building of the design and type `/design edit`. If the owner changed blocks by hand, the building
+   shows the pure design while you edit; their blocks come back afterwards.
+2. Fix it with normal blocks. `/design furniture` opens the furniture menu (or `/design furniture <model>`); right-click
+   a floor and the piece faces you, right-click a wall and its back goes against the wall. The **Furniture tool**
+   (`/design tool`) turns a piece 45° (right-click, sneak for the other way) and picks it up (left-click);
+   `/design nudge x y z` moves the last piece you touched by fractions of a block.
+3. `/design save <what you fixed>` writes the next version and rebuilds every other building of the design: the
+   loaded ones straight away (a few thousand blocks a tick), the rest when their chunks next load. `/design cancel`
+   puts the building back as it was.
+
+Owners keep their own changes: a block an owner places or breaks in their own building is theirs, and design updates
+skip it. Blocks that change by themselves (grass under a floor turning to dirt, leaves, crops, snowy grass) are left
+alone too. Every version is kept: `/design history <id>`, `/design rollback <id> <version>` (saved as a new version).
+
+| Command | What it does |
+| --- | --- |
+| `/design wand`, then left/right-click two corners, `/design create <id> <name>` | A new design from a box of the world. Realm City item displays inside it become its furniture. The box becomes its first building. |
+| `/design place <id> [turns 0-3]` | A new building of the design in front of you (what the NPC builders will call) |
+| `/design info`, `/design check` | The building you are in: design, version, owner, hand edits; `check` counts blocks that differ from the design |
+| `/design owner <player\|npc>`, `/design landmark` | Who owns the building; landmarks are never demolished |
+| `/design apply <id>` | Rebuilds every building of a design to its current version |
+| `/design remove`, `/design demolish` | Unlinks the building from its design (blocks stay) / clears it |
+
+Data: `plugins/ModdedrealmsCity/designs/<id>/design.json` (name, current version, history) and `v<n>.json` (blocks
+as a palette plus furniture), `buildings.json` (every building: design, version, corner, turn, owner, hand edits).
+
+## The streets (`/city`)
+
+The plugin carries the city's street plan (`src/main/resources/city/plan.json`, made by `../../city-map/streets.py`
+from the same terrain function as the map): a 64-block grid of streets over the flat downtown, with bridges where
+they cross the river and none into the sea, seven districts (Downtown, The Docks, Old Town, Neon Beach, Ironworks,
+Palm Heights, Vista Hills) and 560 building lots, each with a type that suits its district.
+
+`/city build confirm` (admins, or the console) lays it out in the world it is run in, a few chunks at a time
+(about 20 seconds): grey roads with a dashed centre line and zebra crossings, pavements with a kerb, bridges with
+railings and pillars, embankments over dips, lamp posts, a street-name sign at every junction, and City Plaza with a
+fountain. Then it writes the NPC road network (replacing that world's road points), the lots and the world spawn.
+Running it again rebuilds the streets and keeps buildings already on lots. `/design generate [type] [n]` then fills
+the empty lots nearest the plaza first; lots whose type has no ready design yet are passed over (and listed).
+
+Everyone in the city's world sees a bar at the top of the screen: the district, the street, and an arrow with the
+distance to the plaza. `/city` (or `/where`) says the same in chat with coordinates; `/city spawn` goes to the plaza;
+`/city status` (admins) shows what is built.
+
+Deploy scripts can write console commands into `plugins/ModdedrealmsCity/console.in`; they run within a second.
+
+## What's inside, building types and filling the city (admins)
+
+Staff build something, save it as a design, and set what it is (`/design type restaurant`). The plugin then maps
+out what is in it: the **rooms** (spaces closed in by walls, windows, doors and a roof), what each room has (seats,
+tables, a cooker, a fridge, a toilet, a bed, shelves, lights...), the doors to the outside and which side the front
+door is on. It names each room (kitchen, bathroom, bedroom, dining room, living room, office, shop floor, bar, store
+room) and checks the building has what its type needs: a restaurant needs 4 tables, 8 seats, a kitchen with a
+cooker, a fridge and a sink, and a toilet, for example. It tells you after every `/design create` and `/design save`,
+so you see straight away what is missing.
+
+Only designs that pass are used to fill the city. Mark out empty **lots** with the wand and `/design lot add [type]`
+(stand facing the street when you type it), then `/design generate` puts a ready design of the right type on every
+empty lot, turned so its front door faces the street and against the pavement. Each is an ordinary building of its
+design, so when staff improve a design later, every generated copy follows.
+
+| Command | What it does |
+| --- | --- |
+| `/design survey [id]` | The rooms, what is in each, and the type check (the building you stand in, or a design by id) |
+| `/design type <type>`, `/design type <id> <type\|none>` | Sets what a design is |
+| `/design types`, `/design types reload` | The types, what each needs and how many designs are ready; read `types.yml` again |
+| `/design lot add [type]`, `/design lot remove`, `/design lots` | Mark, remove or list empty lots |
+| `/design generate [type] [how many]` | Fills empty lots with ready designs (a lot's own type, or the one given) |
+
+`types.yml` in the plugin folder says what counts as what (furniture models, and blocks such as `block:*_bed` or
+`block:barrel`), how rooms are named and what each type needs. Types so far: restaurant, café, bar, shop, home, block
+of flats, office, hotel.
+
+**Starter designs.** The plugin comes with four furnished buildings to start from, put into the designs folder the
+first time it runs: a corner café, a family restaurant (dining room, kitchen, toilet), a corner shop and a small home
+(living room, kitchen, bathroom, bedroom). All face north and pass their type. They are made by
+`../models/designs.py`; staff place one (`/design place <id>`), adjust it with `/design edit`, and save.
+
+Data: `types.yml`, `lots.json`.
+
+## Furniture and seats
+
+Furniture is an item display showing a `realmcity:<model>` item model. Sofas, armchairs, chairs, stools, the office
+chair, benches and the bus shelter have a click box per seat: right-click to sit, sneak to stand up.
+
+## Cars
+
+`/car give <player> [colour] [engine]` or `/car spawn [colour] [engine]` (admins); colours: black, blue, green, red,
+silver, white, yellow; engines (`/car engines`): `i4` 1.6 four-cylinder (the default), `i3` 1.0 three-cylinder,
+`v8` 5.0 V8, `diesel` 2.0 diesel, `flat6` 3.0 flat-six. Each engine has its own sound and drives differently
+(idle, red line, pull and top speed); the speed shows it. A car is a body with a cabin and seats inside, four doors on hinges, four wheels that spin and steer and a
+steering wheel that turns, all display entities moved together every tick.
+
+- Right-click a door: it opens, you sit in that seat, it shuts. The driver's door starts the engine.
+- W/S drive and brake (S again to reverse), A/D steer, space is the handbrake, Ctrl the horn, sneak to get out
+  (the door opens and you step out beside it).
+- Owners punch a door to lock or unlock (`/car lock` too). Locked cars only open for their owner.
+- `/car list`, `/car call` (brings your car to you).
+- `/car park <colour> <x> <y> <z> <yaw> [engine] [world]` (admins, works from the console): an unowned, unlocked car anyone
+  can drive, for parked cars along streets. Park at the kerb, clear of the NPC lanes (1.7 blocks either side of the
+  road line), or NPC cars will queue behind it.
+
+The driving model: an automatic five-speed gearbox (rpm from wheel speed and gear, clutch slip pulling away, up-shifts
+near the red line under power and early when cruising), less steering lock at speed, bumps up kerbs and slabs, stops
+at walls with a crash, knocks people out of the way (`cars.hit-damage`). Engine sound: nine recorded-in-code rpm bands,
+on and off the throttle; the plugin plays the nearest band pitched to the exact rpm and overlaps short pieces so it
+never stops. Each piece holds a whole number of engine cycles so pieces join cleanly, and the harmonics' phases
+are chosen so the engine hums instead of puffing. NPC cars play their engines quieter. Starting, stopping, doors, horn, tyre squeal, crashes and the lock chirp have their own sounds.
+
+Player cars are saved in `cars.json` and stay parked where they were left; they are drawn only while a player is near.
+
+## Roads and NPC traffic (admins)
+
+NPC drivers follow a road network: `/roads tool`, then right-click along the middle of each road. Points join as you
+go; right-click an existing point to join it or carry on from it, sneak-right-click to pick one without joining,
+left-click to delete. Points where three or more roads meet are junctions. While holding the tool you see the network
+(green two-way, orange one-way). `/roads oneway` and `/roads speed <km/h>` change the last link; `/roads stop` ends a
+road.
+
+NPC cars (driven by mannequins with the default player skins) appear on roads out of sight of players and go when
+nobody is near. They keep to the right, slow for bends, keep a gap to the car in front, take junctions one car at a
+time, stop for people in the road (and honk if they stay; spectators don't count), drive round parked cars (once
+nothing is coming the other way), and do a three-point turn at dead ends (early, if a parked car blocks the end).
+NPC cars get a mix of engines, mostly everyday ones. `/traffic` says why any car is stopped (a junction, the car in
+front, someone in the road, turning round, or what it is touching). Leave room to turn at a dead end (the full road width with no posts or kerbs), or better, join roads into
+loops; a car that wedges itself anyway is removed after 30 s once nobody is near, or after 90 s regardless. `/traffic` lists them; `/traffic on|off`,
+`/traffic max <n>`, `/traffic spawn [n]` (ignores the max), `/traffic clear`.
+
+## Tested
+
+On a local Paper 1.21.11 server with a bot (mineflayer):
+
+- **Designs:** a 18 x 18 x 18 test building with 49 pieces of furniture became a design. Two copies were placed,
+  turned 90° and 180°.
+  - An admin edit (a glass window and an armchair) rebuilt both copies: 0 blocks differed and each had 50 of 50
+    pieces of furniture.
+  - The owner's hand-placed block survived the update and a rollback.
+- **Survey and generating:** all four starter designs passed their type with the right rooms (the restaurant: a
+  dining room with 4 tables and 8 seats, a kitchen, a toilet). Five lots (four with the street to the north, one to
+  the east) were each filled with a design of their type. Every front door was on the street side, the east one
+  included, and `/design check` found 0 blocks different and all furniture in every building.
+- **Seats:** the bot sat on a seat and stood up again.
+- **Cars:** the bot got in by the driver's door and drove about 33 blocks. It steered, braked, got out beside the car,
+  and locked and unlocked it by punching a door.
+- **Traffic:** three NPC cars drove a cross-shaped road (four dead ends round one junction) for several one-minute runs.
+  - They used the junction one at a time and turned onto the other roads.
+  - They turned round at all four dead ends (one of about ten turns wedged against something at one dead end, and
+    that car was removed). They stopped for the bot standing in the road and queued behind each other.
+  - Server memory stayed flat (about 1.2 GB, run with a 2 GB heap).
+
+Not checked in a real client yet: how the doors, wheels and steering wheel look while moving, and what the sounds
+sound like.

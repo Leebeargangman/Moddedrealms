@@ -157,16 +157,7 @@ put(9, 2, 8, "minecraft:birch_door[facing=east,half=upper,hinge=right]")
 F = 1.0
 seats = []  # (x, y, z, yaw, seat height in blocks)
 
-# model name -> seat spots in model units (x, z) and the seat height in model units
-SEAT_SPOTS = {
-    "sofa": ([(-2.67, 8.5), (8, 8.5), (18.67, 8.5)], 9.5),
-    "armchair": ([(8, 8)], 9.5),
-    "chair": ([(8, 8)], 8.8),
-    "bar_stool": ([(8, 8)], 17.5),
-    "office_chair": ([(8, 8)], 8.5),
-    "bench": ([(0, 8), (16, 8)], 8.0),
-    "bus_shelter": ([(4.5, 2.5)], 5.6),
-}
+from catalog import SEAT_SPOTS  # model name -> seat spots in model units (x, z) and the seat height
 
 
 def seat(model, x, y, z, yaw=0.0):
@@ -313,22 +304,22 @@ SPAWN = (16.5, 1.5, 35.5)
 # ------------------------------------------------------------------------------------------------ output
 
 def world_displays():
-    """Every display entity: (item model, world x, y, z, yaw, scale). Cars get their four wheels."""
-    from models import MODELS, WHEELS
+    """Every display entity: (item model, world x, y, z, yaw, scale, centred). A car is its body, doors, wheels and
+    steering wheel (the plugin moves them; here they are parked)."""
+    from models import MODELS, car_parts
     out = []
     ox, oy, oz = ORIGIN
     for name, x, y, z, yaw in displays:
         m = MODELS[name]
         s = m.scale
-        wx, wy, wz = ox + x, oy + y - m.base / 16 * s, oz + z
-        out.append((name, wx, wy, wz, yaw, s))
-        if name.startswith("car_saloon"):
-            w = MODELS["car_wheel"]
+        if name.startswith("car_saloon_"):
             a = math.radians(yaw)
-            for px, py, pz in WHEELS:
+            for part, (px, py, pz), extra in car_parts(name[len("car_saloon_"):]):
                 lx, lz = (px - 8) / 16 * s, (pz - 8) / 16 * s
                 dx, dz = lx * math.cos(a) - lz * math.sin(a), lx * math.sin(a) + lz * math.cos(a)
-                out.append(("car_wheel", wx + dx, oy + y + py / 16 * s - 8 / 16 * s, wz + dz, yaw, s))
+                out.append((part, ox + x + dx, oy + y + py / 16 * s, oz + z + dz, yaw + extra, s))
+            continue
+        out.append((name, ox + x, oy + y - m.base / 16 * s, oz + z, yaw, s))
     return out
 
 

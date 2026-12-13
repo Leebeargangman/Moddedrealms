@@ -1,0 +1,16 @@
+{
+  "id": "corner_cafe",
+  "name": "Corner caf\u00e9",
+  "type": "cafe",
+  "current": 1,
+  "landmark": false,
+  "history": [
+    {
+      "number": 1,
+      "basedOn": 0,
+      "author": "Claude",
+      "note": "Starter design (cafe)",
+      "time": 1797120000000
+    }
+  ]
+}

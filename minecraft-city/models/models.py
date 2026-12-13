@@ -21,57 +21,160 @@ def tilt(axis, deg, origin):
 
 
 # ------------------------------------------------------------------------------------------------ car
-# A four-door saloon shown at scale 1.5: 48 units long (4.5 blocks), 20 wide, 15.6 high. The wheels are their own
-# model so they can turn and steer; WHEELS lists where they sit (car-model units: x, y of the axle, z).
+# A four-door saloon shown at scale 1.5: 48 units long (4.5 blocks), 19 wide, 19 high. It is several models so a
+# plugin can move the parts: the body (with the cabin, seats and dashboard inside), four doors that swing on their
+# hinges, four wheels that spin and steer, and a steering wheel that turns. CAR lists where every part sits, in
+# car-model units; the plugin reads it from furniture.json (catalog.py).
+#
+# Layout (car-model units, +z is the front, +x is the car's left): bumpers z -16 and 32, boot z -15..-10, rear door
+# z -2..7, front door z 7..19, bonnet z 19..31. Floor top y 4, waist y 9.5, roof y 18.3..19. Left-hand drive: the
+# driver sits on the left (+x), cars keep to the right.
 
 CAR_SCALE = 1.5
 WHEEL_R = 3.6
 WHEELS = [(0.2, WHEEL_R, -5.5), (15.8, WHEEL_R, -5.5), (0.2, WHEEL_R, 22.5), (15.8, WHEEL_R, 22.5)]
+SILL, FLOOR, WAIST, ROOF_IN, ROOF = 2.5, 4.0, 9.5, 18.3, 19.0
+WS = (19.0, 15.5)   # windscreen: bottom z, top z
+RW = (-10.0, -5.0)  # rear window: bottom z, top z
+SEAT_TOP = 5.8
+CAR = {
+    "scale": CAR_SCALE,
+    "wheels": [list(w) for w in WHEELS],          # wheel centres; the first two are the rear wheels
+    "wheel_radius": WHEEL_R,
+    # door model, hinge (x, z) in car units, side (+1 left, -1 right), the seat it leads to
+    "doors": [
+        {"model": "car_door_fl", "hinge": [17.5, 19.0], "side": 1, "seat": 0, "length": 12.0},
+        {"model": "car_door_fr", "hinge": [-1.5, 19.0], "side": -1, "seat": 1, "length": 12.0},
+        {"model": "car_door_rl", "hinge": [17.5, 7.0], "side": 1, "seat": 2, "length": 9.0},
+        {"model": "car_door_rr", "hinge": [-1.5, 7.0], "side": -1, "seat": 3, "length": 9.0},
+    ],
+    # seat tops (x, y, z): driver, front passenger, rear left, rear right
+    "seats": [[12.0, SEAT_TOP, 9.4], [4.0, SEAT_TOP, 9.4], [12.0, SEAT_TOP, -1.4], [4.0, SEAT_TOP, -1.4]],
+    "steering": {"model": "car_steering", "centre": [12.0, 11.9, 15.0], "tilt": 24.0},
+    "exhaust": [12.5, 3.0, -16.2],
+    "length": 48.0, "width": 19.0, "height": ROOF,
+}
+
+
+def wall_steps(m, x0, x1, z0, z1, ylow, ytop0, ytop1, tex, n=8):
+    """A side panel whose top slopes from ytop0 at z0 to ytop1 at z1, as n steps (fills beside a sloped window)."""
+    for i in range(n):
+        za, zb = z0 + (z1 - z0) * i / n, z0 + (z1 - z0) * (i + 1) / n
+        yt = ytop0 + (ytop1 - ytop0) * (i + 0.5) / n
+        m.box((x0, ylow, min(za, zb)), (x1, yt, max(za, zb)), tex)
 
 
 def car(colour):
-    m = model(f"car_saloon_{colour}", CAR_SCALE, about=f"Four-door saloon, {colour}")
+    m = model(f"car_saloon_{colour}", CAR_SCALE, about=f"Four-door saloon, {colour}: body, cabin and interior")
     paint = f"car_paint_{colour}"
-    # lower body: the side texture draws arches where the wheels are
-    m.box((-1.5, 2.5, -15), (17.5, 9.5, 31), {"east": f"car_side_{colour}", "west": f"car_side_{colour}",
-                                                 "south": f"car_front_{colour}", "north": f"car_rear_{colour}",
-                                                 "up": paint, "down": "car_trim"})
-    # bonnet and boot lids sit a touch higher at the centre
-    m.box((0.5, 9.5, 19), (15.5, 9.9, 30.5), {"up": paint, "south": paint, "east": paint, "west": paint})
-    m.box((0.5, 9.5, -14.5), (15.5, 9.9, -11), {"up": paint, "north": paint, "east": paint, "west": paint})
-    # cabin and roof
-    m.box((-0.5, 9.5, -8), (16.5, 15, 13), {"east": f"car_cabin_{colour}", "west": f"car_cabin_{colour}", "up": paint})
-    m.box((-0.2, 15, -7.4), (16.2, 15.6, 12.4), paint)
-    # windscreen and rear window: plates tilted from the bonnet / boot up to the roof, deep enough to close the sides
-    ws_len = math.hypot(19 - 13, 15.6 - 9.5)
-    ang = math.degrees(math.atan2(19 - 13, 15.6 - 9.5))
-    m.box((-0.5, 9.5, 12), (16.5, 9.5 + ws_len, 19), {"south": "car_windscreen", "east": "car_glass", "west": "car_glass"},
-          rot=tilt("x", -ang, (8, 9.5, 19)))
-    rw_len = math.hypot(12.5 - 8, 15.6 - 9.5)
-    ang = math.degrees(math.atan2(12.5 - 8, 15.6 - 9.5))
-    m.box((-0.5, 9.5, -12.5), (16.5, 9.5 + rw_len, -6), {"north": "car_windscreen", "east": "car_glass", "west": "car_glass"},
-          rot=tilt("x", ang, (8, 9.5, -12.5)))
-    # bumpers, lights, mirrors, door sills
+    mirror = [16, 0, 0, 16]  # the right side uses the left side's texture mirrored
+    # bonnet block and boot block (full width), sides drawn with the wheel arches cut out
+    m.box((-1.5, SILL, 19), (17.5, WAIST, 31), {"east": f"car_fender_{colour}", "west": f"car_fender_{colour}",
+                                                "south": f"car_front_{colour}", "up": paint, "down": "car_trim",
+                                                "north": "car_interior"}, uv={"west": mirror})
+    m.box((0, SILL, -15), (16, WAIST, -10), {"north": f"car_rear_{colour}", "up": paint, "down": "car_trim",
+                                             "south": "car_interior"})
+    for x0, x1, face in ((16, 17.5, "east"), (-1.5, 0, "west")):  # rear quarter panels, boot to rear door
+        m.box((x0, SILL, -15), (x1, WAIST, -2), {face: f"car_quarter_{colour}", "up": paint, "down": "car_trim",
+                                                 "north": paint, "south": paint,
+                                                 ("west" if face == "east" else "east"): "car_interior"},
+              uv={"west": mirror} if face == "west" else None)
+    # wheel wells: dark faces behind each wheel so the arches don't show the inside of the body
+    for wx, _, wz in WHEELS:
+        x = 14.4 if wx > 8 else 1.5
+        m.box((x, SILL, wz - 4), (x + 0.1, WAIST - 1, wz + 4), {"east" if wx > 8 else "west": "car_trim"})
+    # sills under the doors, floor, firewall
+    m.box((-1.5, SILL, -2), (17.5, FLOOR - 0.5, 19), {"*": "car_trim", "up": "car_interior"})
+    m.box((0, FLOOR - 0.5, -10), (16, FLOOR, 19), {"up": "car_carpet"})
+    # bonnet and boot lids sit a touch higher at the centre; rounded nose and tail
+    m.box((0.5, WAIST, 19.5), (15.5, WAIST + 0.4, 30.5), {"up": paint, "south": paint, "east": paint, "west": paint})
+    m.box((0.5, WAIST, -14.5), (15.5, WAIST + 0.4, -10.5), {"up": paint, "north": paint, "east": paint, "west": paint})
+    m.box((-1.5, 8.6, 29.6), (17.5, 10.0, 31.0), paint, rot=tilt("x", 45, (8, 9.3, 30.3)))
+    m.box((-1.5, 8.6, -15), (17.5, 10.0, -13.6), paint, rot=tilt("x", 45, (8, 9.3, -14.3)))
+    # windscreen and rear window: thin glass plates tilted from the waist up to the roof
+    zb, zt = WS
+    ln = math.hypot(zb - zt, ROOF_IN - WAIST)
+    m.box((-0.5, WAIST, zb - 0.3), (16.5, WAIST + ln, zb), {"south": "car_windscreen", "north": "car_glass_in"},
+          rot=tilt("x", -math.degrees(math.atan2(zb - zt, ROOF_IN - WAIST)), (8, WAIST, zb)))
+    zb, zt = RW
+    ln = math.hypot(zt - zb, ROOF_IN - WAIST)
+    m.box((-0.5, WAIST, zb), (16.5, WAIST + ln, zb + 0.3), {"north": "car_windscreen", "south": "car_glass_in"},
+          rot=tilt("x", math.degrees(math.atan2(zt - zb, ROOF_IN - WAIST)), (8, WAIST, zb)))
+    # C pillars: solid from the rear window to the rear door, stepped under the sloping rear window
+    for x0, x1 in ((15.4, 16.5), (-0.5, 0.6)):
+        m.box((x0, WAIST, -5), (x1, ROOF_IN, -2), {"*": paint, "down": "car_interior"})
+        wall_steps(m, x0, x1, RW[0], RW[1], WAIST, WAIST, ROOF_IN, paint)
+    # roof with a headliner inside
+    m.box((-0.5, ROOF_IN, RW[1] - 0.3), (16.5, ROOF, WS[1] + 0.3), {"*": paint, "down": "car_headliner"})
+    # B pillars (dark), between the doors
+    for x0, x1 in ((15.4, 16.0), (0.0, 0.6)):
+        m.box((x0, WAIST, 6.6), (x1, ROOF_IN, 7.4), "car_trim")
+    # bumpers, lights, mirrors
     m.box((-1.3, 2.2, 31), (17.3, 5.6, 32), {"*": paint, "down": "car_trim", "south": f"car_front_{colour}"},
           uv={"south": [0, 11, 16, 16]})
     m.box((-1.3, 2.2, -16), (17.3, 5.6, -15), {"*": paint, "down": "car_trim", "north": f"car_rear_{colour}"},
           uv={"north": [0, 11, 16, 16]})
     m.box((-1.3, 2.4, 31.4), (17.3, 2.9, 32), "car_trim")
-    # rounded edge where the bonnet meets the nose, and over the boot
-    m.box((-1.5, 8.6, 29.6), (17.5, 10.0, 31.0), paint, rot=tilt("x", 45, (8, 9.3, 30.3)))
-    m.box((-1.5, 8.6, -15), (17.5, 10.0, -13.6), paint, rot=tilt("x", 45, (8, 9.3, -14.3)))
     m.box((0.2, 6.9, 31), (4.6, 8.7, 31.4), {"south": "car_headlight", "east": "car_chrome", "west": "car_chrome", "up": "car_chrome"}, emit=11)
     m.box((11.4, 6.9, 31), (15.8, 8.7, 31.4), {"south": "car_headlight", "east": "car_chrome", "west": "car_chrome", "up": "car_chrome"}, emit=11)
     m.box((-1.2, 6.7, -15.4), (4.0, 8.5, -15), {"north": "car_taillight", "east": "car_trim", "west": "car_trim"}, emit=9)
     m.box((12.0, 6.7, -15.4), (17.2, 8.5, -15), {"north": "car_taillight", "east": "car_trim", "west": "car_trim"}, emit=9)
-    m.box((-2.2, 10.2, 14.5), (-0.5, 11.6, 16.2), paint)
-    m.box((16.5, 10.2, 14.5), (18.2, 11.6, 16.2), paint)
     m.box((4, 9.5, 31), (12, 9.8, 31.3), "car_chrome")  # bonnet edge
+    m.box((-2.6, 10.6, 17.2), (-0.5, 12.0, 18.6), paint)  # mirrors on the A pillars
+    m.box((16.5, 10.6, 17.2), (18.6, 12.0, 18.6), paint)
+    # ---- inside: dashboard, instruments, console, seats, parcel shelf
+    m.box((0, 7.6, 16.2), (16, 10.8, 19), {"*": "car_dash", "up": "car_dash_top"})
+    m.box((9.0, 10.8, 17.0), (15.0, 11.6, 18.4), {"*": "car_dash", "south": "car_dash", "north": "car_dials"}, emit=6)
+    m.box((6.6, 6.8, 16.0), (9.4, 10.2, 16.3), {"north": "car_radio"}, emit=5)
+    m.box((6.8, FLOOR, 4.0), (9.2, 6.6, 16.2), {"*": "car_dash", "up": "car_interior"})  # centre console
+    for cx in (12.0, 4.0):  # front bucket seats
+        m.box((cx - 3.2, FLOOR, 6.4), (cx + 3.2, SEAT_TOP, 12.6), {"*": "car_seat", "up": "car_seat_top"})
+        m.box((cx - 3.2, SEAT_TOP, 5.0), (cx + 3.2, 15.2, 6.6), {"*": "car_seat", "south": "car_seat_top"},
+              rot=tilt("x", -10, (8, SEAT_TOP, 5.8)))
+        m.box((cx - 1.9, 15.0, 4.4), (cx + 1.9, 17.0, 5.8), "car_seat", rot=tilt("x", -10, (8, SEAT_TOP, 5.8)))
+    m.box((0.6, FLOOR, -4.4), (15.4, SEAT_TOP, 1.8), {"*": "car_seat", "up": "car_seat_top"})  # rear bench
+    m.box((0.6, SEAT_TOP, -6.2), (15.4, 14.6, -4.6), {"*": "car_seat", "south": "car_seat_top"},
+          rot=tilt("x", -12, (8, SEAT_TOP, -5.4)))
+    m.box((0.6, FLOOR, -10), (15.4, WAIST, -6.2), {"*": "car_interior"})  # behind the rear seat
+    m.box((0.6, WAIST, -10), (15.4, WAIST + 0.3, -6.0), {"up": "car_interior"})  # parcel shelf
     return m
 
 
-for _c in ("blue", "red", "white"):
+def door(name, colour, length, front, mirror_side):
+    """One door, drawn for the car's left side with its hinge (front outer corner) at (8, y, 8); the right-hand
+    doors are the same door mirrored. Glass above the waist, the A pillar is part of the front doors."""
+    m = model(f"{name}_{colour}", CAR_SCALE, about=f"Car door ({name[-2:]}), {colour}")
+    paint = f"car_paint_{colour}"
+    skin = f"car_door{'f' if front else 'r'}_{colour}"
+
+    def X(x0, x1):  # left door: outer face at x 8, inner at lower x; right door mirrored
+        return (x0, x1) if not mirror_side else (16 - x1, 16 - x0)
+
+    out, inn = ("east", "west") if not mirror_side else ("west", "east")
+    z0 = 8 - length
+    a, b = X(6.5, 8.0)
+    m.box((a, SILL + 1, z0), (b, WAIST, 8), {out: skin, inn: "car_door_inner", "up": paint, "north": paint,
+                                             "south": paint, "down": "car_trim"},
+          uv={out: [16, 0, 0, 16]} if mirror_side else None)
+    a, b = X(6.6, 7.0)
+    glass_end = 8 - (WS[0] - WS[1]) if front else 8
+    m.box((a, WAIST, z0), (b, ROOF_IN, glass_end), {out: "car_side_glass", inn: "car_glass_in"},
+          uv={out: [16, 0, 0, 16]} if mirror_side else None)
+    m.box((a, ROOF_IN - 0.4, z0), (b, ROOF_IN, glass_end), "car_trim")  # window frame top
+    if front:  # A pillar, stepped beside the sloping windscreen
+        a, b = X(6.2, 7.0)
+        wall_steps(m, a, b, glass_end, 8, WAIST, ROOF_IN, WAIST, paint)
+        a, b = X(5.9, 6.5)
+        m.box((a, 7.0, z0 + 2), (b, 7.6, z0 + 6), "car_chrome")  # inner handle / armrest
+    return m
+
+
+for _c in ("blue", "red", "white", "black", "silver", "yellow", "green"):
     car(_c)
+    door("car_door_fl", _c, 12.0, True, False)
+    door("car_door_fr", _c, 12.0, True, True)
+    door("car_door_rl", _c, 9.0, False, False)
+    door("car_door_rr", _c, 9.0, False, True)
 
 w = model("car_wheel", CAR_SCALE, base=8 - WHEEL_R, about="Saloon wheel: axle along x, centre at (8, 8, 8)")
 _a = WHEEL_R
@@ -82,6 +185,41 @@ for _ang in (0, 45, -45):
           rot=tilt("x", _ang, (8, 8, 8)) if _ang else None)
 w.box((6.7, 8 - _t, 8 - _a), (9.3, 8 + _t, 8 + _a), {"north": "car_tyre", "south": "car_tyre", "east": "car_tyre_side", "west": "car_tyre_side"})
 w.box((6.62, 8 - _a, 8 - _a), (9.38, 8 + _a, 8 + _a), {"east": "car_wheel", "west": "car_wheel"})
+
+# steering wheel: centre at (8, 8, 8), rim upright facing the driver (-z). The plugin tilts it back by
+# CAR["steering"]["tilt"] degrees and turns it about its column.
+st = model("car_steering", CAR_SCALE, base=8, about="Steering wheel; centre at (8, 8, 8)")
+_R, _w = 2.6, 0.55  # rim radius to the middle of the bar, bar thickness
+_side = 2 * _R * math.tan(math.radians(22.5)) + 0.2
+for _k in range(8):  # an octagon: four straight bars plus four turned 45 degrees
+    _an = math.radians(_k * 45)
+    cx, cy = 8 + _R * math.sin(_an), 8 + _R * math.cos(_an)
+    rot = tilt("z", 45 if _k % 2 else 0, (cx, cy, 8)) if _k % 2 else None
+    if _k % 4 == 0:   # top and bottom bars run along x
+        st.box((cx - _side / 2, cy - _w / 2, 7.65), (cx + _side / 2, cy + _w / 2, 8.35), "car_trim")
+    elif _k % 4 == 2:  # side bars run along y
+        st.box((cx - _w / 2, cy - _side / 2, 7.65), (cx + _w / 2, cy + _side / 2, 8.35), "car_trim")
+    else:  # corner bars
+        st.box((cx - _side / 2, cy - _w / 2, 7.65), (cx + _side / 2, cy + _w / 2, 8.35), "car_trim",
+               rot=tilt("z", -45 if _k in (1, 5) else 45, (cx, cy, 8)))
+st.box((5.6, 7.7, 7.75), (10.4, 8.3, 8.25), "car_trim")  # spokes
+st.box((7.7, 5.4, 7.75), (8.3, 8.0, 8.25), "car_trim")
+st.box((7.0, 7.0, 7.5), (9.0, 9.0, 8.4), {"*": "car_trim", "north": "car_hub"})  # hub (horn)
+st.box((7.6, 7.6, 8.4), (8.4, 8.4, 11.4), "car_trim")  # column
+
+
+def car_parts(colour, door_open=0.0, steer=0.0):
+    """Every model of one car with its anchor in car units (model bottom centre (8, 0, 8) goes there) and its
+    extra yaw: [(model, (x, y, z), yaw)]. door_open swings every door out by that many degrees (previews)."""
+    s = [(f"car_saloon_{colour}", (8.0, 0.0, 8.0), 0.0)]
+    for d in CAR["doors"]:
+        hx, hz = d["hinge"]
+        s.append((f"{d['model']}_{colour}", (hx, 0.0, hz), d["side"] * door_open))
+    for i, (wx, wy, wz) in enumerate(WHEELS):
+        s.append(("car_wheel", (wx, wy - 8, wz), steer if i >= 2 else 0.0))
+    cx, cy, cz = CAR["steering"]["centre"]
+    s.append(("car_steering", (cx, cy - 8, cz), 0.0))
+    return s
 
 
 # Beds, bookshelves, plants, rugs and lights are vanilla blocks in the flat: they look right in Minecraft already.

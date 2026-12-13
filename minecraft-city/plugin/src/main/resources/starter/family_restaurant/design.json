@@ -1,0 +1,16 @@
+{
+  "id": "family_restaurant",
+  "name": "Family restaurant",
+  "type": "restaurant",
+  "current": 1,
+  "landmark": false,
+  "history": [
+    {
+      "number": 1,
+      "basedOn": 0,
+      "author": "Claude",
+      "note": "Starter design (restaurant)",
+      "time": 1797120000000
+    }
+  ]
+}

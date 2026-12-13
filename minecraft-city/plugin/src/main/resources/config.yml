@@ -1,0 +1,31 @@
+# Realm City plugin settings.
+
+# The Realm City resource pack (models, textures and car sounds). Leave url empty to send nothing.
+resource-pack:
+  url: ""
+  sha1: ""
+  required: false
+
+designs:
+  # blocks changed per tick when a design update is rebuilt across the city
+  blocks-per-tick: 4000
+
+cars:
+  # cars appear when a player is this close, and are tidied away beyond despawn-distance
+  spawn-distance: 80
+  despawn-distance: 112
+  # top speed in blocks per tick (1.0 is 72 km/h)
+  top-speed: 1.05
+  # hitting people at speed hurts them (cartoon style: a knock and a little damage)
+  hit-damage: true
+
+traffic:
+  enabled: true
+  # NPC cars per world
+  max-cars: 14
+  # NPC cars appear this far from players (min..max) and disappear beyond despawn-distance
+  spawn-min: 32
+  spawn-max: 90
+  despawn-distance: 128
+  # default road speed in blocks per tick (0.5 is 36 km/h)
+  speed: 0.5

@@ -1,0 +1,4 @@
+corner_cafe
+family_restaurant
+corner_shop
+small_home
