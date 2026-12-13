@@ -16,7 +16,9 @@ commands:
     aliases: [ru, ranks]
   workers:
     description: Hire and upgrade workers and clones
-    aliases: [worker, clones]
+    aliases: [worker]
+  clones:
+    description: Give your clones weapons (or sneak + right-click a clone)
   powers:
     description: Your superpowers and Power Orbs
     aliases: [power, orb, orbs]

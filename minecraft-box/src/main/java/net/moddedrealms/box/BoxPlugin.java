@@ -675,6 +675,7 @@ public final class BoxPlugin extends JavaPlugin {
             case "shop" -> menus.shop(pl);
             case "rankup" -> menus.rankup(pl);
             case "workers" -> menus.workers(pl);
+            case "clones" -> clones.menu(pl);
             case "powers" -> menus.powers(pl);
             case "garage" -> menus.garage(pl);
             case "pvp" -> pvpCommand(pl, args);

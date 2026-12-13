@@ -107,6 +107,12 @@ final class DGear {
         return make(all[ThreadLocalRandom.current().nextInt(all.length)], r);
     }
 
+    /** How much harder an Abyssal Blade hits in the dungeon (1 for anything else). */
+    double bladeMult(ItemStack it) {
+        Object[] g = of(it);
+        return g == null || g[0] != Type.ABYSSAL_BLADE ? 1 : 1.2 + 0.2 * power((Power.Rarity) g[1]);
+    }
+
     /** Extra melee damage multiplier against a dungeon mob/boss, and the heal. */
     double blade(Player p, double damage) {
         Object[] g = of(p.getInventory().getItemInMainHand());
