@@ -231,7 +231,9 @@ final class Bosses {
                 }
             }
             case BONE_KING -> {
-                if (s.tick % (4 - fast) == 0) for (Player p : close) { // a volley of arrows
+                List<LivingEntity> shots = new ArrayList<>(close);
+                for (Clones.Clone c : plugin.clones.bodiesNear(bl, 24)) if (shots.size() < close.size() + 2) shots.add(c.body); // and clones
+                if (s.tick % (4 - fast) == 0) for (LivingEntity p : shots) { // a volley of arrows
                     Location from = b.getEyeLocation();
                     Vector dir = p.getEyeLocation().toVector().subtract(from.toVector()).normalize();
                     for (int i = 0; i < 3; i++) {
@@ -274,6 +276,7 @@ final class Bosses {
                             p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 80, 2));
                             p.setFreezeTicks(140);
                         }
+                        plugin.clones.splash(c, 6.5, 5, s.boss, null);
                     }, 15);
                 }
             }
@@ -290,6 +293,7 @@ final class Bosses {
             plugin.antiCheat.exempt(p, 3000);
             p.setVelocity(p.getLocation().toVector().subtract(c.toVector()).setY(0).normalize().multiply(1.0).setY(0.55));
         }
+        if (plugin.clones.splash(c, r, dmg, s.boss, null)) any = true;
         if (any) {
             c.getWorld().spawnParticle(Particle.BLOCK, c, 80, 2.5, 0.2, 2.5, Material.BONE_BLOCK.createBlockData());
             c.getWorld().playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1, 0.6f);

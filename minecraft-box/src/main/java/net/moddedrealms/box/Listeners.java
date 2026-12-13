@@ -289,9 +289,21 @@ final class Listeners implements Listener {
         String id = e.getRightClicked().getPersistentDataContainer().get(plugin.tag, PersistentDataType.STRING);
         Player pl = e.getPlayer();
         if (e.getRightClicked() instanceof Minecart) return; // the train: sitting down is handled when you board
-        if (e.getHand() == EquipmentSlot.HAND && pl.isSneaking() && plugin.clones.isClone(e.getRightClicked()) && plugin.clones.handOver(pl, e.getRightClicked())) {
-            e.setCancelled(true); // sneak + right-click your clone: give it the weapon in your hand, or take its weapon back
-            return;
+        if (e.getHand() == EquipmentSlot.HAND && plugin.clones.isClone(e.getRightClicked())) {
+            Medical.Kind med = plugin.medical.kindOf(pl.getInventory().getItemInMainHand());
+            if (med != null) { // patch up a clone in the dungeon, anyone's
+                e.setCancelled(true);
+                plugin.medical.startCloneTreatment(pl, plugin.clones.of(e.getRightClicked()), med);
+                return;
+            }
+            if (pl.isSneaking() && plugin.clones.handOver(pl, e.getRightClicked())) {
+                e.setCancelled(true); // sneak + right-click your clone: give it the weapon in your hand, or take its weapon back
+                return;
+            }
+            if (!pl.isSneaking() && plugin.clones.openOrders(pl, e.getRightClicked())) {
+                e.setCancelled(true); // right-click your clone: its orders
+                return;
+            }
         }
         if (id == null || !id.startsWith("npc:")) {
             if (e.getHand() != EquipmentSlot.HAND) return;
@@ -379,7 +391,7 @@ final class Listeners implements Listener {
                 plugin.combat(by, cloneOwner);
                 if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.click(by, by.isSneaking() ? 3 : 2);
                 plugin.clones.damage(v, plugin.powers.dealing(by, (LivingEntity) v, e.getDamage()), by);
-            }
+            } else if (by == null && !plugin.hurting()) plugin.clones.mobHit(v, e.getDamage(), damager, e.getCause()); // mobs, bosses, arrows, fire
             return;
         }
         Player disguised = plugin.powers.disguiseOwner(v);
@@ -576,6 +588,7 @@ final class Listeners implements Listener {
     @EventHandler
     public void onTarget(org.bukkit.event.entity.EntityTargetLivingEntityEvent e) {
         if (e.getTarget() instanceof Player p && (plugin.medical.isDowned(p) || plugin.dungeon.isMob(e.getEntity()) && plugin.dungeon.shielded(p))) e.setCancelled(true);
+        else if (plugin.clones.isClone(e.getTarget()) && plugin.clones.untargetable(e.getTarget())) e.setCancelled(true);
     }
 
     @EventHandler

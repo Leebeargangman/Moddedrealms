@@ -87,6 +87,8 @@ final class Profile {
     int orbs; // unopened Power Orbs
     int clones;
     final List<String> cloneWeapons = new ArrayList<>(); // by clone: a weapon (base64 item bytes), "" = none
+    final List<String> cloneOrders = new ArrayList<>(); // by clone: "JOB:retreat%", e.g. "FIGHT:25"
+    String cloneFormation = "BEHIND";
     final Set<String> cosmetics = new LinkedHashSet<>();
     String trail, aura, killfx, title;
     final List<Machine> machines = new ArrayList<>();
@@ -185,6 +187,8 @@ final class Profile {
         s.set("orbs", orbs);
         s.set("clones", clones);
         s.set("clone-weapons", new ArrayList<>(cloneWeapons));
+        s.set("clone-orders", new ArrayList<>(cloneOrders));
+        s.set("clone-formation", cloneFormation);
         List<String> pw = new ArrayList<>();
         for (Map.Entry<String, Integer> e : powers.entrySet()) pw.add(e.getKey() + "," + e.getValue());
         s.set("powers", pw);
@@ -264,6 +268,8 @@ final class Profile {
         p.orbs = s.getInt("orbs");
         p.clones = s.getInt("clones");
         p.cloneWeapons.addAll(s.getStringList("clone-weapons"));
+        p.cloneOrders.addAll(s.getStringList("clone-orders"));
+        p.cloneFormation = s.getString("clone-formation", "BEHIND");
         for (String line : s.getStringList("powers")) {
             String[] c = line.split(",");
             try {
