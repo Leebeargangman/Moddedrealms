@@ -267,6 +267,12 @@ final class GenBank {
         }
         ItemStack hand = pl.getInventory().getItemInMainHand();
         hand.setAmount(hand.getAmount() - 1);
+        start(pl);
+    }
+
+    /** The heist starts (also /genbank testheist, which skips the drill, rank and lockdown checks). */
+    private void start(Player pl) {
+        long now = System.currentTimeMillis();
         robber = pl.getUniqueId();
         heistEnd = now + 90_000;
         outsideSince = 0;
@@ -314,11 +320,33 @@ final class GenBank {
         if (now >= heistEnd) succeed(pl);
     }
 
+    /**
+     * A new guard comes out at a guard spot (the least crowded one) or round the vault, on the floor there and never
+     * on another guard. It stays out if there is no free floor (better one guard fewer than two in one spot).
+     */
     private void guard(Player target) {
-        Location at = guardSpots.isEmpty() ? vault.clone().add(ThreadLocalRandom.current().nextDouble(-5, 5), 0, ThreadLocalRandom.current().nextDouble(-5, 5))
-                : guardSpots.get(ThreadLocalRandom.current().nextInt(guardSpots.size())).clone();
-        at.setY(plugin.groundAt(at));
-        guards.add(plugin.world.spawn(at, Mannequin.class, m -> {
+        List<Location> bases = new ArrayList<>();
+        if (guardSpots.isEmpty()) bases.add(vault.clone());
+        else for (Location l : guardSpots) if (l.getWorld() == plugin.world) bases.add(l.clone());
+        if (bases.isEmpty()) bases.add(vault.clone());
+        bases.sort(java.util.Comparator.comparingInt(this::guardsNear)); // least crowded spot first
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        Location at = null;
+        for (int i = 0; i < 12 && at == null; i++) {
+            Location base = bases.get(Math.min(i / 4, bases.size() - 1));
+            double spread = guardSpots.isEmpty() ? 5 : 2;
+            Location c = base.clone().add(i % 4 == 0 && !guardSpots.isEmpty() ? 0 : r.nextDouble(-spread, spread), 0,
+                    i % 4 == 0 && !guardSpots.isEmpty() ? 0 : r.nextDouble(-spread, spread));
+            double y = floorAt(c, 1, 3);
+            if (Double.isNaN(y)) continue;
+            c.setY(y);
+            if (crowded(c, null)) continue;
+            at = c;
+        }
+        if (at == null) return;
+        at.setDirection(target.getLocation().toVector().subtract(at.toVector()));
+        Location spawnAt = at;
+        guards.add(plugin.world.spawn(spawnAt, Mannequin.class, m -> {
             m.setPersistent(false);
             m.getPersistentDataContainer().set(plugin.tag, PersistentDataType.STRING, "guard");
             m.customName(Component.text("Bank Guard", NamedTextColor.BLUE, TextDecoration.BOLD));
@@ -333,26 +361,104 @@ final class GenBank {
         }));
     }
 
-    /** Guards walk at the robber and hit them. */
+    private int guardsNear(Location l) {
+        int n = 0;
+        for (Mannequin g : guards) if (g.isValid() && g.getWorld() == l.getWorld() && g.getLocation().distanceSquared(l) < 9) n++;
+        return n;
+    }
+
+    /** Another guard already stands within a block of here. */
+    private boolean crowded(Location l, Mannequin self) {
+        for (Mannequin g : guards)
+            if (g != self && g.isValid() && g.getWorld() == l.getWorld() && g.getLocation().distanceSquared(l) < 0.9 * 0.9) return true;
+        return false;
+    }
+
+    /**
+     * The floor a guard can stand on at this x/z, as near the given height as possible: a solid block below, room
+     * for a body above. Looks at most {@code up} blocks up and {@code down} blocks down, so a guard never ends up on
+     * the bank's roof (plugin.groundAt starts 3 blocks up, which inside the bank is the ceiling). NaN = no floor.
+     */
+    private double floorAt(Location l, int up, int down) {
+        int x = l.getBlockX(), z = l.getBlockZ(), y0 = (int) Math.floor(l.getY() + 0.01);
+        for (int i = 0; i <= Math.max(up, down); i++)
+            for (int dy : i == 0 ? new int[] {0} : new int[] {-i, i}) { // nearest first, lower before higher
+                if (dy > up || -dy > down) continue;
+                int y = y0 + dy;
+                if (!plugin.world.getBlockAt(x, y - 1, z).isPassable() && plugin.world.getBlockAt(x, y, z).isPassable()
+                        && plugin.world.getBlockAt(x, y + 1, z).isPassable()) return y;
+            }
+        return Double.NaN;
+    }
+
+    /** Every 4 ticks: guards walk at the robber, each to their own place round them, along the floor. */
+    void guardStep() {
+        if (robber == null || guards.isEmpty()) return;
+        Player target = Bukkit.getPlayer(robber);
+        if (target == null || target.getWorld() != plugin.world) return;
+        Location tl = target.getLocation();
+        List<Mannequin> live = new ArrayList<>();
+        for (Mannequin g : guards) if (g.isValid()) live.add(g);
+        for (int i = 0; i < live.size(); i++) {
+            Mannequin g = live.get(i);
+            Location gl = g.getLocation();
+            // each guard has its own place round the robber, so they surround them instead of piling up
+            double a = Math.PI * 2 * i / live.size() + (robber.getLeastSignificantBits() & 7);
+            Vector goal = tl.toVector().add(new Vector(Math.cos(a), 0, Math.sin(a)).multiply(1.3));
+            Vector to = goal.clone().subtract(gl.toVector()).setY(0);
+            double d = to.length();
+            if (d < 0.35) {
+                face(g, gl, tl);
+                continue;
+            }
+            Vector dir = to.multiply(1 / d);
+            double step = Math.min(0.85, d);
+            Location next = null;
+            for (double turn : new double[] {0, 0.6, -0.6, 1.2, -1.2, 1.6, -1.6}) { // straight on, else round the obstacle
+                Vector v = dir.clone().rotateAroundY(turn).multiply(step);
+                Location c = gl.clone().add(v);
+                double y = floorAt(c, 1, 2);
+                if (Double.isNaN(y) || !clear(gl, y)) continue;
+                c.setY(y);
+                if (crowded(c, g)) continue;
+                next = c;
+                break;
+            }
+            if (next == null) {
+                face(g, gl, tl);
+                continue;
+            }
+            face(g, next, tl);
+        }
+    }
+
+    /** A guard turns to look at the robber, moving to {@code at}. */
+    private static void face(Mannequin g, Location at, Location look) {
+        Location l = at.clone();
+        l.setDirection(look.toVector().subtract(l.toVector()));
+        if (l.distanceSquared(g.getLocation()) > 1e-4 || Math.abs(l.getYaw() - g.getLocation().getYaw()) > 1) g.teleport(l);
+    }
+
+    /** A step up or down needs headroom where the guard stands now, so they can't climb walls or slip through ceilings. */
+    private boolean clear(Location from, double y) {
+        if (y <= from.getY() + 0.01) return true;
+        return plugin.world.getBlockAt(from.getBlockX(), (int) Math.floor(from.getY()) + 2, from.getBlockZ()).isPassable();
+    }
+
+    /** Once a second: guards next to the robber, on the same floor and able to see them, hit them. */
     private void guardsHit(Player target) {
         Profile rp = plugin.profiles.get(target);
+        Location tl = target.getLocation();
         for (Mannequin g : new ArrayList<>(guards)) { // a killing hit ends the heist, which clears the guards
             if (robber == null) return;
             if (!g.isValid()) continue;
             Location gl = g.getLocation();
-            Vector to = target.getLocation().toVector().subtract(gl.toVector()).setY(0);
-            double d = to.length();
-            if (d > 1.6) {
-                Location next = gl.clone().add(to.normalize().multiply(Math.min(4.2, d - 1.4)));
-                next.setY(plugin.groundAt(next));
-                next.setDirection(target.getLocation().toVector().subtract(next.toVector()));
-                g.teleport(next);
-            } else {
-                g.swingMainHand();
-                // The guard is only the direct entity, not the causing one: vanilla drops a hit caused by a mob on
-                // Peaceful (and scales it on Easy/Hard), so damage(x, g) did nothing in a Peaceful Box world.
-                target.damage(2 + rp.rank * 0.12, org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.MOB_ATTACK).withDirectEntity(g).build());
-            }
+            double flat = Math.hypot(tl.getX() - gl.getX(), tl.getZ() - gl.getZ());
+            if (flat > 2.2 || Math.abs(tl.getY() - gl.getY()) > 1.5 || !g.hasLineOfSight(target)) continue;
+            g.swingMainHand();
+            // The guard is only the direct entity, not the causing one: vanilla drops a hit caused by a mob on
+            // Peaceful (and scales it on Easy/Hard), so damage(x, g) did nothing in a Peaceful Box world.
+            target.damage(2 + rp.rank * 0.12, org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.MOB_ATTACK).withDirectEntity(g).build());
         }
     }
 
@@ -436,7 +542,7 @@ final class GenBank {
                 else s.sendMessage(Component.text(open() ? "Visit the Bank Teller at the Gen Bank." : "The Gen Bank isn't open yet.", NamedTextColor.GOLD));
             }
             if (s.hasPermission("box.admin"))
-                s.sendMessage(Component.text("/genbank setvault | setteller | setradius <blocks> | addguard | clearguards | info", NamedTextColor.GRAY));
+                s.sendMessage(Component.text("/genbank setvault | setteller | setradius <blocks> | addguard | clearguards | testheist [player] | info", NamedTextColor.GRAY));
             return true;
         }
         switch (a[0].toLowerCase()) {
@@ -462,6 +568,14 @@ final class GenBank {
             case "clearguards" -> {
                 guardSpots.clear();
                 done(s, "Guard spots cleared (guards will come out round the vault).");
+            }
+            case "testheist" -> { // staff: watch the guards come without a drill or Rank 8 (it's a real heist: fine and loot apply)
+                Player t = a.length > 1 ? Bukkit.getPlayerExact(a[1]) : p;
+                if (t == null || !open() || robber != null) {
+                    s.sendMessage(Component.text("Needs an online player, an open bank and no heist on.", NamedTextColor.RED));
+                    return true;
+                }
+                start(t);
             }
             case "info" -> s.sendMessage("vault " + str(vault) + ", teller " + str(teller) + ", radius " + radius + ", guards " + guardSpots.size()
                     + ", inside " + Econ.money(total()) + ", heist " + (robber != null ? "ON" : "off"));
