@@ -6,7 +6,7 @@ It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); se
 to players.
 
 ```bash
-JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.3.1.jar
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.4.0.jar
 ```
 
 ## Designs (admins)
@@ -43,16 +43,31 @@ as a palette plus furniture), `buildings.json` (every building: design, version,
 ## The streets (`/city`)
 
 The plugin carries the city's street plan (`src/main/resources/city/plan.json`, made by `../../city-map/streets.py`
-from the same terrain function as the map): a 64-block grid of streets over the flat downtown, with bridges where
-they cross the river and none into the sea, seven districts (Downtown, The Docks, Old Town, Neon Beach, Ironworks,
-Palm Heights, Vista Hills) and 560 building lots, each with a type that suits its district.
+from the same terrain function as the map). Since 1.4 it is not a grid:
+
+- a **ring road** (a dual carriageway with a crash barrier down the middle and lamps on it) round the west of the city,
+  from the north coast to the south coast;
+- **13 roundabouts**: six on the ring road, four in the downtown grid, Harbour and Beach Circles on the coast and the
+  big Old Town Square, with a planted island (a fountain and four palms on the big ones);
+- **boulevards** with a planted median and palms (Market Boulevard, Coral Parade along the beach, two diagonal
+  parkways), avenues, and streets that follow the river, the coast and the hills: River Drive on both banks,
+  crescents in Palm Heights and Vista Hills, Old Town's spokes and two rings round its square;
+- bridges where streets cross the river (none into the sea), embankments over dips;
+- seven districts (Downtown, The Docks, Old Town, Neon Beach, Ironworks, Palm Heights, Vista Hills) and 306 building
+  lots along the streets, big ones for towers downtown, each with a type that suits its district;
+- the open ground in Downtown and The Docks paved at street level, like a city centre.
 
 `/city build confirm` (admins, or the console) lays it out in the world it is run in, a few chunks at a time
-(about 20 seconds): grey roads with a dashed centre line and zebra crossings, pavements with a kerb, bridges with
-railings and pillars, embankments over dips, lamp posts, a street-name sign at every junction, and City Plaza with a
-fountain. Then it writes the NPC road network (replacing that world's road points), the lots and the world spawn.
-Running it again rebuilds the streets and keeps buildings already on lots. `/design generate [type] [n]` then fills
-the empty lots nearest the plaza first; lots whose type has no ready design yet are passed over (and listed).
+(about 20 seconds): grey roads with a dashed centre line (lane lines on the ring road) and zebra crossings,
+pavements with a kerb, bridges with railings and pillars, lamp posts, a street-name sign at every junction, and City
+Plaza with a fountain and paving down to the river. Then it writes the NPC road network (replacing that world's road
+points), the lots and the world spawn. Running it again rebuilds the streets and keeps buildings already on lots.
+`/design generate [type] [n]` then fills the empty lots nearest the plaza first; lots whose type has no ready design
+yet are passed over (and listed).
+
+`/city rebuild confirm` changes a city built from an older plan to this one: it takes down the generated buildings
+on the old lots (not landmarks), grasses over the old streets and where the buildings stood, then builds the new
+streets and lots. Buildings staff placed by hand (not on a lot) stay. Then `/design generate` fills the new lots.
 
 Everyone in the city's world sees a bar at the top of the screen: the district, the street, and an arrow with the
 distance to the plaza. `/city` (or `/where`) says the same in chat with coordinates; `/city spawn` goes to the plaza;
@@ -87,10 +102,25 @@ design, so when staff improve a design later, every generated copy follows.
 `block:barrel`), how rooms are named and what each type needs. Types so far: restaurant, café, bar, shop, home, block
 of flats, office, hotel.
 
-**Starter designs.** The plugin comes with four furnished buildings to start from, put into the designs folder the
-first time it runs: a corner café, a family restaurant (dining room, kitchen, toilet), a corner shop and a small home
-(living room, kitchen, bathroom, bedroom). All face north and pass their type. They are made by
-`../models/designs.py`; staff place one (`/design place <id>`), adjust it with `/design edit`, and save.
+**Starter designs.** The plugin comes with 18 furnished buildings to start from, put into the designs folder the
+first time it runs (and new ones when an update brings more). All face north and pass their type:
+
+| Type | Designs |
+| --- | --- |
+| Office | Azure Tower (20 x 20, 24 floors), Onyx Tower (22 x 22, 30 floors, helipad), Harbour Bank (24 x 24, 20 floors, helipad), Market Offices (18 x 18, 10 floors) |
+| Hotel | Grand Hotel (26 x 26, 18 floors, helipad), Seafront Hotel (22 x 20, 14 floors) |
+| Block of flats | Tower block (20 x 20, 12 floors), Brick flats (6 floors), Corner flats (4 floors) |
+| Shop | Supermarket (aisles, fridges, two tills), Corner shop |
+| Home | Beach villa (pool), Family house, Townhouse, Small home |
+| Café, restaurant, bar | Corner café, Family restaurant, Neon bar |
+
+The towers have 4-block floors with lights in every ceiling (they glow at night), a staircase from the lobby to a stair
+house on the roof, a furnished lobby with a reception and a toilet, and furnished offices or rooms on the first floor;
+the floors above use plain blocks (desks of slabs, beds) so a tower doesn't carry hundreds of furniture models.
+Hotel and flat rooms open off a corridor, each with a bed; on the first floor some have their own toilet room and
+the flats a kitchen. They are made by `../models/designs.py` and `../models/towers.py`; staff place one
+(`/design place <id>`), adjust it with `/design edit`, and save. Lots use the design that fills them best (a tower on a
+big lot, not a kiosk) and pick at random among those within 60% of the best fit.
 
 Data: `types.yml`, `lots.json`.
 
@@ -167,7 +197,8 @@ nobody is near. They keep to the right, slow for bends, keep a gap to the car in
 (once nothing is coming the other way, never near a junction), and do a three-point turn at dead ends (early, if a
 parked car blocks the end).
 
-**Junctions:** cars wait with their nose outside the junction (`traffic.junction-half`, 7.5 blocks from its middle)
+**Junctions:** cars wait with their nose outside the junction (each junction's own size from the street plan, or
+`traffic.junction-half`, 7.5 blocks from its middle, for hand-drawn ones)
 and go in only when nobody already in it is on a crossing path (two cars going straight on from opposite sides may
 share it; turning cars go alone) and the road out has room for the whole car, so nobody stops inside a junction and
 blocks the cross traffic. Cars look for the car in front along the road they are about to drive, round the turn, not
@@ -175,6 +206,13 @@ straight ahead of the bonnet, so cars waiting on the other side of the road don'
 sat in a junction for 10 s is taken away once nobody is near. Tested with 24 cars round the plaza for 3.5 minutes:
 cars stopped inside a junction went from 6.7 on average (11 at worst, gridlocked) to 0.6 (3 at worst, cleared within
 seconds). `traffic.log-stuck: true` logs why every car taken away was stuck.
+
+Cars look ahead along the route they have planned (three roads ahead) for the next junction, so a junction at the
+end of a curved street is treated the same as one at the end of a straight one: they slow for the turn, stop at the
+line and don't start to overtake anything they couldn't get past before it. They never overtake a car that is itself
+queueing. **Roundabouts** are one-way rings driven anticlockwise on the map: cars on the ring have priority, and a car
+coming in waits with its nose outside until nobody on the 24 blocks of ring before its way in (or just past it) is
+coming. Ring road cars go faster (about 61 km/h), boulevards and avenues a little faster than streets.
 NPC cars get a mix of engines, mostly everyday ones. `/traffic` says why any car is stopped (a junction, the car in
 front, someone in the road, turning round, or what it is touching). Leave room to turn at a dead end (the full road width with no posts or kerbs), or better, join roads into
 loops; a car that wedges itself anyway is removed after 30 s once nobody is near, or after 90 s regardless. `/traffic` lists them and how many were taken away as stuck; `/traffic on|off`,
@@ -201,6 +239,15 @@ On a local Paper 1.21.11 server with a bot (mineflayer):
   - They turned round at all four dead ends (one of about ten turns wedged against something at one dead end, and
     that car was removed). They stopped for the bot standing in the road and queued behind each other.
   - Server memory stayed flat (about 1.2 GB, run with a 2 GB heap).
+- **1.4 streets and buildings** (a copy of the live map, `/city rebuild confirm` then `/design generate 400`):
+  - The rebuild laid the new streets, roundabouts, ring road and paving; `/design generate 400` filled all 306 lots in
+    about 4 s (towers, hotels, flats, houses, villas, supermarkets, bars). The server stayed at 20 TPS.
+  - `design survey` passed every new design, and a walk check reached the roof of every tower and the upstairs of
+    every house from the front door.
+  - NPC traffic, 24 cars for 150 s at each of five busy spots: on average 15% (ring road) to about 30% (plaza, Old
+    Town) of cars stopped at any moment, mostly queueing at junctions and roundabouts. A few cars a minute still get
+    stuck and are removed once nobody is near. The numbers vary a lot from run to run (the same spot gave 15% to 45%),
+    so treat them as rough. None of 27 cars tracked at the riverside corner by the Elm St bridge left the road.
 
 Not checked in a real client yet: how the doors, wheels and steering wheel look while moving, and what the sounds
 sound like.

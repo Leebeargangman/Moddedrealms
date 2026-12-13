@@ -19,16 +19,19 @@ import org.bukkit.profile.PlayerTextures;
  * NPC traffic. NPC drivers (mannequins with the default player skins) drive cars along the road network: they keep
  * to the right, slow down for bends, follow the car in front at a safe gap, stop for people in the road (and honk
  * if they stay there, and shoo animals off the road), and share a junction only with cars whose way through it
- * doesn't cross theirs. Cars appear on roads out of sight of players and go
- * away when nobody is near.
+ * doesn't cross theirs. At a roundabout, cars on it go round without stopping and cars coming in give way to them.
+ * Cars appear on roads out of sight of players and go away when nobody is near.
  */
 final class Traffic {
 
     static final class Driver {
         Roads.Lane lane, next;
+        final List<Roads.Lane> later = new ArrayList<>(); // the lanes after next, so the car can look round bends
         Integer holding; // the junction this driver has claimed
+        boolean holdPassed; // and has driven through its middle
         int holdSince;
-        int waiting, honkCooldown, slowTicks, reverseTicks;
+        int waiting, honkCooldown, slowTicks, reverseTicks, faceOff;
+        int laneTicks; // since it last reached a point of the road
         double reverseSteer;
         boolean turning; // a three-point turn at a dead end, onto `lane`
         int leg = 1, legTicks, legs, stuckTicks; // leg: 1 forward, -1 backward
@@ -75,7 +78,9 @@ final class Traffic {
             World w = c.bukkitWorld(plugin);
             // stuck: gone after 30 s out of a player's way, or after 90 s regardless
             double far = plugin.cars.nearestPlayer(w, c.x, c.z);
-            boolean stuck = (c.stillTicks > 600 && far > 24) || c.stillTicks > 1800;
+            // (or rocking to and fro for a minute without getting anywhere)
+            Driver dd = drivers.get(c.id);
+            boolean stuck = (c.stillTicks > 600 && far > 24) || c.stillTicks > 1800 || (dd != null && dd.laneTicks > 1200 && far > 24);
             if (!drivers.containsKey(c.id) || stuck || far > plugin.getConfig().getDouble("traffic.despawn-distance", 128)) {
                 if (stuck && drivers.containsKey(c.id)) {
                     stuckRemoved++;
@@ -100,7 +105,7 @@ final class Traffic {
         double max = near != null ? 48 : plugin.getConfig().getDouble("traffic.spawn-max", 90);
         for (int attempt = 0; attempt < 24; attempt++) {
             Roads.Lane lane = lanes.get(random.nextInt(lanes.size()));
-            if (lane.length < 6) continue;
+            if (lane.length < 6 || lane.edge.ring > 0) continue;
             double t = 0.25 + random.nextDouble() * 0.5;
             double x = lane.ax + (lane.bx - lane.ax) * t, z = lane.az + (lane.bz - lane.az) * t;
             Location ref = near != null ? near : players.get(random.nextInt(players.size())).getLocation();
@@ -123,6 +128,7 @@ final class Traffic {
             Driver dr = new Driver();
             dr.lane = lane;
             dr.next = choose(g, lane);
+            plan(g, dr);
             drivers.put(c.id, dr);
             seatDriver(c);
             return c;
@@ -172,11 +178,54 @@ final class Traffic {
         junctions.clear();
     }
 
+    /** On to the next lane, keeping three more planned. */
+    private void advance(Roads.Graph g, Driver d) {
+        d.laneTicks = 0;
+        d.lane = d.next;
+        if (d.holding != null && d.lane.from.id == d.holding) d.holdPassed = true;
+        d.next = d.later.isEmpty() ? choose(g, d.lane) : d.later.remove(0);
+        plan(g, d);
+    }
+
+    private void plan(Roads.Graph g, Driver d) {
+        Roads.Lane last = d.later.isEmpty() ? d.next : d.later.get(d.later.size() - 1);
+        while (d.later.size() < 3 && last != null) {
+            last = choose(g, last);
+            if (last != null) d.later.add(last);
+        }
+    }
+
     private Roads.Lane choose(Roads.Graph g, Roads.Lane from) {
-        List<Roads.Lane> options = new ArrayList<>();
-        for (Roads.Lane l : g.from(from.to.id)) if (l.to.id != from.from.id) options.add(l);
+        List<Roads.Lane> options = new ArrayList<>(), sharp = new ArrayList<>();
+        for (Roads.Lane l : g.from(from.to.id)) {
+            if (l.to.id == from.from.id) continue;
+            // a turn of more than 110 degrees (a hairpin onto a street meeting at a slant) swings the car wide over the
+            // corner: only when there is no other way
+            (from.dx * l.dx + from.dz * l.dz < -0.34 ? sharp : options).add(l);
+        }
+        if (options.isEmpty()) options.addAll(sharp);
         if (options.isEmpty()) options.addAll(g.from(from.to.id)); // a dead end: turn round
         return options.isEmpty() ? null : options.get(random.nextInt(options.size()));
+    }
+
+    /** The next junction (three or more roads) or way onto a roundabout on a driver's planned route: the lanes in
+     *  and out of it and how far its middle is along the route. Streets bend through points that aren't junctions,
+     *  so the lane a car is on often ends short of it. */
+    record Ahead(Roads.Lane in, Roads.Lane out, double dist, boolean ring) {}
+
+    static Ahead ahead(Roads.Graph g, Driver d, double toNode, double within) {
+        Roads.Lane in = d.lane, out = d.next;
+        double dist = toNode;
+        for (int i = 0; out != null && dist <= within; i++) {
+            int node = in.to.id;
+            if (g.ringNode(node)) {
+                if (in.edge.ring == 0 && out.edge.ring > 0) return new Ahead(in, out, dist, true);
+            } else if (g.degree(node) >= 3) return new Ahead(in, out, dist, false);
+            dist += out.length;
+            in = out;
+            out = i < d.later.size() ? d.later.get(i) : null;
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------------------------------------- driving
@@ -193,6 +242,7 @@ final class Traffic {
             return;
         }
         if (g.out == null) g.rebuild();
+        d.laneTicks++;
         if (d.reverseTicks > 0) { // backing up to get round something
             d.reverseTicks--;
             if (c.speed > 0.02) k.brake = 1;
@@ -208,8 +258,7 @@ final class Traffic {
         double toEnd = Math.hypot(d.lane.bx - c.x, d.lane.bz - c.z);
         if ((t >= 1 || toEnd < 2.0) && d.next != null) {
             boolean back = d.next.from == d.lane.to && d.next.to == d.lane.from;
-            d.lane = d.next;
-            d.next = choose(g, d.lane);
+            advance(g, d);
             t = d.lane.progress(c.x, c.z);
             d.passing = null;
             d.shiftTarget = 0;
@@ -231,6 +280,8 @@ final class Traffic {
         double wheelbase = (cat.wheels.get(2)[2] - cat.wheels.get(0)[2]) / 16 * cat.carScale;
         // steering: aim at a point a little way down the road (pure pursuit)
         double look = 3.5 + v * 8;
+        if (d.next != null && d.lane.dx * d.next.dx + d.lane.dz * d.next.dz < 0.34
+                && Math.hypot(d.lane.to.x - c.x, d.lane.to.z - c.z) < 8 + v * 16) look = 2.5 + v * 6; // a sharp bend: hug the lane
         double[] target = pointAhead(d, t, look);
         // passing a parked car: aim to the left of the lane line
         d.shift += Math.max(-0.06, Math.min(0.06, d.shiftTarget - d.shift));
@@ -252,9 +303,18 @@ final class Traffic {
             double turn = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, d.lane.dx * d.next.dx + d.lane.dz * d.next.dz))));
             if (toNode < 6 + v * 16) {
                 if (turn > 120) want = Math.min(want, 0.15);
+                else if (turn > 70) want = Math.min(want, 0.17);
                 else if (turn > 60) want = Math.min(want, 0.24);
                 else if (turn > 25) want = Math.min(want, 0.34);
             }
+        }
+        Ahead J = ahead(g, d, toNode, 60);
+        if (J != null && J.in() != d.lane && J.dist() < 6 + v * 16) {
+            double turn = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, J.in().dx * J.out().dx + J.in().dz * J.out().dz))));
+            if (turn > 120) want = Math.min(want, 0.15);
+            else if (turn > 70) want = Math.min(want, 0.17);
+            else if (turn > 60) want = Math.min(want, 0.24);
+            else if (turn > 25) want = Math.min(want, 0.34);
         }
         if (Math.abs(alpha) > 0.6) want = Math.min(want, 0.2);
         // junctions. Wait with the nose out of the junction and go in only when (1) no car already in it is on a
@@ -262,17 +322,29 @@ final class Traffic {
         // oncoming traffic, can share it) and (2) the road out has room for the whole car, so nobody stops inside a
         // junction and blocks the cross traffic.
         Map<Integer, Map<String, double[][]>> held = junctions.computeIfAbsent(c.world, x -> new HashMap<>());
-        double box = plugin.getConfig().getDouble("traffic.junction-half", 7.5), hl = c.halfLength(cat);
-        if (d.holding != null && d.holding != d.lane.to.id) {
+        double hl = c.halfLength(cat), box = box(J != null ? J.in().to : d.lane.to);
+        if (d.holding != null) { // through the junction held: let go once out of it (or if it never got there)
             Roads.Node n = g.nodes.get(d.holding);
-            if (n == null || Math.hypot(n.x - c.x, n.z - c.z) > box + hl + 0.5) release(c, d);
+            double from = n == null ? 1e9 : Math.hypot(n.x - c.x, n.z - c.z);
+            if (n == null || (d.holdPassed && from > box(n) + hl + 0.5) || from > box(n) + 40) release(c, d);
         }
         double stopAt = box + hl + 0.8; // where the middle of a waiting car stands
-        int node = d.lane.to.id;
-        if (g.degree(node) >= 3 && d.next != null && toNode < stopAt + 10 && !Integer.valueOf(node).equals(d.holding)) {
-            double[][] mine = junctionPath(d.lane, d.next, box);
+        int node = J == null ? -1 : J.in().to.id;
+        double toJ = J == null ? 1e9 : J.dist();
+        if (J != null && J.ring()) {
+            // coming into a roundabout: wait with the nose outside the ring until nobody on it is coming
+            double stopRing = 4.2 + hl;
+            Car coming = toJ < stopRing + 10 ? giveWayTo(c, J.in().to, J.out(), g) : null;
+            if (coming != null) {
+                d.waiting++;
+                want = Math.min(want, Math.max(0, (toJ - stopRing) * 0.07));
+                d.why = "giving way at a roundabout to car " + coming.id;
+            }
+        } else if (J != null && toJ < stopAt + 10 && !Integer.valueOf(node).equals(d.holding)) {
+            double[][] mine = junctionPath(J.in(), J.out(), box);
             Map<String, double[][]> in = held.computeIfAbsent(node, x -> new HashMap<>());
             boolean free = true;
+            String waitFor = null;
             for (var it = in.entrySet().iterator(); it.hasNext(); ) {
                 var e = it.next();
                 Car other = plugin.cars.cars.get(e.getKey());
@@ -281,10 +353,17 @@ final class Traffic {
                     it.remove(); // gone, or no longer in this junction
                     continue;
                 }
+                if (Math.hypot(other.x - J.in().to.x, other.z - J.in().to.z) > box + 40) { // long gone without letting go
+                    it.remove();
+                    od.holding = null;
+                    continue;
+                }
                 if (!crosses(mine, e.getValue())) continue;
                 free = false;
+                waitFor = other.id;
                 // a car that has sat in the junction for 10 s: take it away if nobody is watching
-                if (other.stillTicks > 200 && now - od.holdSince > 200 && plugin.cars.nearestPlayer(w, other.x, other.z) > 24) {
+                boolean longHeld = now - od.holdSince > 400; // 20 s in one junction is stuck, still or rocking
+                if ((other.stillTicks > 200 || longHeld) && now - od.holdSince > 200 && plugin.cars.nearestPlayer(w, other.x, other.z) > 24) {
                     if (plugin.getConfig().getBoolean("traffic.log-stuck", false))
                         plugin.getLogger().info("stuck in junction " + node + ": NPC car " + other.id + " at " + String.format("%.1f %.1f yaw %.0f", other.x, other.z, other.yaw)
                                 + " lane " + od.lane.from.id + ">" + od.lane.to.id + (od.next == null ? "" : ">" + od.next.to.id) + " " + od.why
@@ -296,18 +375,21 @@ final class Traffic {
                     break;
                 }
             }
-            boolean exit = exitClear(c, d, box, cat);
+            boolean exit = exitClear(c, J.out(), box, cat);
             if (free && exit) {
-                if (toNode < stopAt + 2 + v * 12) { // claim it only when about to go in, so it is held as briefly as possible
+                // claim it only when about to go in (so it is held as briefly as possible), and only the first car of
+                // the queue: one further back mustn't hold it while the car in front can't move
+                if (toJ < stopAt + 2 + v * 12 && !queuedAhead(c, d, t, toJ - box, cat)) {
                     in.put(c.id, mine);
                     d.holding = node;
+                    d.holdPassed = false;
                     d.holdSince = now;
                     d.waiting = 0;
                 }
             } else {
                 d.waiting++;
-                want = Math.min(want, Math.max(0, (toNode - stopAt) * 0.07));
-                d.why = free ? "road out of the junction is full" : "waiting at a junction";
+                want = Math.min(want, Math.max(0, (toJ - stopAt) * 0.07));
+                d.why = free ? "road out of the junction is full" : "waiting at a junction for car " + waitFor;
             }
         }
         // the car or person in front: cars on the road this car is about to drive (along its lanes, round the turn),
@@ -323,7 +405,7 @@ final class Traffic {
         for (Car o : plugin.cars.cars.values()) {
             if (o == c || !o.spawned() || !o.world.equals(c.world) || o.id.equals(d.passing)) continue;
             double ox = o.x - c.x, oz = o.z - c.z;
-            if (Math.abs(ox) > check + 6 || Math.abs(oz) > check + 6) continue;
+            if (Math.abs(ox) > check + 6 || Math.abs(oz) > check + 6 || Math.abs(o.y - c.y) > 2.5) continue;
             if (ox * f[0] + oz * f[1] <= 0) continue; // behind us
             double[] of = o.forward();
             for (int i = 0; i < steps; i++) {
@@ -342,11 +424,25 @@ final class Traffic {
                 break;
             }
         }
-        if (blocker != null && want < 0.02) d.why = "behind car " + blocker.id;
-        want = pass(c, d, blocker, blockerGap, want, cat);
+        if (blocker != null && want < 0.02) {
+            d.why = "behind car " + blocker.id;
+            // nose to nose (each waiting for the other, or facing each other on a corner): after 3 s the one with the
+            // lower id backs up a little
+            Driver bd = drivers.get(blocker.id);
+            double[] bf = blocker.forward();
+            boolean facing = bf[0] * f[0] + bf[1] * f[1] < -0.3 && Math.hypot(blocker.x - c.x, blocker.z - c.z) < 5;
+            if (bd != null && (bd.why.equals("behind car " + c.id) || facing) && v < 0.02 && Math.abs(blocker.speed) < 0.02
+                    && c.id.compareTo(blocker.id) < 0) {
+                if (++d.faceOff > 60) {
+                    d.faceOff = 0;
+                    d.reverseTicks = 30;
+                    d.reverseSteer = 0;
+                }
+            } else d.faceOff = 0;
+        } else d.faceOff = 0;
+        want = pass(c, d, J, blocker, blockerGap, want, cat);
         if (want < 0) { // a parked car blocks the way to a dead end: turn round here instead of squeezing past
-            d.lane = d.next;
-            d.next = choose(g, d.lane);
+            advance(g, d);
             d.passing = null;
             d.shiftTarget = 0;
             d.turning = true;
@@ -376,14 +472,22 @@ final class Traffic {
             if (!(e instanceof Player) && gap < 3 && v < 0.03 && ++d.animalTicks > 60) {
                 d.animalTicks = 0;
                 double away = s >= 0 ? 1 : -1;
-                for (double out = 7; out <= 13; out += 2) {
+                boolean moved = false;
+                for (double out = 7; out <= 13 && !moved; out += 2) {
                     double nx = e.getX() + l[0] * away * out, nz = e.getZ() + l[1] * away * out;
                     double ny = Car.groundAt(w, nx, nz, e.getY() + 3);
                     var feet = w.getBlockAt((int) Math.floor(nx), (int) Math.floor(ny + 0.01), (int) Math.floor(nz));
                     if (Math.abs(ny - e.getY()) > 3 || !feet.isPassable() || !feet.getRelative(0, 1, 0).isPassable()) continue;
                     w.spawnParticle(org.bukkit.Particle.POOF, e.getLocation().add(0, 0.6, 0), 6, 0.3, 0.3, 0.3, 0.01);
                     e.teleport(new Location(w, nx, ny, nz, e.getLocation().getYaw(), 0));
-                    break;
+                    moved = true;
+                }
+                // nowhere to put it (penned in by kerbs, lamps and palms): a stray with no owner, name or lead goes
+                LivingEntity le = (LivingEntity) e;
+                if (!moved && e instanceof org.bukkit.entity.Animals && e.customName() == null && !le.isLeashed()
+                        && !(e instanceof org.bukkit.entity.Tameable tm && tm.isTamed())) {
+                    w.spawnParticle(org.bukkit.Particle.POOF, e.getLocation().add(0, 0.6, 0), 10, 0.4, 0.4, 0.4, 0.02);
+                    e.remove();
                 }
             }
         }
@@ -463,7 +567,7 @@ final class Traffic {
      * or an NPC car stuck for a long time; never a queue), pull out to the left far enough to clear it, once nothing
      * is coming the other way, and pull back in once past it. Returns the speed to aim for.
      */
-    private double pass(Car c, Driver d, Car blocker, double blockerGap, double want, Catalog cat) {
+    private double pass(Car c, Driver d, Ahead J, Car blocker, double blockerGap, double want, Catalog cat) {
         Roads.Lane L = d.lane;
         double leftX = L.dz, leftZ = -L.dx;
         if (d.passing != null) {
@@ -486,12 +590,17 @@ final class Traffic {
         }
         double[] cf = c.forward();
         boolean lined = cf[0] * L.dx + cf[1] * L.dz > 0.9; // only pass once lined up with the lane (not mid-turn)
-        boolean parked = lined && blocker != null && Math.abs(blocker.speed) < 0.02
+        Driver bd = blocker == null ? null : drivers.get(blocker.id);
+        boolean queueing = bd != null && (bd.why.startsWith("waiting") || bd.why.startsWith("behind") || bd.why.startsWith("giving way")
+                || bd.why.startsWith("road out"));
+        boolean parked = lined && blocker != null && Math.abs(blocker.speed) < 0.02 && !queueing
                 && (blocker.npc ? blocker.stillTicks > 300 : blocker.rider(0) == null);
-        double box = plugin.getConfig().getDouble("traffic.junction-half", 7.5);
-        boolean nearJunction = (plugin.roads.graphIfAny(c.bukkitWorld(plugin)) instanceof Roads.Graph g
-                && ((g.degree(L.to.id) >= 3 && Math.hypot(L.to.x - c.x, L.to.z - c.z) < box + 14)
-                || (g.degree(L.from.id) >= 3 && Math.hypot(L.from.x - c.x, L.from.z - c.z) < box + 4)));
+        // near a junction, or one the pass wouldn't be over before reaching
+        double passLength = blockerGap + c.halfLength(cat) * 4 + 6;
+        boolean nearJunction = L.edge.ring > 0
+                || (J != null && J.dist() < box(J.in().to) + (J.ring() ? 24 : 14) + passLength)
+                || (plugin.roads.graphIfAny(c.bukkitWorld(plugin)) instanceof Roads.Graph g
+                && g.degree(L.from.id) >= 3 && Math.hypot(L.from.x - c.x, L.from.z - c.z) < box(L.from) + 4);
         if (!parked || want > 0.02 || nearJunction) {
             d.blockedTicks = 0;
             return want;
@@ -514,13 +623,25 @@ final class Traffic {
         return want;
     }
 
+    /** Another car on our way in the next `dist` blocks (waiting in the queue in front of us). */
+    private boolean queuedAhead(Car c, Driver d, double t, double dist, Catalog cat) {
+        if (dist <= 0) return false;
+        List<double[]> pts = new ArrayList<>();
+        for (double s = c.halfLength(cat) + 0.5; s <= dist; s += 1.0) pts.add(pointAhead(d, t, s));
+        for (Car o : plugin.cars.cars.values()) {
+            if (o == c || !o.spawned() || !o.world.equals(c.world) || Math.abs(o.y - c.y) > 2.5) continue;
+            if (Math.abs(o.x - c.x) > dist + 3 || Math.abs(o.z - c.z) > dist + 3) continue;
+            for (double[] p : pts) if (Math.hypot(o.x - p[0], o.z - p[1]) < 1.45) return true;
+        }
+        return false;
+    }
+
     /** Room for the whole car on the road out of the junction: no slow car in its first few blocks. */
-    private boolean exitClear(Car c, Driver d, double box, Catalog cat) {
-        Roads.Lane n = d.next;
+    private boolean exitClear(Car c, Roads.Lane n, double box, Catalog cat) {
         if (n == null) return true;
         double need = box + c.halfLength(cat) * 2 + 3;
         for (Car o : plugin.cars.cars.values()) {
-            if (o == c || !o.spawned() || !o.world.equals(c.world)) continue;
+            if (o == c || !o.spawned() || !o.world.equals(c.world) || Math.abs(o.y - c.y) > 2.5) continue;
             double ox = o.x - n.ax, oz = o.z - n.az;
             double a = ox * n.dx + oz * n.dz, s = ox * n.dz - oz * n.dx;
             if (a < box - 1 || a > need || Math.abs(s) > 1.8) continue;
@@ -533,7 +654,7 @@ final class Traffic {
     private boolean oncoming(Car c, Driver d) {
         Roads.Lane L = d.lane;
         for (Car o : plugin.cars.cars.values()) {
-            if (o == c || !o.spawned() || !o.world.equals(c.world) || o.id.equals(d.passing)) continue;
+            if (o == c || !o.spawned() || !o.world.equals(c.world) || o.id.equals(d.passing) || Math.abs(o.y - c.y) > 2.5) continue;
             double ox = o.x - c.x, oz = o.z - c.z;
             double a = ox * L.dx + oz * L.dz, s = ox * L.dz - oz * L.dx;
             if (a < -2 || a > 30 || s < 0.6 || s > 6) continue;
@@ -551,9 +672,55 @@ final class Traffic {
             double f = Math.min(1, Math.max(0, t) + dist / l.length);
             return new double[]{l.ax + (l.bx - l.ax) * f, l.az + (l.bz - l.az) * f};
         }
+        dist -= left;
         Roads.Lane n = d.next;
-        double f = Math.min(1, (dist - left) / n.length);
-        return new double[]{n.ax + (n.bx - n.ax) * f, n.az + (n.bz - n.az) * f};
+        for (int i = 0; ; i++) {
+            if (dist <= n.length || i >= d.later.size()) {
+                double f = Math.min(1, dist / n.length);
+                return new double[]{n.ax + (n.bx - n.ax) * f, n.az + (n.bz - n.az) * f};
+            }
+            dist -= n.length;
+            n = d.later.get(i);
+        }
+    }
+
+    /** How far out from a junction's middle cars wait (its own size, or traffic.junction-half). */
+    private double box(Roads.Node n) {
+        return (n != null && n.box > 0 ? n.box : plugin.getConfig().getDouble("traffic.junction-half", 7.5));
+    }
+
+    /** The roundabout lane coming into a point of the ring, or null. */
+    private static Roads.Lane ringInto(Roads.Graph g, int node) {
+        for (Roads.Lane l : g.into(node)) if (l.edge.ring > 0) return l;
+        return null;
+    }
+
+    /**
+     * Nobody on the roundabout coming towards the way in (the 24 blocks of ring before it) and nobody just past it,
+     * so a car can pull onto the ring.
+     */
+    private Car giveWayTo(Car c, Roads.Node n, Roads.Lane fwd, Roads.Graph g) {
+        List<double[]> pts = new ArrayList<>();
+        Roads.Lane back = ringInto(g, n.id);
+        double left = 24;
+        for (int guard = 0; back != null && left > 0 && guard < 12; guard++) {
+            for (double s = 0; s <= back.length && s <= left; s += 1.0) {
+                double f = 1 - s / back.length;
+                pts.add(new double[]{back.ax + (back.bx - back.ax) * f, back.az + (back.bz - back.az) * f});
+            }
+            left -= back.length;
+            back = ringInto(g, back.from.id);
+        }
+        for (double s = 0; s <= Math.min(fwd.length, 8); s += 1.0) {
+            double f = s / fwd.length;
+            pts.add(new double[]{fwd.ax + (fwd.bx - fwd.ax) * f, fwd.az + (fwd.bz - fwd.az) * f});
+        }
+        for (Car o : plugin.cars.cars.values()) {
+            if (o == c || !o.spawned() || !o.world.equals(c.world) || Math.abs(o.y - c.y) > 3) continue;
+            if (Math.abs(o.x - n.x) > 40 || Math.abs(o.z - n.z) > 40) continue;
+            for (double[] p : pts) if (Math.hypot(o.x - p[0], o.z - p[1]) < 2.3) return o;
+        }
+        return null;
     }
 
     private void release(Car c, Driver d) {

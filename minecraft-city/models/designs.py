@@ -1,5 +1,6 @@
 """Starter building designs for the plugin: a café, a restaurant, a corner shop and a small home, each furnished with
-Realm City furniture and laid out so /design survey passes for its type. They ship in the plugin jar
+Realm City furniture and laid out so /design survey passes for its type, and (towers.py) office towers, hotels,
+blocks of flats, a neon bar, a townhouse and a beach villa. They ship in the plugin jar
 (plugin/src/main/resources/starter) and are installed once into the designs folder; staff then place, adjust and
 save them like any other design.
 
@@ -266,7 +267,8 @@ def home():
 def main():
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
-    ids = [f().write() for f in (cafe, restaurant, shop, home)]
+    import towers
+    ids = [f().write() for f in (cafe, restaurant, shop, home)] + [t.write() for t in towers.all_designs()]
     with open(os.path.join(OUT, "index.txt"), "w") as f:
         f.write("\n".join(ids) + "\n")
     print("wrote", ", ".join(ids), "to", os.path.relpath(OUT, HERE))
