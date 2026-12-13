@@ -38,8 +38,8 @@ import org.slf4j.Logger;
  * Network-wide shortcut commands on the Velocity proxy: /minigames (and any others in shortcuts.properties)
  * send the player to that backend server from wherever they are.
  */
-@Plugin(id = "moddedrealms-network", name = "ModdedrealmsNetwork", version = "1.1.1",
-        description = "Network shortcut commands, new-player routing to the most liked mode, hub counts", authors = {"Moddedrealms"})
+@Plugin(id = "moddedrealms-network", name = "ModdedrealmsNetwork", version = "1.2.0",
+        description = "Network shortcut commands, new-player routing to the most liked mode, hub counts, Discord/website broadcast", authors = {"Moddedrealms"})
 public final class NetworkPlugin {
 
     private final ProxyServer proxy;
@@ -63,6 +63,9 @@ public final class NetworkPlugin {
         proxy.getChannelRegistrar().register(HUB);
         proxy.getScheduler().buildTask(this, this::pushCounts).repeat(3, TimeUnit.SECONDS).schedule();
         proxy.getCommandManager().register(proxy.getCommandManager().metaBuilder("routing").plugin(this).build(), new RoutingCommand());
+        Announcer announcer = new Announcer(this, proxy, logger, dir);
+        announcer.start();
+        proxy.getCommandManager().register(proxy.getCommandManager().metaBuilder("announce").plugin(this).build(), announcer.new Command());
         Map<String, String> shortcuts = load();
         for (Map.Entry<String, String> en : shortcuts.entrySet()) {
             String[] parts = en.getValue().split(",");
