@@ -175,6 +175,70 @@ for _c in PAINTS:
     tex(f"car_doorr_{_c}", fit=True)(lambda c=_c: door_panel(c, 9))
 
 
+def van_panel(colour, length, height, band, text):
+    """A police van's side: paint, a band of blue and yellow blocks along it, and POLICE across the middle."""
+    c = paint(colour)
+    W, H = int(length * 8), int(height * 8)
+    im = vgrad(shade(c, 1.1), shade(c, 0.85), H, W)
+    d = ImageDraw.Draw(im)
+    if band:
+        y0, y1 = int(H * 0.32), int(H * 0.68)
+        step = 12
+        for i, x in enumerate(range(0, W, step)):
+            for row, (ya, yb) in enumerate(((y0, (y0 + y1) // 2), ((y0 + y1) // 2, y1))):
+                col = (28, 60, 160) if (i + row) % 2 == 0 else (240, 205, 30)
+                d.rectangle([x, ya, x + step - 1, yb - 1], fill=col + (255,))
+    if text:
+        fill = (255, 255, 255, 255) if colour == "black" else (20, 40, 120, 255)
+        if band:
+            d.rectangle([W // 2 - 64, int(H * 0.3), W // 2 + 64, int(H * 0.7)], fill=shade(c, 1.0) + (255,))
+        size = int(H * 0.32)
+        while size > 8 and d.textlength(text, font=font(size)) > W * 0.86:
+            size -= 1
+        ctext(d, (W // 2, H // 2 + 2), text, size, fill)
+    d.line([(0, 0), (W, 0)], fill=shade(c, 1.3) + (255,))
+    return im
+
+
+def van_back(colour):
+    """The van's back doors: two doors, small windows up top, the lower half a plain panel."""
+    c = paint(colour)
+    W, H = 128, 128
+    im = vgrad(shade(c, 1.08), shade(c, 0.82), H, W)
+    d = ImageDraw.Draw(im)
+    d.line([(W // 2, 0), (W // 2, H)], fill=(20, 20, 22, 255), width=2)
+    for x0 in (14, W // 2 + 10):
+        d.rectangle([x0, 70, x0 + 40, 100], fill=(30, 38, 48, 255), outline=(15, 15, 17, 255))
+        d.rectangle([x0 + 2, 74, x0 + 38, 78], fill=(220, 220, 220, 255))  # bars on the windows
+        d.rectangle([x0 + 2, 86, x0 + 38, 90], fill=(220, 220, 220, 255))
+    d.rectangle([W // 2 - 12, 32, W // 2 - 4, 36], fill=(205, 210, 215, 255))  # handles
+    d.rectangle([W // 2 + 4, 32, W // 2 + 12, 36], fill=(205, 210, 215, 255))
+    fill = (255, 255, 255, 255) if colour == "black" else (20, 40, 120, 255)
+    ctext(d, (W // 2, 112), "POLICE", 13, fill)
+    return im
+
+
+for _c in ("white", "black"):
+    tex(f"van_lower_{_c}", fit=True)(lambda c=_c: van_panel(c, 14, 8.8, False, "POLICE" if c == "white" else "ARMED POLICE"))
+    tex(f"van_upper_{_c}", fit=True)(lambda c=_c: van_panel(c, 23, 8.7, c == "white", "POLICE" if c == "white" else ""))
+    tex(f"van_back_{_c}", fit=True)(lambda c=_c: van_back(c))
+
+
+@tex("van_cage", fit=True)
+def _van_cage():
+    im = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for x in range(0, 32, 4):
+        d.line([(x, 0), (x, 31)], fill=(150, 155, 160, 255))
+    for y in range(0, 32, 8):
+        d.line([(0, y), (31, y)], fill=(150, 155, 160, 255))
+    return im
+
+
+tex("light_red")(lambda: solid((255, 40, 40)))
+tex("light_blue")(lambda: solid((40, 90, 255)))
+
+
 def see_through(im, alpha):
     """Glass you can see through: keeps the tint, sets the alpha (frames drawn afterwards stay solid)."""
     px = im.load()

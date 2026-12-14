@@ -163,19 +163,48 @@ ones appear in the phone's GPS. Once the hospital is marked, a player who dies i
 then patients go to a first-aid post at the plaza. The jail (the cells), the court and the prison are for the police
 (below); stand at the spot where prisoners should stand when you mark them.
 
-### The police (1.8)
+### The police (1.8, tougher in 1.9)
 
 **Getting wanted.** Speeding past the police (over 1.3x the road's limit, within 32 blocks of a police car or
 officer), fighting, knocking someone down with a car, ramming a police car, hitting an officer and running from the
 police make a player wanted, level 1 to 5 (a red bar at the top says why). Some offences are serious: those go to
 court. The police lose interest if they don't see you for a while; `/police` says where you stand.
 
-**NPC police.** For each wanted player, police cars (one per level, `police.max-units-per-player` (3) at most) drive
-over with the siren on. A car being chased gets a **PIT**: a police car that hits its back corner spins it round and
-stalls it. From level 3 two police cars block the road ahead (a roadblock). When the player stops or gets out, the
-officer jumps out (in a rush, so the door usually stays open), runs over, tases them if they run, and cuffs them. A
-cuffed player sits in the back of the police car, can't get out (the doors are locked) or use the phone, and is
-driven to the jail. Standing still when an officer reaches you counts as giving yourself up.
+**NPC police (1.9).** For each wanted player, police vehicles come with the siren on: one per level
+(`police.max-units-per-player`, 5 at most). Someone driving away gets them sent to the roads ahead, not only behind. They
+plan the way to where you are going (the lane running your way, or the other side of the road if that's quicker to
+reach) and re-plan every half second when close. One you get past turns round on the spot when that is the shorter
+way to you (a handbrake turn at speed, the tail sliding round; a quick three-point turn if it must) instead of going
+round the block. On the straight they drive flat out, but they slow for the bends (a little less than everyone else,
+with the handbrake on the sharp ones), so they make the turn instead of missing it. They go round anything stopped in
+their way (parked cars too, near junctions too) at once, keep to their side when you come the other way (and turn
+round once you're past), and start out facing you. Someone who leaves the roads (a plaza, a park) is driven at across the open ground.
+
+- **Patrol cars**: black, with a push bar and a light bar.
+- **Interceptors** (from level 3, `police.interceptor-from-level`): blue, a spoiler, and about a third faster than
+  any other car in town.
+- **The armed response van** (from level 4, `police.swat-from-level`): a black van with ARMED POLICE on the sides. It
+  stops short of you; three officers with carbines get out of the back and spread round you about 7 blocks off,
+  while the driver goes for the arrest. They shoot at your tyres if you're in a car. On foot they shoot at you
+  (`police.swat-damage`, 3 = 1.5 hearts a hit) until you are down to `police.swat-stop-health` (6 = 3 hearts); then
+  they hold fire and the driver cuffs you. Killed by them anyway, you are booked when you come round. The white
+  police van is the same body.
+- **Shots at your tyres** (from level 3, `police.tyre-shots-from-level`): officers shoot out of their car windows
+  when they have a clear line, about one try every two seconds each. Two flat tyres and the car limps.
+- **Roadblocks** (from level 3, every `police.roadblock-every` seconds, 35): two cars across the road ahead. From
+  level 4 there's also a **spike strip** 14 blocks before them (`police.spikes-from-level`): drive over it and every
+  tyre goes.
+- **The PIT** is real crash physics. Cars that hit each other get an impulse at the point of contact, from their
+  masses (the van is heavier) and where they were hit. A hit on the back corner swings the tail out, and the car
+  carries on the way it was going while it turns, sliding until the tyres scrub the speed off. Fast and far enough
+  sideways, it keeps spinning. A police car lines up beside your back wheel, matches your speed, then turns in on
+  your back corner. The spun car's driver loses control until it stops, and the engine stalls.
+
+When the player stops or gets out, the officer jumps out (in a rush, so the door usually stays open), runs over,
+tases them if they run, and cuffs them. A cuffed player sits in the back of the police car, can't get out (the doors
+are locked) or use the phone, and is driven to the jail. Standing still when an officer reaches you counts as giving
+yourself up. The police lose track of you after 40 s plus 15 s a level unseen (70 blocks). Staff can send one
+vehicle of a kind after a wanted player with `/police send <player> patrol|interceptor|swat`.
 
 **The police job** (phone, Police officer, or `/job police`; needs a car licence). A black police car with a light
 bar and siren, and four items:
@@ -248,7 +277,7 @@ kerb, and gives up if it hasn't reached you in 2 minutes.
 | `/police backup` | On a police shift: NPC units set up a roadblock ahead of the car you're chasing |
 | `/plead guilty\|not-guilty` | Your plea in court |
 | `/police wanted <player> <1-5> [crime]`, `/police clear <player>` (admins) | Make someone wanted, or let them go |
-| `/police gear`, `/police call <theft\|chase>`, `/police chase`, `/police units` (admins) | Police gear, a call now, an NPC car chase nearby, what the police are doing |
+| `/police gear`, `/police call <theft\|chase>`, `/police chase`, `/police units`, `/police send <player> patrol\|interceptor\|swat` (admins) | Police gear, a call now, an NPC car chase nearby, what the police are doing, one police vehicle after a wanted player |
 | `/city service`, `/city service <hospital\|police\|fire\|jail\|court\|prison> here\|clear` (admins) | Mark where the public services are |
 | `/taxi`, `/taxi cancel` | Call a taxi (or see where it is), call it off |
 | `/licence give\|take <player> <B\|TAXI\|A\|C>` (admins) | Hand out or take away a licence |
@@ -280,7 +309,9 @@ silver, white, yellow; engines (`/car engines`): `i4` 1.6 four-cylinder (the def
 steering wheel that turns, all display entities moved together every tick.
 
 - Right-click a door: it opens, you sit in that seat, it shuts. The driver's door starts the engine.
-- W/S drive and brake (S again to reverse), A/D steer, space is the handbrake, Ctrl the horn, sneak to get out
+- W/S drive and brake (S again to reverse), A/D steer, space is the handbrake, Ctrl the horn, sneak to get out.
+  The handbrake at speed with the wheel turned hard (1.9) locks the back wheels: the tail steps out and the car
+  slides round
   (the door opens and you step out beside it).
 - Owners punch a door to lock or unlock (`/car lock` too). Locked cars only open for their owner.
 - `/car list`, `/car call` (brings your car to you).
@@ -483,6 +514,18 @@ On a local Paper 1.21.11 server with a bot (mineflayer):
   - Traffic with the 1.7.1 fix, two or three runs each: 14% and 23% of cars stopped at the plaza, 16% to 29% in Old
     Town, 17% and 30% at the foundry (the higher runs had an NPC chase going on nearby; these numbers vary a lot).
     A stolen car left in the road is towed away once nobody is by it. No errors in the server log.
+- **1.9 tougher police** (bots on the live map copy, services marked round the plaza):
+  - A police log of each chasing car every second (`police.debug-chase`) found why they hung back: within 26 blocks
+    the PIT line-up slowed them down the further behind they were. Fixed, an NPC car thief on empty roads was caught
+    and spun by a PIT 5 s into the chase; in normal traffic too (5 of 5 checks, the car towed, the driver taken in).
+  - A bot driving off at wanted level 1 (one patrol car, no roadblocks): caught and spun by a PIT on its own car,
+    arrested after 50 s; other runs ended in 26 to 32 s when the bot stopped or crashed.
+  - Level 5: the armed response van, interceptors, and a roadblock with a spike strip that shredded the bot's tyres;
+    arrested after 32 s. Another run ended in 6 s when the bot drove into the armed team (no time for tyre shots).
+  - Level 4 on foot with only the van sent: the team got out of the back, the driver made the arrest and the
+    prisoner sat in the van (4 of 4).
+  - The 1.8 checks again: shoplifter 11 of 11, stolen car with a player officer 14 of 14, wanted player through
+    court and prison 9 of 9, speeding 2 of 2. No errors in the server log.
 
 Not checked in a real client yet: how the doors, wheels and steering wheel look while moving, and what the sounds
 sound like.

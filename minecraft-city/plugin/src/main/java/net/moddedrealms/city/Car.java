@@ -67,8 +67,15 @@ final class Car {
     // police business: flat tyres (shot out; by wheel, as Catalog.wheels: rear right, rear left, front right, front
     // left), a spin (a PIT manoeuvre: the yaw keeps turning for a moment), and a suspect fleeing the police
     transient boolean[] flat;
-    transient double spinRate;
     transient int spinTicks, stallTicks;
+    // crash physics: a sideways slide (blocks a tick, world x and z) and a spin (degrees a tick) from being hit or
+    // spun out, carried on by the car's momentum and scrubbed off by the tyres (Car.impact)
+    transient double slideX, slideZ, spinVel;
+    // a police vehicle's kind: null (a patrol car), "interceptor" (fast, push bar and spoiler) or "van" (the police
+    // van: prisoners, or the armed response team); "swat" marks the armed response van
+    transient String kind;
+    transient boolean swat;
+    transient ItemDisplay kit; // the push bar (and spoiler) on a police car
     transient boolean fleeing;
     transient boolean pursuit; // a police car chasing someone: the fast siren
     transient int sirenAt;
@@ -97,12 +104,77 @@ final class Car {
         if (spawned()) body.getWorld().spawnParticle(Particle.LARGE_SMOKE, p[0], p[1], p[2], 6, 0.2, 0.1, 0.2, 0.02);
     }
 
-    /** Sent into a spin (dir -1: nose swings left, +1: right), and the engine stalls when it stops. */
+    /** Sent into a spin (dir -1: nose swings left, +1: right): the driver loses control, the car carries on the way
+     *  it was going while it turns, and the engine stalls when it stops. */
     void spinOut(double dir) {
         if (spinTicks > 0) return;
-        spinRate = dir * (14 + Math.random() * 6);
-        spinTicks = 34;
-        speed *= 0.6;
+        spinVel = dir * (11 + Math.random() * 4);
+        spinTicks = 40;
+    }
+
+    /** The flashing light: on the roof, or on top of the van's box. */
+    double beaconY() {
+        return "van".equals(kind) ? 28.6 : "police".equals(service) ? 20.6 : 19;
+    }
+
+    double mass() {
+        return "van".equals(kind) ? 1.9 : "interceptor".equals(kind) ? 1.15 : 1.0;
+    }
+
+    /** The body model: the saloon, or the police van. */
+    String bodyModel() {
+        return ("van".equals(kind) ? "car_van_" : "car_saloon_") + colour;
+    }
+
+    /**
+     * Car `a` drove into car `b`: a collision impulse at the point of contact, so each car gets a push along the
+     * contact normal by their masses, and a spin from where it was hit (a hit on the back corner swings the tail
+     * out: a PIT). Rigid boxes, a little bounce (restitution 0.15), no friction between the bodies. False if they
+     * were hardly closing (a nudge in a queue, handled the old way).
+     */
+    static boolean impact(Catalog cat, Car a, Car b) {
+        double[] fa = a.forward(), la = a.left(), fb = b.forward(), lb = b.left();
+        double wa = Math.toRadians(a.spinVel), wb = Math.toRadians(b.spinVel);
+        double vax = fa[0] * a.speed + a.slideX, vaz = fa[1] * a.speed + a.slideZ;
+        double vbx = fb[0] * b.speed + b.slideX, vbz = fb[1] * b.speed + b.slideZ;
+        // the contact: the end of `a` that leads, at the point across it nearest b's middle
+        double hla = a.halfLength(cat), hwa = a.halfWidth(cat), hlb = b.halfLength(cat), hwb = b.halfWidth(cat);
+        double lead = a.speed >= 0 ? 1 : -1;
+        double off = Math.max(-hwa, Math.min(hwa, (b.x - a.x) * la[0] + (b.z - a.z) * la[1]));
+        double px = a.x + fa[0] * hla * lead + la[0] * off, pz = a.z + fa[1] * hla * lead + la[1] * off;
+        // the normal: from the face of b that point is against, into b
+        double rbx = px - b.x, rbz = pz - b.z;
+        double along = rbx * fb[0] + rbz * fb[1], across = rbx * lb[0] + rbz * lb[1];
+        double nx, nz;
+        if (Math.abs(along) / hlb > Math.abs(across) / hwb) {
+            nx = -fb[0] * Math.signum(along);
+            nz = -fb[1] * Math.signum(along);
+        } else {
+            nx = -lb[0] * Math.signum(across);
+            nz = -lb[1] * Math.signum(across);
+        }
+        double rax = px - a.x, raz = pz - a.z;
+        // how fast the two points are closing (a spinning body's point moves at w x r: (-rz, rx) for yaw-positive w)
+        double pvax = vax + wa * -raz, pvaz = vaz + wa * rax, pvbx = vbx + wb * -rbz, pvbz = vbz + wb * rbx;
+        double vn = (pvax - pvbx) * nx + (pvaz - pvbz) * nz;
+        if (vn < 0.06) return false;
+        double ma = a.mass(), mb = b.mass();
+        double ia = ma * (4 * hla * hla + 4 * hwa * hwa) / 12, ib = mb * (4 * hlb * hlb + 4 * hwb * hwb) / 12;
+        double ca = rax * nz - raz * nx, cb = rbx * nz - rbz * nx;
+        double j = (1 + 0.15) * vn / (1 / ma + 1 / mb + ca * ca / ia + cb * cb / ib);
+        vax -= j / ma * nx;
+        vaz -= j / ma * nz;
+        vbx += j / mb * nx;
+        vbz += j / mb * nz;
+        a.spinVel = Math.max(-18, Math.min(18, a.spinVel - Math.toDegrees(ca * j / ia)));
+        b.spinVel = Math.max(-18, Math.min(18, b.spinVel + Math.toDegrees(cb * j / ib)));
+        a.speed = vax * fa[0] + vaz * fa[1];
+        a.slideX = vax - fa[0] * a.speed;
+        a.slideZ = vaz - fa[1] * a.speed;
+        b.speed = vbx * fb[0] + vbz * fb[1];
+        b.slideX = vbx - fb[0] * b.speed;
+        b.slideZ = vbz - fb[1] * b.speed;
+        return true;
     }
 
     boolean spawned() {
@@ -170,7 +242,11 @@ final class Car {
         World w = bukkitWorld(plugin);
         Catalog c = plugin.catalog;
         double s = c.carScale;
-        body = tag(plugin, Furniture.display(loc(w, x, y, z, yaw + 180), "car_saloon_" + colour, s, false, 2), "body", -1);
+        body = tag(plugin, Furniture.display(loc(w, x, y, z, yaw + 180), bodyModel(), s, false, 2), "body", -1);
+        if ("police".equals(service) && !"van".equals(kind)) {
+            double[] kp = at(c, 8, 0, 8 + c.kitShift);
+            kit = tag(plugin, Furniture.display(loc(w, kp[0], kp[1], kp[2], yaw + 180), "interceptor".equals(kind) ? "car_kit_interceptor" : "car_kit_police", s, false, 2), "kit", -1);
+        }
         int n = c.doors.size();
         doors = new ItemDisplay[n];
         hitboxes = new Interaction[n];
@@ -205,7 +281,7 @@ final class Car {
         seats = new ItemDisplay[c.seats.size()];
         partTransforms(c, plugin.ticks());
         if (service != null) {
-            double[] r = at(c, 8, 19, 5);
+            double[] r = at(c, 8, beaconY(), 5);
             beacon = w.spawn(loc(w, r[0], r[1], r[2], 0), org.bukkit.entity.BlockDisplay.class, b -> {
                 b.setBlock(org.bukkit.Material.BLUE_CONCRETE.createBlockData());
                 b.setTransformation(new Transformation(new Vector3f(-0.22f, 0, -0.22f), new Quaternionf(), new Vector3f(0.44f, 0.14f, 0.44f), new Quaternionf()));
@@ -215,7 +291,7 @@ final class Car {
                 b.getPersistentDataContainer().set(plugin.kKind, PersistentDataType.STRING, "carbeacon");
             });
             badge = w.spawn(loc(w, r[0], r[1] + 0.5, r[2], 0), org.bukkit.entity.TextDisplay.class, t -> {
-                t.text(net.kyori.adventure.text.Component.text(service.toUpperCase(), switch (service) {
+                t.text(net.kyori.adventure.text.Component.text(swat ? "ARMED POLICE" : service.toUpperCase(), switch (service) {
                     case "police" -> net.kyori.adventure.text.format.NamedTextColor.BLUE;
                     case "fire" -> net.kyori.adventure.text.format.NamedTextColor.RED;
                     default -> net.kyori.adventure.text.format.NamedTextColor.DARK_GREEN;
@@ -283,7 +359,8 @@ final class Car {
         }
         if (npcDriver != null) npcDriver.remove();
         npcDriver = null;
-        for (Entity e : new Entity[]{body, steeringWheel, beacon, badge}) if (e != null) e.remove();
+        for (Entity e : new Entity[]{body, steeringWheel, beacon, badge, kit}) if (e != null) e.remove();
+        kit = null;
         beacon = null;
         badge = null;
         if (doors != null) for (Entity e : doors) if (e != null) e.remove();
@@ -293,6 +370,7 @@ final class Car {
         doors = wheels = seats = null;
         hitboxes = null;
         speed = vy = 0;
+        slideX = slideZ = spinVel = 0;
         engineOn = false;
     }
 
@@ -349,6 +427,10 @@ final class Car {
         Catalog c = plugin.catalog;
         World w = bukkitWorld(plugin);
         body.teleport(loc(w, x, y, z, yaw + 180));
+        if (kit != null) {
+            double[] kp = at(c, 8, 0, 8 + c.kitShift);
+            kit.teleport(loc(w, kp[0], kp[1], kp[2], yaw + 180));
+        }
         for (int i = 0; i < doors.length; i++) {
             Catalog.Door d = c.doors.get(i);
             double[] h = at(c, d.hingeX, 0, d.hingeZ);
@@ -363,7 +445,7 @@ final class Car {
         double[] sc = c.steering, p = at(c, sc[0], sc[1], sc[2]);
         steeringWheel.teleport(loc(w, p[0], p[1], p[2], yaw + 180));
         if (beacon != null) {
-            double[] r = at(c, 8, 19, 5);
+            double[] r = at(c, 8, beaconY(), 5);
             beacon.teleport(loc(w, r[0], r[1], r[2], 0));
             if (badge != null) badge.teleport(loc(w, r[0], r[1] + 0.5, r[2], 0));
         }
@@ -382,7 +464,9 @@ final class Car {
         final double IDLE = eng.idle, RED_LINE = eng.redline;
         Controls in = controls;
         boolean hasDriver = rider(0) != null;
-        double top = plugin.getConfig().getDouble("cars.top-speed", 1.05) * eng.top;
+        double gearing = eng.top * ("interceptor".equals(kind) ? 1.38 : "van".equals(kind) ? 0.95 : 1);
+        double top = plugin.getConfig().getDouble("cars.top-speed", 1.05) * gearing;
+        double enginePull = eng.pull * ("interceptor".equals(kind) ? 1.8 : "van".equals(kind) ? 0.85 : 1);
         int flats = flats();
         if (flats > 0) top *= Math.max(0.3, 1 - 0.22 * flats);
         // engine: starting, running, stopping
@@ -404,7 +488,7 @@ final class Car {
         }
         if (!hasDriver && !npc) in.clear();
         if (!hasDriver && !npc) in.brake = 0.4; // the handbrake goes on when you get out
-        if (Math.abs(speed) < 0.001 && in.throttle == 0 && vy == 0 && !hasDriver && !npc && steer == 0) return false;
+        if (Math.abs(speed) < 0.001 && in.throttle == 0 && vy == 0 && !hasDriver && !npc && steer == 0 && spinVel == 0 && slideX == 0 && slideZ == 0) return false;
 
         // throttle the other way to the car's motion brakes it first (it only reverses with reverse selected)
         if (in.throttle > 0 && (in.reverse ? speed > 0.02 : speed < -0.02)) {
@@ -416,13 +500,13 @@ final class Car {
         double v = Math.abs(speed);
         if (in.reverse) gear = 0;
         else if (gear == 0 && speed >= -0.01) gear = 1;
-        double wheelRpm = gear == 0 ? RED_LINE * v / 0.25 : RED_LINE * v / (GEAR_TOP[gear - 1] * eng.top);
+        double wheelRpm = gear == 0 ? RED_LINE * v / 0.25 : RED_LINE * v / (GEAR_TOP[gear - 1] * gearing);
         if (gear >= 1) {
             if (gear < 5 && wheelRpm > (in.throttle > 0.5 ? RED_LINE * 0.93 : RED_LINE * 0.45)) {
                 gear++;
                 shiftCut = 4;
             } else if (gear > 1 && wheelRpm < RED_LINE * 0.25) gear--;
-            wheelRpm = RED_LINE * v / (GEAR_TOP[gear - 1] * eng.top);
+            wheelRpm = RED_LINE * v / (GEAR_TOP[gear - 1] * gearing);
         }
         double target = engineOn ? Math.max(wheelRpm, IDLE + (gear <= 1 && v < 0.2 ? 2000 * in.throttle : 300 * in.throttle)) : 0;
         target = Math.min(target, RED_LINE + 150);
@@ -432,7 +516,7 @@ final class Car {
         double torque = 0.78 + 0.22 * Math.sin(Math.PI * Math.min(1, Math.max(0, (rpm - IDLE) / (RED_LINE - IDLE))));
         if (shiftCut > 0) shiftCut--;
         if (gear >= 1 && in.throttle > 0 && speed > -0.02) {
-            speed += in.throttle * GEAR_PULL[gear - 1] * eng.pull * torque * (shiftCut > 0 ? 0.25 : 1);
+            speed += in.throttle * GEAR_PULL[gear - 1] * enginePull * torque * (shiftCut > 0 ? 0.25 : 1);
         } else if (gear == 0 && in.throttle > 0 && speed < 0.02) {
             speed -= in.throttle * 0.010;
             speed = Math.max(speed, -0.24);
@@ -455,11 +539,12 @@ final class Car {
         double wheelbase = (c.wheels.get(2)[2] - c.wheels.get(0)[2]) / 16 * c.carScale;
         double yawRate = Math.toDegrees(speed / wheelbase * Math.tan(Math.toRadians(maxSteer(c) * steer)));
         if (in.handbrake && v > 0.25) yawRate *= 1.6;
-        if (spinTicks > 0) { // spun round (a PIT): the tail slides out, the driver has no say
+        // a handbrake turn: the back wheels lock and the tail steps out, so the car swings round as it slides on
+        if (in.handbrake && speed > 0.25 && Math.abs(steer) > 0.6 && spinTicks == 0)
+            spinVel = Math.max(-8, Math.min(8, spinVel + Math.signum(steer) * 0.6));
+        if (spinTicks > 0) { // spun round (a PIT): the driver has no say until it stops
             spinTicks--;
-            yawRate = spinRate;
-            spinRate *= 0.92;
-            speed *= 0.95;
+            yawRate *= 0.1;
             if (now % 3 == 0) {
                 double[] r = at(c, 8, 0.5, -10);
                 bukkitWorld(plugin).spawnParticle(Particle.CLOUD, r[0], r[1], r[2], 3, 0.6, 0.05, 0.6, 0.02);
@@ -471,11 +556,45 @@ final class Car {
                 sound(plugin, "car.stop", 0.9f, 1.1f);
             }
         }
-        float newYaw = (float) (yaw + yawRate);
+        float newYaw = (float) (yaw + yawRate + spinVel);
 
         // move, unless something is in the way
         double[] f = {-Math.sin(Math.toRadians(newYaw)), Math.cos(Math.toRadians(newYaw))};
-        double nx = x + f[0] * speed, nz = z + f[1] * speed;
+        double mx = f[0] * speed, mz = f[1] * speed;
+        boolean skidding = spinTicks > 0 || spinVel != 0 || slideX != 0 || slideZ != 0;
+        if (skidding) {
+            // skidding: the car keeps going the way it was going while its nose turns; the part of that which is now
+            // sideways is scrubbed off by the tyres (slowly while it spins, fast once it is only sliding)
+            double[] fo = forward();
+            double vx = fo[0] * speed + slideX, vz = fo[1] * speed + slideZ;
+            double along = vx * f[0] + vz * f[1];
+            double sx = vx - f[0] * along, sz = vz - f[1] * along;
+            double sideways = Math.hypot(sx, sz), total = Math.hypot(vx, vz);
+            double keep = (spinTicks > 0 || Math.abs(spinVel) > 3 ? 0.92 : 0.78) - (flats > 0 ? 0.04 : 0);
+            slideX = sx * keep;
+            slideZ = sz * keep;
+            speed = along;
+            // oversteer: going fast with the nose well off the way it's going, the back has let go and it keeps
+            // turning; otherwise the spin dies away, faster as the car slows
+            double slip = total > 1e-3 ? Math.toDegrees(Math.asin(Math.min(1, sideways / total))) : 0;
+            if (total > 0.35 && slip > 25 && Math.abs(spinVel) > 1.5) spinVel = Math.signum(spinVel) * Math.min(16, Math.abs(spinVel) + 0.5);
+            else spinVel *= total > 0.25 ? 0.93 : 0.8;
+            if (Math.abs(spinVel) < 0.3) spinVel = 0;
+            if (Math.hypot(slideX, slideZ) < 0.01) slideX = slideZ = 0;
+            mx = f[0] * speed + slideX;
+            mz = f[1] * speed + slideZ;
+            if (sideways > 0.08) {
+                if (skidCooldown <= 0) {
+                    sound(plugin, "car.skid", (float) Math.min(1, 0.5 + sideways), 0.85f + (float) Math.random() * 0.2f);
+                    skidCooldown = 14;
+                }
+                if (now % 2 == 0) {
+                    double[] r = at(c, 8, 0.5, -6);
+                    bukkitWorld(plugin).spawnParticle(Particle.CLOUD, r[0], r[1], r[2], 2, 0.7, 0.05, 0.7, 0.01);
+                }
+            }
+        }
+        double nx = x + mx, nz = z + mz;
         World w = bukkitWorld(plugin);
         Car hitCar = plugin.cars.blocking(this, nx, nz, newYaw);
         double ground = groundUnder(c, w, nx, nz, newYaw);
@@ -491,9 +610,23 @@ final class Car {
                 w.spawnParticle(Particle.CRIT, x + f[0] * halfLength(c), y + 0.6, z + f[1] * halfLength(c), 12, 0.4, 0.3, 0.4, 0.2);
                 crashCooldown = 10;
             }
-            if (hitCar != null) plugin.police.collision(this, hitCar, v);
-            speed = -speed * 0.25;
-            if (hitCar != null && !hitCar.npc && !hitCar.occupied()) hitCar.speed += speed * -0.5; // a nudge
+            if (skidding) { // back to how it was moving relative to where it still points
+                double[] fo = forward();
+                double vx = f[0] * speed + slideX, vz = f[1] * speed + slideZ;
+                speed = vx * fo[0] + vz * fo[1];
+                slideX = vx - fo[0] * speed;
+                slideZ = vz - fo[1] * speed;
+            }
+            if (hitCar != null && impact(c, this, hitCar)) {
+                plugin.police.collision(this, hitCar, v);
+            } else {
+                if (hitCar != null) plugin.police.collision(this, hitCar, v);
+                speed = -speed * 0.25;
+                slideX *= -0.2;
+                slideZ *= -0.2;
+                spinVel *= 0.4;
+                if (hitCar != null && !hitCar.npc && !hitCar.occupied()) hitCar.speed += speed * -0.5; // a nudge
+            }
             ground = groundUnder(c, w, x, z, yaw);
         } else {
             x = nx;
