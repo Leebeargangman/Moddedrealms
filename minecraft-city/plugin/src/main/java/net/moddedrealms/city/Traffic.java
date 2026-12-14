@@ -2,6 +2,7 @@ package net.moddedrealms.city;
 
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,6 +57,9 @@ final class Traffic {
         java.util.UUID chasePlayer;
         double[] chaseSpot; // after someone on foot: where they are
         int rerouteAt;
+        int moves, lastMove; // jumps to a quiet road after getting stuck, and when the last one was
+        double anchorX, anchorZ; // where the car was when it last got 3 blocks anywhere, and when (stuck check)
+        int anchorTick;
     }
 
     static final String[] SKINS = {"alex", "ari", "efe", "kai", "makena", "noor", "steve", "sunny", "zuri"};
@@ -65,7 +69,7 @@ final class Traffic {
     final Map<String, Driver> drivers = new HashMap<>();
     // world -> junction point -> the cars in it, each with its path through it
     private final Map<String, Map<Integer, Map<String, double[][]>>> junctions = new HashMap<>();
-    int stuckRemoved; // NPC cars taken away because they were stuck (since the server started), for /traffic
+    int stuckRemoved, stuckMoved; // NPC cars taken away / moved to a quiet road because they were stuck (since the start), for /traffic
 
     Traffic(CityPlugin plugin) {
         this.plugin = plugin;
@@ -92,29 +96,116 @@ final class Traffic {
             double every = plugin.getConfig().getDouble("traffic.emergency-every", 150);
             if (every > 0 && random.nextDouble() < 40.0 / (every * 20) && emergencies(w) == 0) spawnEmergency(w, g, null, null);
         }
-        // stuck or orphaned NPC cars go
+        // stuck NPC cars jump to a quiet road nearby (or go, if there is none); orphaned or far-off ones go
+        int stillLimit = (int) (plugin.getConfig().getDouble("traffic.stuck-seconds", 20) * 20);
+        int nearLimit = (int) (plugin.getConfig().getDouble("traffic.stuck-seconds-near-player", 45) * 20);
+        double despawn = plugin.getConfig().getDouble("traffic.despawn-distance", 128);
+        boolean log = plugin.getConfig().getBoolean("traffic.log-stuck", false);
         for (Car c : new ArrayList<>(plugin.cars.cars.values())) {
             if (!c.npc) continue;
             World w = c.bukkitWorld(plugin);
-            // stuck: gone after 30 s out of a player's way, or after 90 s regardless
             double far = plugin.cars.nearestPlayer(w, c.x, c.z);
-            // (or rocking to and fro for a minute without getting anywhere)
-            Driver dd = drivers.get(c.id);
-            if (dd != null && (dd.hiredBy != null || dd.keep)) continue;
-            boolean stuck = (c.stillTicks > 600 && far > 24) || c.stillTicks > 1800 || (dd != null && dd.laneTicks > 1200 && far > 24);
-            if (!drivers.containsKey(c.id) || stuck || far > plugin.getConfig().getDouble("traffic.despawn-distance", 128)) {
-                if (stuck && drivers.containsKey(c.id)) {
-                    stuckRemoved++;
-                    if (plugin.getConfig().getBoolean("traffic.log-stuck", false)) {
-                        Driver d = drivers.get(c.id);
-                        plugin.getLogger().info("stuck NPC car " + c.id + " at " + (int) c.x + " " + (int) c.z + " heading for point "
-                                + (d.lane == null ? "-" : d.lane.to.id) + ": " + d.why + describe(d.why) + (c.bump != null ? " / " + c.bump : "")
-                                + (d.turning ? " / turning round" : "") + (d.passing != null ? " / passing " + d.passing : ""));
-                    }
-                }
-                remove(c);
+            Driver d = drivers.get(c.id);
+            if (d != null && (d.anchorTick == 0 || Math.hypot(c.x - d.anchorX, c.z - d.anchorZ) > 3)) {
+                d.anchorX = c.x;
+                d.anchorZ = c.z;
+                d.anchorTick = now;
             }
+            if (d != null && (d.hiredBy != null || d.keep)) continue; // (police business stays put)
+            // stuck: not 3 blocks further on in 20 s out of a player's way (45 s next to one; creeping or rocking
+            // counts as stuck too), or a minute on one stretch of road without getting to its end (two next to a player)
+            int stillFor = d == null ? 0 : now - d.anchorTick;
+            boolean stuck = d != null && ((stillFor > stillLimit && far > 24) || stillFor > nearLimit
+                    || (d.laneTicks > 1200 && far > 24) || d.laneTicks > 2400);
+            if (stuck) {
+                String was = log ? "stuck NPC car " + c.id + " at " + (int) c.x + " " + (int) c.z + " heading for point "
+                        + (d.lane == null ? "-" : d.lane.to.id) + ": " + d.why + describe(d.why) + (c.bump != null ? " / " + c.bump : "")
+                        + (d.turning ? " / turning round" : "") + (d.passing != null ? " / passing " + d.passing : "") : null;
+                double[] to = relocate(c, d, w, w == null ? null : plugin.roads.graphIfAny(w), now);
+                if (to != null) {
+                    stuckMoved++;
+                    if (log) plugin.getLogger().info(was + " -> moved to " + (int) to[0] + " " + (int) to[1] + " (" + (int) to[2] + " cars within 40)");
+                } else {
+                    stuckRemoved++;
+                    if (log) plugin.getLogger().info(was + " -> taken away (nowhere quiet nearby)");
+                    remove(c);
+                }
+                continue;
+            }
+            if (d == null || far > despawn) remove(c);
         }
+    }
+
+    /**
+     * A stuck NPC car jumps to a quiet stretch of road near where it was: 30 to 120 blocks away, 32 or more from every
+     * player (so nobody sees it appear) but close enough to one to stay, and with as few cars about as possible. It
+     * drives on from there. Returns {x, z, cars within 40 blocks}, or null if there is nowhere good or the car has
+     * already been moved three times in two minutes (then it goes instead).
+     */
+    double[] relocate(Car c, Driver d, World w, Roads.Graph g, int now) {
+        if (w == null || g == null || d == null || d.hiredBy != null || d.stopLane != null || d.keep || d.parked || !c.spawned()) return null;
+        if (now - d.lastMove > 2400) d.moves = 0;
+        if (d.moves >= 3) return null;
+        double min = plugin.getConfig().getDouble("traffic.unstick-min", 30), max = plugin.getConfig().getDouble("traffic.unstick-max", 120);
+        double keep = plugin.getConfig().getDouble("traffic.despawn-distance", 128) - 16;
+        List<Car> others = new ArrayList<>();
+        for (Car o : plugin.cars.cars.values()) if (o != c && o.world.equals(c.world)) others.add(o);
+        List<Roads.Lane> lanes = g.lanes();
+        List<double[]> spots = new ArrayList<>(); // x, z, score, lane, cars within 40
+        for (int i = 0; i < lanes.size(); i++) {
+            Roads.Lane lane = lanes.get(i);
+            if (lane.length < 16 || lane.edge.ring > 0) continue;
+            double x = (lane.ax + lane.bx) / 2, z = (lane.az + lane.bz) / 2;
+            double dist = Math.hypot(x - c.x, z - c.z);
+            if (dist < min || dist > max) continue;
+            double player = plugin.cars.nearestPlayer(w, x, z);
+            if (player < 32 || player > keep) continue;
+            if (!w.isChunkLoaded((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)) continue;
+            int near = 0;
+            double closest = Double.MAX_VALUE;
+            for (Car o : others) {
+                double od = Math.hypot(o.x - x, o.z - z);
+                if (od < 40) near++;
+                closest = Math.min(closest, od);
+            }
+            if (closest < 14) continue;
+            spots.add(new double[]{x, z, near * 40 + dist * 0.25 + random.nextDouble() * 8, i, near});
+        }
+        spots.sort(Comparator.comparingDouble(s -> s[2]));
+        for (int k = 0; k < Math.min(6, spots.size()); k++) {
+            double[] s = spots.get(k);
+            Roads.Lane lane = lanes.get((int) s[3]);
+            double y = Car.groundAt(w, s[0], s[1], lane.y(0.5) + 1);
+            if (Math.abs(y - lane.y(0.5)) > 2) continue;
+            release(c, d);
+            d.lane = lane;
+            d.later.clear();
+            d.next = choose(g, lane);
+            plan(g, d);
+            d.holdPassed = false;
+            d.waiting = d.slowTicks = d.reverseTicks = d.faceOff = d.laneTicks = d.passTicks = d.blockedTicks = d.animalTicks = 0;
+            d.turning = false;
+            d.leg = 1;
+            d.legTicks = d.legs = d.stuckTicks = 0;
+            d.passing = null;
+            d.shift = d.shiftTarget = 0;
+            d.why = "";
+            d.moves++;
+            d.lastMove = now;
+            d.anchorX = s[0];
+            d.anchorZ = s[1];
+            d.anchorTick = now;
+            c.x = s[0];
+            c.y = y;
+            c.z = s[1];
+            c.yaw = (float) lane.yaw();
+            c.speed = c.vy = c.steer = 0;
+            c.stillTicks = 0;
+            c.bump = null;
+            c.place(plugin);
+            return new double[]{s[0], s[1], s[4]};
+        }
+        return null;
     }
 
     /** Puts one NPC car on a lane near a player (out of sight), or near a spot. */
@@ -555,16 +646,22 @@ final class Traffic {
                 if (!crosses(mine, e.getValue())) continue;
                 free = false;
                 waitFor = other.id;
-                // a car that has sat in the junction for 10 s: take it away if nobody is watching
+                // a car that has sat in the junction for 10 s: move it to a quiet road nearby (or take it away) if
+                // nobody is watching
                 boolean longHeld = now - od.holdSince > 400; // 20 s in one junction is stuck, still or rocking
                 if ((other.stillTicks > 200 || longHeld) && now - od.holdSince > 200 && plugin.cars.nearestPlayer(w, other.x, other.z) > 24) {
-                    if (plugin.getConfig().getBoolean("traffic.log-stuck", false))
-                        plugin.getLogger().info("stuck in junction " + node + ": NPC car " + other.id + " at " + String.format("%.1f %.1f yaw %.0f", other.x, other.z, other.yaw)
-                                + " lane " + od.lane.from.id + ">" + od.lane.to.id + (od.next == null ? "" : ">" + od.next.to.id) + " " + od.why
-                                + (other.bump != null ? " / " + other.bump : "") + describe(od.why));
+                    String was = "stuck in junction " + node + ": NPC car " + other.id + " at " + String.format("%.1f %.1f yaw %.0f", other.x, other.z, other.yaw)
+                            + " lane " + od.lane.from.id + ">" + od.lane.to.id + (od.next == null ? "" : ">" + od.next.to.id) + " " + od.why
+                            + (other.bump != null ? " / " + other.bump : "") + describe(od.why);
                     it.remove();
-                    remove(other);
-                    stuckRemoved++;
+                    double[] to = relocate(other, od, w, g, now);
+                    if (to != null) stuckMoved++;
+                    else {
+                        remove(other);
+                        stuckRemoved++;
+                    }
+                    if (plugin.getConfig().getBoolean("traffic.log-stuck", false))
+                        plugin.getLogger().info(was + (to != null ? " -> moved to " + (int) to[0] + " " + (int) to[1] + " (" + (int) to[2] + " cars within 40)" : " -> taken away"));
                     free = true; // checked again next tick against the rest
                     break;
                 }

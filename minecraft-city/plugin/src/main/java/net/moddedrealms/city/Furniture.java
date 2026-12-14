@@ -1,8 +1,15 @@
 package net.moddedrealms.city;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Location;
@@ -137,6 +144,59 @@ final class Furniture {
         return out;
     }
 
+    // ---------------------------------------------------------------------------------------------- leftovers
+
+    private int straysNow, straysTotal, strayClock;
+    private String strayAt;
+
+    /**
+     * Furniture or a seat that no building owns any more, or that stands outside the building that owns it: left
+     * behind when a building was taken down while its chunk's entities weren't loaded (the 1.4.0 city rebuild left the
+     * old city's furniture standing in the new streets). When unsure (buildings.json not read, or the building's
+     * design missing) it isn't a stray.
+     */
+    boolean stray(Entity e) {
+        String k = kind(e);
+        if (!KIND_FURNITURE.equals(k) && !KIND_SEAT.equals(k)) return false;
+        if (!plugin.designs.buildingsRead) return false;
+        Integer id = building(e);
+        if (id == null) return true;
+        if (plugin.designs.unknown.contains(id)) return false;
+        Designs.Building b = plugin.designs.buildings.get(id);
+        if (b == null) return true;
+        if (b.w <= 0 || b.h <= 0 || b.d <= 0) return false;
+        if (!b.world.equals(e.getWorld().getName())) return true;
+        Location l = e.getLocation();
+        return !b.box().expand(2).contains(l.getX(), l.getY(), l.getZ());
+    }
+
+    /** Takes away the strays among these entities; each piece of furniture is written to stray-furniture.jsonl
+     *  first (where it stood, its model and building), so it could be put back. */
+    void clearStrays(Collection<? extends Entity> es) {
+        StringBuilder out = new StringBuilder();
+        for (Entity e : es) {
+            if (!e.isValid() || !stray(e)) continue;
+            if (KIND_FURNITURE.equals(kind(e))) {
+                Location l = e.getLocation();
+                out.append(String.format(Locale.ROOT, "{\"world\":\"%s\",\"x\":%.3f,\"y\":%.3f,\"z\":%.3f,\"yaw\":%.1f,\"model\":\"%s\",\"building\":%s,\"time\":%d}%n",
+                        l.getWorld().getName(), l.getX(), l.getY(), l.getZ(), l.getYaw(), model(e), building(e), System.currentTimeMillis()));
+                straysNow++;
+                if (strayAt == null) strayAt = l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ();
+            }
+            e.remove();
+        }
+        if (out.length() > 0) try {
+            Files.writeString(new File(plugin.getDataFolder(), "stray-furniture.jsonl").toPath(), out, StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException ex) {
+            plugin.getLogger().warning("Can't write stray-furniture.jsonl: " + ex.getMessage());
+        }
+    }
+
+    int straysTotal() {
+        return straysTotal + straysNow;
+    }
+
     // ---------------------------------------------------------------------------------------------- sitting
 
     boolean sit(Player p, Interaction seat) {
@@ -171,6 +231,14 @@ final class Furniture {
     }
 
     void tick() {
+        if (++strayClock >= 30 && straysNow > 0) { // once every 30 s at most
+            straysTotal += straysNow;
+            plugin.getLogger().info("Took away " + straysNow + " piece(s) of furniture left over from old buildings (one at " + strayAt
+                    + "), " + straysTotal + " since the start; listed in stray-furniture.jsonl");
+            straysNow = 0;
+            strayAt = null;
+            strayClock = 0;
+        }
         stands.removeIf(id -> {
             Entity e = plugin.getServer().getEntity(id);
             if (e == null) return true;
