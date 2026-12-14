@@ -120,6 +120,68 @@ final class Roads implements Listener {
             for (List<Lane> x : out.values()) l.addAll(x);
             return l;
         }
+
+        /** The quickest way (by length, with a little extra for each junction) from the end of lane `from` to the
+         *  end of lane `to`: the lanes to drive after `from`, ending with `to`. No U-turns except at dead ends.
+         *  Null if there is none. */
+        List<Lane> route(Lane from, Lane to) {
+            if (out == null) rebuild();
+            Map<Lane, Double> best = new HashMap<>();
+            Map<Lane, Lane> prev = new HashMap<>();
+            java.util.PriorityQueue<Object[]> q = new java.util.PriorityQueue<>((x, y) -> Double.compare((double) x[0], (double) y[0]));
+            q.add(new Object[]{0.0, from});
+            best.put(from, 0.0);
+            while (!q.isEmpty()) {
+                Object[] top = q.poll();
+                double d = (double) top[0];
+                Lane l = (Lane) top[1];
+                if (d > best.getOrDefault(l, Double.MAX_VALUE)) continue;
+                if (l == to && l != from) {
+                    List<Lane> path = new ArrayList<>();
+                    for (Lane x = l; x != null && x != from; x = prev.get(x)) path.add(0, x);
+                    return path;
+                }
+                List<Lane> next = new ArrayList<>();
+                for (Lane n : from(l.to.id)) if (n.to.id != l.from.id) next.add(n);
+                if (next.isEmpty()) next.addAll(from(l.to.id)); // a dead end: turn round
+                for (Lane n : next) {
+                    double nd = d + n.length + (degree(l.to.id) >= 3 ? 4 : 0);
+                    if (nd < best.getOrDefault(n, Double.MAX_VALUE)) {
+                        best.put(n, nd);
+                        prev.put(n, l);
+                        q.add(new Object[]{nd, n});
+                    }
+                }
+            }
+            return null;
+        }
+
+        /** The lane to pull up on beside a spot: near it, long enough, not on a roundabout, with the spot on its
+         *  right (the kerb side) if there is one, else across the road. Null if none within `max` blocks. */
+        Lane kerbLane(double x, double z, double max) {
+            Lane l = kerbLane(x, z, max, true);
+            return l != null ? l : kerbLane(x, z, max, false);
+        }
+
+        private Lane kerbLane(double x, double z, double max, boolean rightSide) {
+            if (out == null) rebuild();
+            Lane best = null;
+            double bd = max;
+            for (Lane l : lanes()) {
+                if (l.length < 10 || l.edge.ring > 0) continue;
+                if (degree(l.to.id) >= 3 && l.length < 16) continue;
+                double t = Math.max(0.3, Math.min(0.7, l.progress(x, z)));
+                double px = l.ax + l.dx * l.length * t, pz = l.az + l.dz * l.length * t;
+                double side = (x - px) * -l.dz + (z - pz) * l.dx; // + = on the right
+                if (rightSide && side < -0.5) continue;
+                double d = Math.hypot(x - px, z - pz);
+                if (d < bd) {
+                    bd = d;
+                    best = l;
+                }
+            }
+            return best;
+        }
     }
 
     /** One direction of a link, moved over to the right-hand side of the road. */

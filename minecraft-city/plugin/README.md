@@ -6,7 +6,7 @@ It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); se
 to players.
 
 ```bash
-JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.4.1.jar
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.5.0.jar
 ```
 
 ## Designs (admins)
@@ -128,25 +128,59 @@ Data: `types.yml`, `lots.json`.
 
 City money is the city's own (`money.json`), earned slowly from jobs and never mixed with Box money. New players
 start with `money.start` ($100). Everyone in the city carries a **phone** (an echo shard in the last hotbar slot;
-`/phone` gives it back): right-click it for Jobs, Bank, GPS (points the bar at the top at the plaza or a district)
-and My car (brings your car, or your work car, to the nearest kerb).
+`/phone` gives it back): right-click it for Jobs, Bank, GPS (points the bar at the top at the plaza or a district),
+My car (brings your car, or your work car, to the nearest kerb), Licences, the Car dealer and Call a taxi.
 
 **Jobs** lend you a work car for the shift, parked at the nearest kerb and gone when the shift ends (quit, log out,
 leave the city or a restart). The bar at the top becomes the GPS for each stop, with a column of sparks over it once
 you are close. Stops are the pavement in front of the city's lots, built lots first, addressed `No. <lot> <street>`.
 
-- **Delivery driver** (white diesel van): pick up a parcel at a shop, café, restaurant or bar, take it to a home,
-  flats, office or hotel and stop there (on foot works too). Pays $25 + $0.12 a block, +$15 if it's quick.
-- **Taxi driver** (yellow taxi): a passenger waits on the pavement, waving. Stop next to them and they get in the back
-  seat, then drive them to their address and stop. Pays $20 + $0.15 a block plus a tip of up to $20 for a quick ride,
-  less for every crash on the way. A passenger walks off after 5 minutes.
+- **Delivery driver** (white diesel van, needs a car licence): pick up a parcel at a shop, café, restaurant or bar,
+  take it to a home, flats, office or hotel and stop there (on foot works too). Pays $25 + $0.12 a block, +$15 if
+  it's quick.
+- **Courier** (on foot, for players without a car licence; `/job delivery` turns into this): the same parcels over
+  30 to 150 blocks. Pays $10 + $0.10 a block, +$6 if it's quick.
+- **Taxi driver** (yellow taxi, needs the taxi licence): a passenger waits on the pavement, waving. Stop next to them
+  and they get in the back seat, then drive them to their address and stop. Pays $20 + $0.15 a block plus a tip of up
+  to $20 for a quick ride, less for every crash on the way. A passenger walks off after 5 minutes.
+- **Ride-share driver** (your own car, needs a car licence): the taxi job in a car you bought. The fare is
+  $22 + $0.17 a block and the app keeps 25% of it; tips are yours. Your car stays yours when the shift ends.
 
 Every rate is in `config.yml` under `jobs:`.
+
+### Licences, the car dealer and taxis
+
+**Driving licences** (phone, Licences; `/licence` lists yours). Without a **car licence (B)** nobody can take a
+driver's seat; passenger seats are free. The **taxi licence** (needs B) opens the taxi job. Motorbike (A) and bus
+and truck (C) licences are listed and open with those vehicles.
+
+- The price pays for one go at both tests: B $1,000, taxi $1,500 (A $800 and C $3,000 later). A retest is $150.
+- **Theory:** three questions from a pool (keep right, roundabouts, zebra crossings, the speed limit, passengers);
+  two right to pass. Closing the screen keeps it paid for.
+- **Driving test** (B): a red school car parks at the kerb and the bar at the top leads through checkpoints on a
+  random route of about 500 blocks; stop after the last one. You start with 10 points: a crash costs 2, speeding
+  (10 km/h over the limit for 2 s) costs 1, the wrong side of the road for 3 s costs 1. Below 5 points, leaving the
+  car or taking too long to the next checkpoint ends the test. A theory pass carries over to the retest.
+- Admins (`realmcity.admin`) may drive without one while `licences.admins-exempt` is true. `licences.required: false`
+  turns licences off.
+
+**The car dealer** (phone): saloons by engine, from the 1.0 three-cylinder ($2,500) to the 5.0 V8 ($12,000), in any
+of the seven colours, parked at the kerb next to you. A player may own `dealer.max-cars` (3) cars.
+
+**Calling a taxi** (phone, Call a taxi, or `/taxi`): a yellow taxi with an NPC driver sets off from a little way
+back up the road and pulls up at the kerb nearest you (`/taxi` again says how far away it is). Get in the back and pick
+where to go: the plaza, a district, where your GPS points or your car. It drives you there through the traffic and
+you pay at the end: $8 + $0.08 a block driven (get out early and you pay for the way so far). It waits 90 s at the
+kerb, and gives up if it hasn't reached you in 2 minutes.
 
 | Command | What it does |
 | --- | --- |
 | `/phone` | Opens the phone (and gives you one if you lost it) |
-| `/job delivery`, `/job taxi`, `/job`, `/job quit` | Start a shift, see how it's going, end it |
+| `/job delivery`, `/job courier`, `/job taxi`, `/job ride`, `/job`, `/job quit` | Start a shift, see how it's going, end it |
+| `/licence` | Your licences, and the driving school |
+| `/taxi`, `/taxi cancel` | Call a taxi (or see where it is), call it off |
+| `/licence give\|take <player> <B\|TAXI\|A\|C>` (admins) | Hand out or take away a licence |
+| `/licence skip` (admins) | Puts the school car at the next checkpoint (for testing) |
 | `/money`, `/money <player>`, `/money top` | Cash, someone else's cash, the five richest |
 | `/pay <player> <amount>` | Send money to an online player |
 | `/money give\|take\|set <player> <amount>` (admins) | Change someone's cash |
@@ -268,6 +302,19 @@ On a local Paper 1.21.11 server with a bot (mineflayer):
     Town) of cars stopped at any moment, mostly queueing at junctions and roundabouts. A few cars a minute still get
     stuck and are removed once nobody is near. The numbers vary a lot from run to run (the same spot gave 15% to 45%),
     so treat them as rough. None of 27 cars tracked at the riverside corner by the Elm St bridge left the road.
+- **1.5 licences and rides** (a bot on the live map copy, licences required for admins too):
+  - Without a licence the driver's door said so and stayed shut; `/job delivery` became a courier shift on foot
+    ($24 to $28 a drop); the taxi and ride-share jobs were refused.
+  - The theory test passed with three right answers (and failed with one right, charging the retest price next time).
+    The driving test laid 6 to 8 checkpoints over about 500 blocks; with the school car moved to each checkpoint the
+    bot finished with 10 points and got the car licence. The taxi licence theory test then passed too.
+  - The car dealer listed the five engines and seven colours, sold a $2,500 car parked at the kerb, and refused a
+    car over the limit.
+  - Ride-share in the bot's own car: the car came to the kerb, the rider paid $69 to $89 in the app and the bot kept
+    75% plus the tip; the car stayed after the shift.
+  - Calling a taxi: it came 48 to 79 m by road and pulled up at the kerb in 6 to 45 s. The bot got in the back, chose
+    a district and the taxi drove it 711 m through traffic in 100 s; the fare was $65 against an estimate of $64.
+  - Ordinary traffic afterwards: the plaza had about the same share of cars stopped as before (0.34), with no errors.
 
 Not checked in a real client yet: how the doors, wheels and steering wheel look while moving, and what the sounds
 sound like.

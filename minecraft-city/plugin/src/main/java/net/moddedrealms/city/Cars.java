@@ -248,12 +248,13 @@ final class Cars implements Listener {
 
     void enter(Player p, Car c, int door) {
         if (p.isInsideVehicle() || !c.spawned()) return;
-        if (c.npc) {
+        boolean hired = c.npc && plugin.rides.hiredBy(p, c);
+        if (c.npc && !hired) {
             plugin.deny(p, "That car belongs to an NPC");
             return;
         }
         boolean mine = p.getUniqueId().toString().equals(c.owner);
-        if (c.locked && !mine) {
+        if (c.locked && !mine && !hired) {
             plugin.deny(p, "This car is locked");
             p.playSound(c.body.getLocation(), Sound.BLOCK_IRON_DOOR_CLOSE, SoundCategory.NEUTRAL, 0.5f, 1.6f);
             return;
@@ -264,11 +265,26 @@ final class Cars implements Listener {
         }
         Catalog.Door d = plugin.catalog.doors.get(door);
         int seat = d.seat;
+        if (hired && seat <= 1) { // a hired taxi: the back seats
+            seat = -1;
+            for (int i : new int[]{2, 3, 1}) if (i < c.seats.length && c.rider(i) == null) { seat = i; break; }
+            if (seat < 0) {
+                plugin.deny(p, "The taxi is full");
+                return;
+            }
+        }
         if (c.rider(seat) != null) { // that seat is taken: the other seat on this side, or any free one
             seat = -1;
             for (int i = 0; i < c.seats.length; i++) if (c.rider(i) == null && (seat < 0 || plugin.catalog.doors.get(doorOf(i)).side == d.side)) seat = i;
             if (seat < 0) {
                 plugin.deny(p, "The car is full");
+                return;
+            }
+        }
+        if (seat == 0) {
+            String why = plugin.licences.cantDrive(p, c);
+            if (why != null) {
+                plugin.deny(p, why);
                 return;
             }
         }

@@ -35,7 +35,9 @@ import org.bukkit.profile.PlayerTextures;
  * - Delivery driver: pick up a parcel at a shop, café, restaurant or bar and take it to a home, flats, office or
  *   hotel. Pay grows with the distance, plus a bonus for a fast delivery.
  * - Taxi driver: a passenger waits on the pavement; stop next to them and they get in the back. Drive them to their
- *   address and stop: the fare grows with the distance, and they tip a fast, smooth ride.
+ *   address and stop: the fare grows with the distance, and they tip a fast, smooth ride. Needs the taxi licence.
+ * - Courier: deliveries on foot, shorter and for less pay, for players without a car licence.
+ * - Ride-share driver: the taxi job in your own car (car licence, a car of your own); the app keeps a share.
  *
  * Stops are the pavement in front of the city's lots (built ones first), addressed "No. <lot> <street>".
  */
@@ -43,7 +45,9 @@ final class Jobs implements Listener {
 
     enum Kind {
         DELIVERY("delivery", "Delivery driver", "white", "diesel"),
-        TAXI("taxi", "Taxi driver", "yellow", "i4");
+        TAXI("taxi", "Taxi driver", "yellow", "i4"),
+        COURIER("courier", "Courier", null, null),
+        RIDE("ride", "Ride-share driver", null, null);
 
         final String id, title, colour, engine;
 
@@ -75,6 +79,11 @@ final class Jobs implements Listener {
         Mannequin passenger;
         String passengerName;
         long done, earned;
+        boolean ownCar;       // a ride-share shift in the player's own car: it stays when the shift ends
+
+        boolean parcels() {
+            return kind == Kind.DELIVERY || kind == Kind.COURIER;
+        }
 
         Shift(UUID player, Kind kind) {
             this.player = player;
@@ -121,6 +130,32 @@ final class Jobs implements Listener {
             plugin.deny(p, "The city has no addresses yet (an admin runs /city build).");
             return;
         }
+        Licences lic = plugin.licences;
+        if (kind == Kind.DELIVERY && !lic.has(p, "B")) {
+            plugin.tell(p, "Driving the van needs a car licence (B), so you'll deliver on foot as a courier for now. "
+                    + "Get your licence at the driving school (phone, Licences).");
+            kind = Kind.COURIER;
+        }
+        if (kind == Kind.TAXI && !lic.has(p, "TAXI")) {
+            plugin.deny(p, "Taxi drivers need a taxi licence (and a car licence first). Get them at the driving school: phone, Licences.");
+            return;
+        }
+        Car own = null;
+        if (kind == Kind.RIDE) {
+            if (!lic.has(p, "B")) {
+                plugin.deny(p, "Ride-share drivers need a car licence (B). Get one at the driving school: phone, Licences.");
+                return;
+            }
+            for (Car c : plugin.cars.ownedBy(p)) if (!c.work && c.world.equals(w.getName())) { own = c; break; }
+            if (own == null) {
+                plugin.deny(p, "Ride-share is driving people in your own car, and you don't have one yet. The car dealer is in your phone.");
+                return;
+            }
+            if (own.occupied() && plugin.jobs.riding(p) != own) {
+                plugin.deny(p, "Someone is sitting in your car.");
+                return;
+            }
+        }
         Shift old = of(p);
         if (old != null) {
             if (old.kind == kind) {
@@ -131,11 +166,31 @@ final class Jobs implements Listener {
         }
         Shift s = new Shift(p.getUniqueId(), kind);
         shifts.put(s.player, s);
-        s.car = lendCar(p, kind);
-        if (kind == Kind.TAXI) plugin.tell(p, "You're a taxi driver. Your yellow taxi is parked at the kerb nearby: right-click its driver's door. "
-                + "The bar at the top leads you to your fare; stop right next to them and they get in.");
-        else plugin.tell(p, "You're a delivery driver. Your white van is parked at the kerb nearby: right-click its driver's door. "
-                + "The bar at the top leads you to each pick-up and drop-off; pull up and stop there.");
+        switch (kind) {
+            case TAXI -> {
+                s.car = lendCar(p, kind);
+                plugin.tell(p, "You're a taxi driver. Your yellow taxi is parked at the kerb nearby: right-click its driver's door. "
+                        + "The bar at the top leads you to your fare; stop right next to them and they get in.");
+            }
+            case DELIVERY -> {
+                s.car = lendCar(p, kind);
+                plugin.tell(p, "You're a delivery driver. Your white van is parked at the kerb nearby: right-click its driver's door. "
+                        + "The bar at the top leads you to each pick-up and drop-off; pull up and stop there.");
+            }
+            case COURIER -> plugin.tell(p, "You're a courier. The bar at the top leads you to each pick-up and drop-off: walk or run there.");
+            case RIDE -> {
+                s.car = own;
+                s.ownCar = true;
+                if (riding(p) != own && Math.hypot(own.x - p.getX(), own.z - p.getZ()) > 40) {
+                    Location at = kerbNear(p.getLocation());
+                    plugin.cars.moveTo(own, at);
+                    if (!own.spawned()) own.spawn(plugin);
+                    plugin.tell(p, "Your car is parked at the kerb nearby.");
+                }
+                plugin.tell(p, "You're driving for the ride-share app in your own car. The bar at the top leads you to your rider; "
+                        + "stop right next to them and they get in. The app keeps " + Math.round(payD("ride.app-fee", 0.25) * 100) + "% of each fare.");
+            }
+        }
         plugin.tell(p, "Pay goes straight into your bank (phone, or /money). /job quit ends the shift.");
         p.playSound(p, Sound.BLOCK_NOTE_BLOCK_PLING, SoundCategory.PLAYERS, 0.7f, 1.4f);
         next(p, s);
@@ -144,14 +199,14 @@ final class Jobs implements Listener {
     void end(Player p, Shift s, boolean quiet) {
         shifts.remove(s.player);
         removePassenger(s, false);
-        if (s.car != null && plugin.cars.cars.containsKey(s.car.id)) {
+        if (s.car != null && plugin.cars.cars.containsKey(s.car.id) && !s.ownCar) {
             if (p != null && p.getVehicle() != null && s.car.id.equals(carId(p.getVehicle()))) p.leaveVehicle();
             plugin.cars.remove(s.car);
         }
         plugin.city.gps.remove(s.player);
         if (!quiet && p != null)
             plugin.tell(p, "Shift over: " + s.done + (s.done == 1 ? " job, " : " jobs, ") + Money.fmt(s.earned) + " earned. You have "
-                    + Money.fmt(plugin.money.cash(p)) + ". The work car has gone back to the depot.");
+                    + Money.fmt(plugin.money.cash(p)) + "." + (s.car != null && !s.ownCar ? " The work car has gone back to the depot." : ""));
     }
 
     void shutdown() {
@@ -288,6 +343,9 @@ final class Jobs implements Listener {
         if (s.kind == Kind.DELIVERY) {
             s.from = pick(w, p.getX(), p.getZ(), 30, 300, BUSINESSES);
             s.to = s.from == null ? null : pick(w, s.from.x(), s.from.z(), 120, 500, DOORSTEPS);
+        } else if (s.kind == Kind.COURIER) {
+            s.from = pick(w, p.getX(), p.getZ(), 15, 120, BUSINESSES);
+            s.to = s.from == null ? null : pick(w, s.from.x(), s.from.z(), 30, 150, DOORSTEPS);
         } else {
             s.from = pick(w, p.getX(), p.getZ(), 40, 220, null);
             s.to = s.from == null ? null : pick(w, s.from.x(), s.from.z(), 150, 600, null);
@@ -299,7 +357,7 @@ final class Jobs implements Listener {
             return;
         }
         guide(p, s);
-        if (s.kind == Kind.DELIVERY)
+        if (s.parcels())
             plugin.tell(p, "New pick-up: " + s.from.place() + ", " + s.from.address() + " (" + far(p, s.from) + " m). Follow the bar at the top.");
         else plugin.tell(p, "New fare: " + s.passengerName + " is waiting at " + s.from.address() + " (" + far(p, s.from) + " m). Follow the bar at the top.");
     }
@@ -311,7 +369,7 @@ final class Jobs implements Listener {
     private void guide(Player p, Shift s) {
         String label;
         Stop t = s.stage == 0 ? s.from : s.to;
-        if (s.kind == Kind.DELIVERY) label = s.stage == 0 ? "Pick up: " + s.from.place() : "Deliver: " + s.to.address();
+        if (s.parcels()) label = s.stage == 0 ? "Pick up: " + s.from.place() : "Deliver: " + s.to.address();
         else label = s.stage == 0 ? "Fare: " + s.passengerName + ", " + s.from.address() : "Drop " + s.passengerName + ": " + s.to.address();
         plugin.city.gps.put(p.getUniqueId(), new CityPlan.Target(label, t.x(), t.y(), t.z()));
     }
@@ -341,7 +399,7 @@ final class Jobs implements Listener {
                 continue;
             }
             if (s.from == null) continue;
-            if (s.kind == Kind.DELIVERY) delivery(p, s, now);
+            if (s.parcels()) delivery(p, s, now);
             else taxi(p, s, now);
         }
     }
@@ -365,9 +423,11 @@ final class Jobs implements Listener {
             return;
         }
         double dist = Math.hypot(s.to.x() - s.from.x(), s.to.z() - s.from.z());
-        long pay = Math.round(pay("delivery.base", 25) + dist * payD("delivery.per-block", 0.12));
-        double secs = (now - s.stageStart) / 20.0, target = 20 + dist / 6;
-        long bonus = secs <= target ? pay("delivery.fast-bonus", 15) : 0;
+        boolean foot = s.kind == Kind.COURIER;
+        long pay = foot ? Math.round(pay("courier.base", 10) + dist * payD("courier.per-block", 0.1))
+                : Math.round(pay("delivery.base", 25) + dist * payD("delivery.per-block", 0.12));
+        double secs = (now - s.stageStart) / 20.0, target = foot ? 15 + dist / 4 : 20 + dist / 6;
+        long bonus = secs <= target ? (foot ? pay("courier.fast-bonus", 6) : pay("delivery.fast-bonus", 15)) : 0;
         paid(p, s, pay + bonus, "Parcel delivered to " + s.to.address() + ".", bonus > 0 ? "fast delivery +" + Money.fmt(bonus) : null);
     }
 
@@ -440,6 +500,13 @@ final class Jobs implements Listener {
         int max = pay("taxi.max-tip", 20);
         long tip = s.bumps >= 3 ? 0 : secs <= target ? max : secs <= target * 1.5 ? max / 2 : 0;
         tip = Math.max(0, tip - s.bumps * (max / 4L));
+        if (s.kind == Kind.RIDE) { // your own car: a little more a block, less the app's share
+            long gross = Math.round(pay("ride.base", 22) + dist * payD("ride.per-block", 0.17));
+            long keep = Math.round(gross * (1 - payD("ride.app-fee", 0.25)));
+            paid(p, s, keep + tip, s.passengerName + " paid " + Money.fmt(gross) + " in the app at " + s.to.address() + " (you keep "
+                    + Money.fmt(keep) + ").", tip > 0 ? "tip +" + Money.fmt(tip) : null);
+            return;
+        }
         paid(p, s, fare + tip, s.passengerName + " paid the fare at " + s.to.address() + ".", tip > 0 ? "tip +" + Money.fmt(tip) : null);
     }
 
