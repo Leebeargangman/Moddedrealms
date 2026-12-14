@@ -477,8 +477,9 @@ On a local Paper 1.21.11 server with a bot (mineflayer):
   - A wanted player (`/police wanted Robber 3`): NPC police drove over and arrested the bot. In the back of the car
     it couldn't get out ("The doors are locked") or use the phone. It was booked (serious, so court), the judge asked
     for a plea, `/plead guilty` got the shorter sentence, and it was let out after prison. 9 of 9 checks.
-  - Driving 60 km/h where the limit is 43 past an officer made the bot wanted. `/police chase` started an NPC chase
-    that ended in a PIT; the driver gave up and was taken in.
+  - Driving 60 to 62 km/h where the limit is 43 past an officer made the bot wanted. `/police chase` started NPC
+    chases; with the 1.7.2 traffic merged in, two runs in a row ended in a PIT, the driver was taken in and the stolen
+    car towed. NPC police also got past the bot's parked cars to make the arrest.
   - Traffic with the 1.7.1 fix, two or three runs each: 14% and 23% of cars stopped at the plaza, 16% to 29% in Old
     Town, 17% and 30% at the foundry (the higher runs had an NPC chase going on nearby; these numbers vary a lot).
     A stolen car left in the road is towed away once nobody is by it. No errors in the server log.
