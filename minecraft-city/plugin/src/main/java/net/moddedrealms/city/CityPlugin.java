@@ -40,6 +40,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     Phone phone;
     Licences licences;
     Rides rides;
+    Pedestrians pedestrians;
     private int ticks;
 
     @Override
@@ -69,6 +70,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         phone = new Phone(this);
         licences = new Licences(this);
         rides = new Rides(this);
+        pedestrians = new Pedestrians(this);
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
         pm.registerEvents(editor, this);
@@ -78,6 +80,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         pm.registerEvents(phone, this);
         pm.registerEvents(licences, this);
         pm.registerEvents(rides, this);
+        pm.registerEvents(pedestrians, this);
         getCommand("licence").setExecutor(licences);
         getCommand("licence").setTabCompleter(licences);
         getCommand("taxi").setExecutor(rides);
@@ -97,7 +100,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         for (var w : getServer().getWorlds())
             for (Entity e : w.getEntities()) {
                 String k = e.getPersistentDataContainer().get(kKind, PersistentDataType.STRING);
-                if (k != null && (k.startsWith("car") || k.equals("driver") || k.equals("passenger") || k.equals(Furniture.KIND_SEAT_STAND) || k.equals(Furniture.KIND_EDIT_HIT))) e.remove();
+                if (k != null && (k.startsWith("car") || k.equals("driver") || k.equals("passenger") || k.equals(Pedestrians.KIND) || k.equals(Furniture.KIND_SEAT_STAND) || k.equals(Furniture.KIND_EDIT_HIT))) e.remove();
             }
         designs.queueOutdated();
         getServer().getScheduler().runTaskTimer(this, this::tick, 1, 1);
@@ -113,6 +116,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         if (money != null) money.save();
         if (editor != null) editor.shutdown();
         if (traffic != null) traffic.clear();
+        if (pedestrians != null) pedestrians.clear();
         if (cars != null) cars.shutdown();
         if (furniture != null) furniture.shutdown();
         if (designs != null) {
@@ -134,6 +138,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         designs.tick();
         cars.tick(ticks);
         traffic.tick(ticks);
+        pedestrians.tick(ticks);
         if (ticks % 10 == 0) roads.show();
         if (ticks % 10 == 5) city.tick();
         if (ticks % 10 == 0) jobs.tick();
