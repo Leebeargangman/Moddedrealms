@@ -38,6 +38,10 @@ import org.bukkit.profile.PlayerTextures;
  *   address and stop: the fare grows with the distance, and they tip a fast, smooth ride. Needs the taxi licence.
  * - Courier: deliveries on foot, shorter and for less pay, for players without a car licence.
  * - Ride-share driver: the taxi job in your own car (car licence, a car of your own); the app keeps a share.
+ * - Paramedic (car licence): an ambulance, siren on, to someone who has fallen ill; they get in the back and you take
+ *   them to the hospital (Services).
+ * - Firefighter (car licence): the fire car, siren on, to a building on fire; get out and hold right-click with the
+ *   fire hose at the flames until they are out.
  *
  * Stops are the pavement in front of the city's lots (built ones first), addressed "No. <lot> <street>".
  */
@@ -47,7 +51,9 @@ final class Jobs implements Listener {
         DELIVERY("delivery", "Delivery driver", "white", "diesel"),
         TAXI("taxi", "Taxi driver", "yellow", "i4"),
         COURIER("courier", "Courier", null, null),
-        RIDE("ride", "Ride-share driver", null, null);
+        RIDE("ride", "Ride-share driver", null, null),
+        PARAMEDIC("paramedic", "Paramedic", "white", "diesel"),
+        FIREFIGHTER("firefighter", "Firefighter", "red", "diesel");
 
         final String id, title, colour, engine;
 
@@ -80,6 +86,8 @@ final class Jobs implements Listener {
         String passengerName;
         long done, earned;
         boolean ownCar;       // a ride-share shift in the player's own car: it stays when the shift ends
+        int fire;             // a firefighter's fire: how much is left to put out (0 = none)
+        double fx, fy, fz;    // where the flames are
 
         boolean parcels() {
             return kind == Kind.DELIVERY || kind == Kind.COURIER;
@@ -95,6 +103,8 @@ final class Jobs implements Listener {
     static final Set<String> DOORSTEPS = Set.of("home", "flats", "office", "hotel");
     private static final String[] NAMES = {"Ari", "Mo", "Priya", "Jonas", "Lena", "Tomás", "Kemi", "Sam", "Yuki", "Dev",
             "Rosa", "Theo", "Nadia", "Felix", "Ines", "Omar", "Hana", "Luca", "Maya", "Bo"};
+    private static final String[] PATIENTS = {"Ow, my ankle...", "I feel so dizzy.", "Thank you for coming so fast!",
+            "I think I ate something bad.", "I fell off my bike.", "Is it far to the hospital?"};
     private static final String[] GREETINGS = {"Thanks for stopping!", "Finally, a taxi!", "I'm running late, step on it!",
             "Nice car.", "Take the scenic route, I'm in no hurry.", "Phew, my feet hurt."};
 
@@ -140,6 +150,11 @@ final class Jobs implements Listener {
             plugin.deny(p, "Taxi drivers need a taxi licence (and a car licence first). Get them at the driving school: phone, Licences.");
             return;
         }
+        if ((kind == Kind.PARAMEDIC || kind == Kind.FIREFIGHTER) && !lic.has(p, "B")) {
+            plugin.deny(p, (kind == Kind.PARAMEDIC ? "Paramedics" : "Firefighters") + " drive to every call: you need a car licence (B) first. "
+                    + "Get one at the driving school: phone, Licences.");
+            return;
+        }
         Car own = null;
         if (kind == Kind.RIDE) {
             if (!lic.has(p, "B")) {
@@ -178,6 +193,18 @@ final class Jobs implements Listener {
                         + "The bar at the top leads you to each pick-up and drop-off; pull up and stop there.");
             }
             case COURIER -> plugin.tell(p, "You're a courier. The bar at the top leads you to each pick-up and drop-off: walk or run there.");
+            case PARAMEDIC -> {
+                s.car = lendCar(p, kind);
+                plugin.tell(p, "You're a paramedic. Your ambulance is parked at the kerb nearby: right-click its driver's door. The bar at the top "
+                        + "leads you to each patient, siren on (other cars pull over); stop right next to them and they get in, then take them to "
+                        + plugin.services.hospitalName() + ".");
+            }
+            case FIREFIGHTER -> {
+                s.car = lendCar(p, kind);
+                giveHose(p);
+                plugin.tell(p, "You're a firefighter. Your fire car is parked at the kerb nearby, and the fire hose is in your inventory. "
+                        + "Drive to each fire (siren on), get out and hold right-click with the hose at the flames until they're out.");
+            }
             case RIDE -> {
                 s.car = own;
                 s.ownCar = true;
@@ -199,6 +226,7 @@ final class Jobs implements Listener {
     void end(Player p, Shift s, boolean quiet) {
         shifts.remove(s.player);
         removePassenger(s, false);
+        if (p != null) takeHose(p);
         if (s.car != null && plugin.cars.cars.containsKey(s.car.id) && !s.ownCar) {
             if (p != null && p.getVehicle() != null && s.car.id.equals(carId(p.getVehicle()))) p.leaveVehicle();
             plugin.cars.remove(s.car);
@@ -233,6 +261,8 @@ final class Jobs implements Listener {
         Car c = plugin.cars.add(p.getUniqueId().toString(), kind.colour, at, false);
         c.engine = plugin.catalog.engines.containsKey(kind.engine) ? kind.engine : null;
         c.work = true;
+        if (kind == Kind.PARAMEDIC) c.service = "ambulance";
+        if (kind == Kind.FIREFIGHTER) c.service = "fire";
         plugin.cars.moveTo(c, at);
         if (!c.spawned() && at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) c.spawn(plugin);
         return c;
@@ -351,6 +381,20 @@ final class Jobs implements Listener {
         } else if (s.kind == Kind.COURIER) {
             s.from = pick(w, p.getX(), p.getZ(), 15, 120, BUSINESSES);
             s.to = s.from == null ? null : pick(w, s.from.x(), s.from.z(), 30, 150, DOORSTEPS);
+        } else if (s.kind == Kind.PARAMEDIC) {
+            s.from = pick(w, p.getX(), p.getZ(), 60, 350, null);
+            s.to = hospitalStop(w);
+            s.passengerName = NAMES[random.nextInt(NAMES.length)];
+        } else if (s.kind == Kind.FIREFIGHTER) {
+            s.from = s.to = pick(w, p.getX(), p.getZ(), 80, 400, null);
+            if (s.from != null) {
+                double a = Math.toRadians(s.from.facing()); // into the building, away from the street
+                s.fx = s.from.x() + Math.sin(a) * 4;
+                s.fz = s.from.z() - Math.cos(a) * 4;
+                s.fy = s.from.y() + 2;
+                s.fire = 100;
+                plugin.getLogger().info("Fire call for " + p.getName() + " at " + (int) s.fx + " " + (int) s.fy + " " + (int) s.fz + " (" + s.from.address() + ")");
+            }
         } else {
             s.from = pick(w, p.getX(), p.getZ(), 40, 220, null);
             s.to = s.from == null ? null : pick(w, s.from.x(), s.from.z(), 150, 600, null);
@@ -362,7 +406,12 @@ final class Jobs implements Listener {
             return;
         }
         guide(p, s);
-        if (s.parcels())
+        if (s.car != null) s.car.siren = s.kind == Kind.PARAMEDIC || s.kind == Kind.FIREFIGHTER;
+        if (s.kind == Kind.PARAMEDIC)
+            plugin.tell(p, "Emergency call: " + s.passengerName + " has collapsed at " + s.from.address() + " (" + far(p, s.from) + " m). Siren on: follow the bar at the top.");
+        else if (s.kind == Kind.FIREFIGHTER)
+            plugin.tell(p, "Emergency call: fire at " + s.from.place() + ", " + s.from.address() + " (" + far(p, s.from) + " m). Siren on: follow the bar at the top.");
+        else if (s.parcels())
             plugin.tell(p, "New pick-up: " + s.from.place() + ", " + s.from.address() + " (" + far(p, s.from) + " m). Follow the bar at the top.");
         else plugin.tell(p, "New fare: " + s.passengerName + " is waiting at " + s.from.address() + " (" + far(p, s.from) + " m). Follow the bar at the top.");
     }
@@ -374,7 +423,9 @@ final class Jobs implements Listener {
     private void guide(Player p, Shift s) {
         String label;
         Stop t = s.stage == 0 ? s.from : s.to;
-        if (s.parcels()) label = s.stage == 0 ? "Pick up: " + s.from.place() : "Deliver: " + s.to.address();
+        if (s.kind == Kind.PARAMEDIC) label = s.stage == 0 ? "Patient: " + s.passengerName + ", " + s.from.address() : "Hospital: " + s.to.place();
+        else if (s.kind == Kind.FIREFIGHTER) label = (s.stage == 0 ? "Fire: " : "Put out the fire: ") + s.from.address() + (s.stage == 1 ? " · " + s.fire + "%" : "");
+        else if (s.parcels()) label = s.stage == 0 ? "Pick up: " + s.from.place() : "Deliver: " + s.to.address();
         else label = s.stage == 0 ? "Fare: " + s.passengerName + ", " + s.from.address() : "Drop " + s.passengerName + ": " + s.to.address();
         plugin.city.gps.put(p.getUniqueId(), new CityPlan.Target(label, t.x(), t.y(), t.z()));
     }
@@ -405,6 +456,7 @@ final class Jobs implements Listener {
             }
             if (s.from == null) continue;
             if (s.parcels()) delivery(p, s, now);
+            else if (s.kind == Kind.FIREFIGHTER) fire(p, s, now);
             else taxi(p, s, now);
         }
     }
@@ -446,7 +498,8 @@ final class Jobs implements Listener {
                     s.passenger = spawnPassenger(p.getWorld(), s);
             } else if ((now / 10) % 4 == 0) s.passenger.swingMainHand(); // waving
             if (now - s.stageStart > 20 * 60 * pay("taxi.wait-minutes", 5)) {
-                plugin.tell(p, s.passengerName + " got tired of waiting and walked off.");
+                plugin.tell(p, s.kind == Kind.PARAMEDIC ? "Another ambulance got to " + s.passengerName + " first."
+                        : s.passengerName + " got tired of waiting and walked off.");
                 s.nextAt = now + 40;
                 removePassenger(s, true);
                 return;
@@ -468,7 +521,10 @@ final class Jobs implements Listener {
             s.stage = 1;
             s.stageStart = now;
             s.bumps = 0;
-            plugin.tell(p, s.passengerName + " gets in: \"" + GREETINGS[random.nextInt(GREETINGS.length)] + "\" Take them to "
+            if (s.kind == Kind.PARAMEDIC)
+                plugin.tell(p, "You help " + s.passengerName + " into the back: \"" + PATIENTS[random.nextInt(PATIENTS.length)] + "\" Take them to "
+                        + s.to.place() + " (" + Math.round(Math.hypot(s.to.x() - c.x, s.to.z() - c.z)) + " m), quickly and smoothly.");
+            else plugin.tell(p, s.passengerName + " gets in: \"" + GREETINGS[random.nextInt(GREETINGS.length)] + "\" Take them to "
                     + s.to.address() + " (" + Math.round(Math.hypot(s.to.x() - c.x, s.to.z() - c.z)) + " m).");
             guide(p, s);
             return;
@@ -505,6 +561,12 @@ final class Jobs implements Listener {
         int max = pay("taxi.max-tip", 20);
         long tip = s.bumps >= 3 ? 0 : secs <= target ? max : secs <= target * 1.5 ? max / 2 : 0;
         tip = Math.max(0, tip - s.bumps * (max / 4L));
+        if (s.kind == Kind.PARAMEDIC) {
+            long base = Math.round(pay("paramedic.base", 40) + dist * payD("paramedic.per-block", 0.15));
+            long bonus = s.bumps >= 3 ? 0 : secs <= target ? pay("paramedic.fast-bonus", 20) : 0;
+            paid(p, s, base + bonus, s.passengerName + " is in good hands at " + s.to.place() + ".", bonus > 0 ? "quick and smooth +" + Money.fmt(bonus) : null);
+            return;
+        }
         if (s.kind == Kind.RIDE) { // your own car: a little more a block, less the app's share
             long gross = Math.round(pay("ride.base", 22) + dist * payD("ride.per-block", 0.17));
             long keep = Math.round(gross * (1 - payD("ride.app-fee", 0.25)));
@@ -523,6 +585,7 @@ final class Jobs implements Listener {
     }
 
     private void paid(Player p, Shift s, long amount, String what, String extra) {
+        if (s.car != null) s.car.siren = false;
         plugin.money.earn(p, amount);
         s.done++;
         s.earned += amount;
@@ -538,6 +601,106 @@ final class Jobs implements Listener {
         p.sendMessage(msg);
         p.showTitle(Title.title(Component.empty(), Component.text("+" + Money.fmt(amount), NamedTextColor.GREEN),
                 Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(1500), Duration.ofMillis(400))));
+    }
+
+    // ---------------------------------------------------------------------------------------------- emergencies
+
+    /** The kerb in front of the hospital (or the plaza first-aid post). */
+    private Stop hospitalStop(World w) {
+        Location h = plugin.services.hospital();
+        if (h == null || h.getWorld() != w) return null;
+        Location k = kerbNear(h);
+        return new Stop(plugin.services.hospitalName(), plugin.services.hospitalName(), k.getX(), k.getY(), k.getZ(), k.getYaw());
+    }
+
+    /** Flames and smoke at the building until the firefighter has sprayed it out. */
+    private void fire(Player p, Shift s, int now) {
+        World w = p.getWorld();
+        if (s.fire > 0 && w.isChunkLoaded((int) Math.floor(s.fx) >> 4, (int) Math.floor(s.fz) >> 4)) {
+            double size = 0.6 + s.fire / 100.0 * 1.4;
+            w.spawnParticle(Particle.FLAME, s.fx, s.fy, s.fz, (int) (6 + s.fire / 8), size, size * 0.8, size, 0.02);
+            w.spawnParticle(Particle.LARGE_SMOKE, s.fx, s.fy + 1.5, s.fz, 4, size * 0.6, 0.6, size * 0.6, 0.02);
+            w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, s.fx, s.fy + 2, s.fz, 2, size * 0.5, 0.3, size * 0.5, 0.01);
+            if (now % 40 < 10) w.playSound(new Location(w, s.fx, s.fy, s.fz), Sound.BLOCK_FIRE_AMBIENT, SoundCategory.BLOCKS, 1.5f, 1f);
+        }
+        if (now - s.stageStart > 20 * 60 * pay("firefighter.burn-minutes", 4)) {
+            plugin.tell(p, "The fire at " + s.from.address() + " burnt itself out before you got it. On to the next call...");
+            s.fire = 0;
+            s.from = s.to = null;
+            if (s.car != null) s.car.siren = false;
+            plugin.city.gps.remove(p.getUniqueId());
+            s.nextAt = now + 60;
+            return;
+        }
+        double d = Math.hypot(s.fx - p.getX(), s.fz - p.getZ());
+        if (s.stage == 0 && d < 16) {
+            s.stage = 1;
+            if (s.car != null) s.car.siren = false;
+            guide(p, s);
+            p.showTitle(Title.title(Component.empty(), Component.text("Hold right-click with the hose at the flames", NamedTextColor.GOLD),
+                    Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(2500), Duration.ofMillis(400))));
+        }
+        if (s.fire <= 0 && s.stage == 1) {
+            long payOut = pay("firefighter.base", 60);
+            double secs = (now - s.stageStart) / 20.0, dist = Math.hypot(s.fx - p.getX(), s.fz - p.getZ());
+            long bonus = secs <= 60 + dist / 6 ? pay("firefighter.fast-bonus", 20) : 0;
+            w.spawnParticle(Particle.CLOUD, s.fx, s.fy + 1, s.fz, 20, 1, 1, 1, 0.02);
+            paid(p, s, payOut + bonus, "The fire at " + s.from.address() + " is out.", bonus > 0 ? "quick work +" + Money.fmt(bonus) : null);
+        }
+    }
+
+    private static final String HOSE = "hose";
+
+    private org.bukkit.inventory.ItemStack hose() {
+        org.bukkit.inventory.ItemStack it = new org.bukkit.inventory.ItemStack(org.bukkit.Material.BREEZE_ROD);
+        it.editMeta(m -> {
+            m.itemName(Component.text("Fire hose", NamedTextColor.RED));
+            m.lore(List.of(Component.text("Hold right-click at the flames", NamedTextColor.GRAY)));
+            m.getPersistentDataContainer().set(plugin.kTool, PersistentDataType.STRING, HOSE);
+        });
+        return it;
+    }
+
+    private boolean isHose(org.bukkit.inventory.ItemStack it) {
+        return it != null && it.hasItemMeta() && HOSE.equals(it.getItemMeta().getPersistentDataContainer().get(plugin.kTool, PersistentDataType.STRING));
+    }
+
+    private void giveHose(Player p) {
+        for (org.bukkit.inventory.ItemStack it : p.getInventory().getContents()) if (isHose(it)) return;
+        p.getInventory().addItem(hose());
+    }
+
+    private void takeHose(Player p) {
+        org.bukkit.inventory.ItemStack[] c = p.getInventory().getContents();
+        for (int i = 0; i < c.length; i++) if (isHose(c[i])) p.getInventory().setItem(i, null);
+    }
+
+    @EventHandler
+    public void onHose(org.bukkit.event.player.PlayerInteractEvent e) {
+        if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || !isHose(e.getItem())) return;
+        if (e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_AIR && e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) return;
+        e.setCancelled(true);
+        Player p = e.getPlayer();
+        Shift s = of(p);
+        Location eye = p.getEyeLocation();
+        org.bukkit.util.Vector v = eye.getDirection();
+        for (int i = 1; i <= 8; i++)
+            p.getWorld().spawnParticle(Particle.SPLASH, eye.getX() + v.getX() * i, eye.getY() + v.getY() * i - 0.2, eye.getZ() + v.getZ() * i, 6, 0.15, 0.15, 0.15, 0.05);
+        if (s == null || s.kind != Kind.FIREFIGHTER || s.fire <= 0 || s.stage != 1 || p.isInsideVehicle()) return;
+        double dx = s.fx - eye.getX(), dy = s.fy + 0.5 - eye.getY(), dz = s.fz - eye.getZ(), d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (d > 12) {
+            p.sendActionBar(Component.text("Get closer to the fire", NamedTextColor.GOLD));
+            return;
+        }
+        double aim = (dx * v.getX() + dy * v.getY() + dz * v.getZ()) / Math.max(0.1, d);
+        if (aim < 0.85) {
+            p.sendActionBar(Component.text("Aim at the flames", NamedTextColor.GOLD));
+            return;
+        }
+        s.fire = Math.max(0, s.fire - 3);
+        p.getWorld().spawnParticle(Particle.CLOUD, s.fx, s.fy + 0.5, s.fz, 3, 0.6, 0.4, 0.6, 0.01);
+        if (s.fire % 15 == 1 || s.fire == 0) guide(p, s);
+        p.sendActionBar(Component.text("Fire: " + s.fire + "% left", s.fire > 30 ? NamedTextColor.RED : NamedTextColor.YELLOW));
     }
 
     /** Admins, for testing: puts you (and the car you sit in, with everyone in it) at your job's next stop. */
@@ -578,6 +741,10 @@ final class Jobs implements Listener {
             mm.setSilent(true);
             mm.setPersistent(false);
             mm.getPersistentDataContainer().set(plugin.kKind, PersistentDataType.STRING, "passenger");
+            if (s.kind == Kind.PARAMEDIC) {
+                mm.setDescription(Component.text("Needs an ambulance", NamedTextColor.RED));
+                mm.setPose(org.bukkit.entity.Pose.SWIMMING, true); // lying on the pavement
+            }
         });
     }
 
@@ -586,6 +753,7 @@ final class Jobs implements Listener {
         c.swing(plugin, door, true);
         c.doorCloseAt[door] = plugin.ticks() + 16;
         m.setDescription(null);
+        m.setPose(org.bukkit.entity.Pose.STANDING, false);
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
             if (!m.isValid() || !c.spawned()) return;
             if (c.rider(seat) == null) c.seat(plugin, seat).addPassenger(m);

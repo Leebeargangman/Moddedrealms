@@ -73,6 +73,20 @@ jobs:
     base: 22
     per-block: 0.17
     app-fee: 0.25
+  # emergency jobs (car licence): the ambulance to a patient and on to the hospital; the fire car to a fire
+  paramedic:
+    base: 40
+    per-block: 0.15
+    fast-bonus: 20
+  firefighter:
+    base: 60
+    fast-bonus: 20
+    # a fire nobody puts out burns itself out after this long
+    burn-minutes: 4
+
+# Players who die in the city wake up at the hospital (once staff mark it: /city service hospital here) and pay this
+hospital:
+  bill: 50
 
 # Driving licences (phone, Licences). Without a car licence (B) players can't take a driver's seat; the taxi job
 # needs a taxi licence too. The price pays for one go at the theory and driving tests; a retest costs `retest`.

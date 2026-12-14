@@ -314,6 +314,35 @@ final class CityCommand implements TabExecutor {
     private void city(CommandSender s, String sub, String[] a) {
         CityPlan c = plugin.city;
         switch (sub) {
+            case "service", "services" -> {
+                if (a.length < 2 || !Services.NAMES.containsKey(a[1].toLowerCase())) {
+                    StringBuilder sb = new StringBuilder("Public services (staff mark each with /city service <hospital|police|fire> here|clear):");
+                    for (var e : Services.NAMES.entrySet()) {
+                        var l = plugin.services.get(e.getKey());
+                        sb.append(" ").append(e.getValue()).append(l == null ? " not set;" : " at " + l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ() + ";");
+                    }
+                    plugin.tell(s, sb.toString());
+                    return;
+                }
+                String name = a[1].toLowerCase();
+                if (a.length < 3) {
+                    var l = plugin.services.get(name);
+                    plugin.tell(s, Services.NAMES.get(name) + (l == null ? " isn't set." : " is at " + l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ() + "."));
+                    return;
+                }
+                if (!admin(s)) return;
+                if (a[2].equalsIgnoreCase("clear")) {
+                    plugin.services.set(name, null);
+                    plugin.tell(s, Services.NAMES.get(name) + " cleared.");
+                    return;
+                }
+                Player p = player(s);
+                if (p == null) return;
+                plugin.services.set(name, p.getLocation());
+                plugin.tell(s, Services.NAMES.get(name) + " is here now (" + p.getLocation().getBlockX() + " " + p.getLocation().getBlockY() + " "
+                        + p.getLocation().getBlockZ() + "). Stand at its front door when you set it." + (name.equals("hospital")
+                        ? " Players who die in the city wake up here, and paramedics bring patients to the nearest kerb." : ""));
+            }
             case "spawn", "plaza" -> {
                 Player p = player(s);
                 if (p == null) return;
@@ -611,11 +640,14 @@ final class CityCommand implements TabExecutor {
                 case "roads" -> opts.addAll(List.of("tool", "stop", "oneway", "speed", "link", "unlink", "add", "delete", "list", "clear", "import"));
                 case "traffic" -> opts.addAll(List.of("on", "off", "max", "spawn", "clear", "emergency", "people"));
                 case "city" -> {
-                    opts.addAll(List.of("where", "spawn"));
+                    opts.addAll(List.of("where", "spawn", "service"));
                     if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("build", "rebuild", "status"));
                 }
                 default -> {}
             }
+        } else if (cmd.getName().equals("city") && a[0].toLowerCase().startsWith("service") && (a.length == 2 || a.length == 3)) {
+            if (a.length == 2) opts.addAll(Services.NAMES.keySet());
+            else if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("here", "clear"));
         } else if (a.length == 2 && cmd.getName().equals("design") && a[0].equalsIgnoreCase("furniture")) {
             opts.addAll(plugin.catalog.models.keySet());
         } else if (cmd.getName().equals("design") && ((a.length == 2 && a[0].equalsIgnoreCase("generate")) || (a.length == 3 && a[0].equalsIgnoreCase("lot"))

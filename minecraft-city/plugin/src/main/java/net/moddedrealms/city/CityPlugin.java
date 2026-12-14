@@ -41,6 +41,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     Licences licences;
     Rides rides;
     Pedestrians pedestrians;
+    Services services;
     private int ticks;
 
     @Override
@@ -71,6 +72,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         licences = new Licences(this);
         rides = new Rides(this);
         pedestrians = new Pedestrians(this);
+        services = new Services(this);
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
         pm.registerEvents(editor, this);
@@ -81,6 +83,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         pm.registerEvents(licences, this);
         pm.registerEvents(rides, this);
         pm.registerEvents(pedestrians, this);
+        pm.registerEvents(services, this);
         getCommand("licence").setExecutor(licences);
         getCommand("licence").setTabCompleter(licences);
         getCommand("taxi").setExecutor(rides);

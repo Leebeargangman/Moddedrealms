@@ -22,7 +22,7 @@ commands:
   phone:
     description: Your phone (jobs, bank, GPS, your car)
   job:
-    description: City jobs (delivery, courier, taxi, ride-share), /job quit ends a shift
+    description: City jobs (delivery, courier, taxi, ride-share, paramedic, firefighter), /job quit ends a shift
     aliases: [jobs]
   money:
     description: Your city money, /money top
