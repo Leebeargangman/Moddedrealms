@@ -10,7 +10,7 @@ import hashlib, io, json, os, sys, tempfile, zipfile
 import numpy as np
 from PIL import Image
 from textures import TEX, FIT
-from models import MODELS
+from models import MODELS, GUNS
 import catalog
 import sounds
 
@@ -25,7 +25,9 @@ def square(im):
 
 
 SUBTITLES = {"engine": "Car engine", "start": "Car starts", "stop": "Car engine stops", "door_open": "Car door opens",
-             "door_close": "Car door shuts", "horn": "Car horn", "skid": "Tyres squeal", "crash": "Car crashes", "lock": "Car locks"}
+             "door_close": "Car door shuts", "horn": "Car horn", "skid": "Tyres squeal", "crash": "Car crashes", "lock": "Car locks",
+             "pistol": "Pistol shot", "carbine": "Rifle shot", "taser": "Taser crackles", "reload": "Gun reloads", "empty": "Gun clicks empty",
+             "cuffs": "Handcuffs click", "wail": "Siren wails", "yelp": "Siren yelps", "hilo": "Two-tone siren", "tyre": "Tyre bursts"}
 
 
 def icon_display(m):
@@ -46,6 +48,18 @@ def icon_display(m):
             "thirdperson_righthand": hand, "firstperson_righthand": hand, "head": {"scale": [round(0.6 * k, 3)] * 3}}
 
 
+def gun_display(m, scale):
+    """Guns and cuffs: the muzzle (+z) points where you look in first person, forward from the hand in third
+    person, and to the right in menus."""
+    k = round(scale, 3)
+    return {"firstperson_righthand": {"rotation": [0, 180, 0], "translation": [0, 1.5, 0], "scale": [k] * 3},
+            "firstperson_lefthand": {"rotation": [0, 180, 0], "translation": [0, 1.5, 0], "scale": [k] * 3},
+            "thirdperson_righthand": {"rotation": [-90, 0, 0], "translation": [0, 3, 1], "scale": [round(k * 0.7, 3)] * 3},
+            "thirdperson_lefthand": {"rotation": [-90, 0, 0], "translation": [0, 3, 1], "scale": [round(k * 0.7, 3)] * 3},
+            "gui": {"rotation": [0, 90, 0], "translation": [0, 0, 0], "scale": [round(k * 0.95, 3)] * 3},
+            "ground": {"scale": [round(k * 0.5, 3)] * 3}, "fixed": {"rotation": [0, 90, 0], "scale": [k] * 3}}
+
+
 def build(out_dir):
     files = {"pack.mcmeta": json.dumps({"pack": {
         "description": [{"text": "Realm City", "color": "#F08A5D"}, {"text": " - models, furniture, cars", "color": "gray"}],
@@ -53,7 +67,7 @@ def build(out_dir):
     used = set()
     for name, m in MODELS.items():
         j = m.json(FIT)
-        j["display"] = icon_display(m)
+        j["display"] = gun_display(m, GUNS[name]) if name in GUNS else icon_display(m)
         files[f"assets/realmcity/models/item/{name}.json"] = json.dumps(j, indent=1).encode()
         files[f"assets/realmcity/items/{name}.json"] = json.dumps(
             {"model": {"type": "minecraft:model", "model": f"realmcity:item/{name}"}}, indent=1).encode()

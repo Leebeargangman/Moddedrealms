@@ -811,3 +811,6 @@ def _curtain():
         d.line([(x, 0), (x, 63)], fill=(205, 192, 168, 255), width=1)
         d.line([(x + 2, 0), (x + 2, 63)], fill=(238, 228, 206, 255), width=1)
     return im
+tex("gun_grip")(lambda: noise(solid((28, 28, 30)), 10, 31))
+tex("gun_metal")(lambda: noise(vgrad((70, 72, 76), (44, 46, 50)), 4, 32))
+tex("plastic_yellow")(lambda: noise(solid((236, 200, 24)), 3, 33))

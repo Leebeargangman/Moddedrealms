@@ -505,3 +505,48 @@ m.box((14, 10, 0), (15, 22, 2), "metal_steel")
 m.box((1, 20, 1), (15, 21, 2), "metal_steel")
 m.box((2, 11, 1.6), (8, 21, 2.8), "towel_white")
 m.box((8.4, 12, 1.6), (14, 21, 2.8), "towel_teal")
+
+
+# ------------------------------------------------------------------------------------------------ police kit
+# Held items: +z is the muzzle. GUNS lists the ones shown with a gun's hand poses (build_pack.py).
+GUNS = {}
+
+m = model("gun_pistol", about="Police service pistol (held item)")
+m.box((7, 8.6, 1.5), (9, 11.2, 14), "gun_metal")                 # slide
+m.box((7.6, 9.6, 14), (8.4, 10.4, 14.4), "metal_black")           # muzzle
+m.box((7.1, 7.4, 3), (8.9, 8.6, 13), "metal_black")               # frame
+m.box((7.6, 11.2, 12.6), (8.4, 11.8, 13.4), "metal_black")        # front sight
+m.box((7.2, 11.2, 2), (8.8, 11.8, 2.8), "metal_black")            # rear sight
+m.box((7.1, 1.5, 2.2), (8.9, 7.6, 6), "gun_grip", rot=tilt("x", -18, (8, 7.5, 4)))
+m.box((7.6, 6.2, 6), (8.4, 7.4, 9.5), "metal_black")              # trigger guard
+GUNS["gun_pistol"] = 0.75
+
+m = model("gun_carbine", about="Police patrol carbine (held item)")
+m.box((7.2, 6.5, -14), (8.8, 11, -10), "gun_grip")                # stock
+m.box((7.5, 8.5, -10), (8.5, 10.5, -4), "metal_black")            # stock tube
+m.box((7, 8, -4), (9, 12, 10), "gun_metal")                       # receiver
+m.box((6.8, 8.3, 10), (9.2, 11.4, 20), "gun_grip")                # handguard
+m.box((7.5, 9.4, 20), (8.5, 10.4, 28), "metal_black")             # barrel
+m.box((7.3, 12, -1), (8.7, 12.6, 19), "metal_black")              # rail
+m.box((7.4, 12.6, 1), (8.6, 14, 7), "metal_black")                # sight
+m.box((7.6, 10.4, 26), (8.4, 12.6, 27), "metal_black")            # front sight
+m.box((7.25, 1.5, 3), (8.75, 8, 7), "metal_black", rot=tilt("x", 12, (8, 8, 5)))   # magazine
+m.box((7.2, 2.5, -3.5), (8.8, 8, -0.5), "gun_grip", rot=tilt("x", -15, (8, 8, -2)))
+GUNS["gun_carbine"] = 0.42
+
+m = model("gun_taser", about="Police taser, yellow (held item)")
+m.box((7, 8.2, 3), (9, 11, 12), "plastic_yellow")                 # body
+m.box((6.8, 8.4, 12), (9.2, 10.8, 14.5), "plastic_black")         # cartridge
+m.box((7.3, 11, 4), (8.7, 11.6, 10), "plastic_black")             # top
+m.box((7.1, 1.8, 3.4), (8.9, 8.2, 7.2), "plastic_black", rot=tilt("x", -15, (8, 8, 5)))
+m.box((7.6, 6.6, 7.2), (8.4, 8.2, 10), "plastic_black")           # trigger guard
+GUNS["gun_taser"] = 0.75
+
+m = model("police_cuffs", about="Handcuffs (held item)")
+for cx in (4.5, 11.5):
+    m.box((cx - 3, 6, 5), (cx + 3, 7, 6), "metal_steel")
+    m.box((cx - 3, 6, 10), (cx + 3, 7, 11), "metal_steel")
+    m.box((cx - 3, 6, 6), (cx - 2, 7, 10), "metal_steel")
+    m.box((cx + 2, 6, 6), (cx + 3, 7, 10), "metal_steel")
+m.box((7.5, 6.2, 7.6), (8.5, 6.8, 8.4), "metal_steel")           # chain
+GUNS["police_cuffs"] = 0.8

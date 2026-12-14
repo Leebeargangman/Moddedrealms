@@ -165,7 +165,7 @@ final class Cars implements Listener {
                 c.afterTick(plugin, now);
                 if (!c.npc) dirty = true;
             }
-            if (driver != null && now % 5 == 0) hud(c, driver);
+            if (driver != null && now % 5 == 0 && !plugin.guns.holding(driver)) hud(c, driver);
         }
         if (now % 1200 == 0) save();
     }
@@ -208,10 +208,16 @@ final class Cars implements Listener {
             World w = c.bukkitWorld(plugin);
             if (w == null) continue;
             double d = nearestPlayer(w, c.x, c.z);
-            if (!c.spawned() && d < near && w.isChunkLoaded((int) Math.floor(c.x) >> 4, (int) Math.floor(c.z) >> 4)) c.spawn(plugin);
+            if (!c.spawned() && d < near && w.isChunkLoaded((int) Math.floor(c.x) >> 4, (int) Math.floor(c.z) >> 4)) {
+                c.spawn(plugin);
+                if (c.npc) plugin.traffic.reseat(c); // its driver went when it was put away
+            }
             else if (c.spawned() && d > far && !c.occupied()) {
                 if (c.npc) remove(c);
-                else c.despawn();
+                else {
+                    c.despawn();
+                    c.flat = null; // shot-out tyres are fixed while nobody's looking
+                }
             }
         }
     }
@@ -248,6 +254,12 @@ final class Cars implements Listener {
 
     void enter(Player p, Car c, int door) {
         if (p.isInsideVehicle() || !c.spawned()) return;
+        if (plugin.police.isHeld(p)) {
+            plugin.deny(p, "You're under arrest.");
+            return;
+        }
+        // a police officer leading someone cuffed: the first click puts them in the back
+        if (plugin.police.load(p, c, true)) return;
         boolean hired = c.npc && plugin.rides.hiredBy(p, c);
         if (c.npc && !hired) {
             plugin.deny(p, "That car belongs to an NPC");
@@ -311,6 +323,13 @@ final class Cars implements Listener {
 
     @EventHandler
     public void onDismount(EntityDismountEvent e) {
+        if (plugin.police.lockedIn(e.getEntity())) { // prisoners can't open the doors (no-op when forced off)
+            e.setCancelled(true);
+            if (e.isCancelled()) {
+                if (e.getEntity() instanceof Player p) p.sendActionBar(Component.text("The doors are locked", NamedTextColor.RED));
+                return;
+            }
+        }
         Entity seat = e.getDismounted();
         if (!"carseat".equals(seat.getPersistentDataContainer().get(plugin.kKind, PersistentDataType.STRING))) {
             plugin.furniture.stoodUp(seat);
@@ -323,7 +342,8 @@ final class Cars implements Listener {
         int door = doorOf(idx);
         Catalog.Door d = plugin.catalog.doors.get(door);
         c.swing(plugin, door, true);
-        c.doorCloseAt[door] = plugin.ticks() + 14;
+        // police in a rush leave their door open
+        c.doorCloseAt[door] = plugin.police.leaveDoorOpen(c, idx) ? 0 : plugin.ticks() + 14;
         if (idx == 0) c.controls.clear();
         // step out beside the door (or the other side if that is blocked)
         plugin.getServer().getScheduler().runTask(plugin, () -> {

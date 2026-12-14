@@ -53,7 +53,8 @@ final class Jobs implements Listener {
         COURIER("courier", "Courier", null, null),
         RIDE("ride", "Ride-share driver", null, null),
         PARAMEDIC("paramedic", "Paramedic", "white", "diesel"),
-        FIREFIGHTER("firefighter", "Firefighter", "red", "diesel");
+        FIREFIGHTER("firefighter", "Firefighter", "red", "diesel"),
+        POLICE("police", "Police officer", "black", "v8");
 
         final String id, title, colour, engine;
 
@@ -101,7 +102,7 @@ final class Jobs implements Listener {
 
     static final Set<String> BUSINESSES = Set.of("shop", "cafe", "restaurant", "bar");
     static final Set<String> DOORSTEPS = Set.of("home", "flats", "office", "hotel");
-    private static final String[] NAMES = {"Ari", "Mo", "Priya", "Jonas", "Lena", "Tomás", "Kemi", "Sam", "Yuki", "Dev",
+    static final String[] NAMES = {"Ari", "Mo", "Priya", "Jonas", "Lena", "Tomás", "Kemi", "Sam", "Yuki", "Dev",
             "Rosa", "Theo", "Nadia", "Felix", "Ines", "Omar", "Hana", "Luca", "Maya", "Bo"};
     private static final String[] PATIENTS = {"Ow, my ankle...", "I feel so dizzy.", "Thank you for coming so fast!",
             "I think I ate something bad.", "I fell off my bike.", "Is it far to the hospital?"};
@@ -150,8 +151,16 @@ final class Jobs implements Listener {
             plugin.deny(p, "Taxi drivers need a taxi licence (and a car licence first). Get them at the driving school: phone, Licences.");
             return;
         }
-        if ((kind == Kind.PARAMEDIC || kind == Kind.FIREFIGHTER) && !lic.has(p, "B")) {
-            plugin.deny(p, (kind == Kind.PARAMEDIC ? "Paramedics" : "Firefighters") + " drive to every call: you need a car licence (B) first. "
+        if (plugin.police.isHeld(p)) {
+            plugin.deny(p, "Not while you're under arrest.");
+            return;
+        }
+        if (kind == Kind.POLICE && plugin.police.level(p) > 0) {
+            plugin.deny(p, "The police don't hire people they're looking for. Lose your wanted level first.");
+            return;
+        }
+        if ((kind == Kind.PARAMEDIC || kind == Kind.FIREFIGHTER || kind == Kind.POLICE) && !lic.has(p, "B")) {
+            plugin.deny(p, (kind == Kind.PARAMEDIC ? "Paramedics" : kind == Kind.POLICE ? "Police officers" : "Firefighters") + " drive to every call: you need a car licence (B) first. "
                     + "Get one at the driving school: phone, Licences.");
             return;
         }
@@ -205,6 +214,13 @@ final class Jobs implements Listener {
                 plugin.tell(p, "You're a firefighter. Your fire car is parked at the kerb nearby, and the fire hose is in your inventory. "
                         + "Drive to each fire (siren on), get out and hold right-click with the hose at the flames until they're out.");
             }
+            case POLICE -> {
+                s.car = lendCar(p, kind);
+                plugin.police.giveGear(p);
+                plugin.tell(p, "You're a police officer. Your police car is parked at the kerb nearby; your pistol, carbine, taser and "
+                        + "handcuffs are in your inventory. Calls come over the radio and the bar at the top leads you there. Shoot only "
+                        + "at tyres and at people who are wanted: hitting a bystander is a warning, three and you're suspended.");
+            }
             case RIDE -> {
                 s.car = own;
                 s.ownCar = true;
@@ -227,6 +243,7 @@ final class Jobs implements Listener {
         shifts.remove(s.player);
         removePassenger(s, false);
         if (p != null) takeHose(p);
+        if (s.kind == Kind.POLICE) plugin.police.offDuty(p, s);
         if (s.car != null && plugin.cars.cars.containsKey(s.car.id) && !s.ownCar) {
             if (p != null && p.getVehicle() != null && s.car.id.equals(carId(p.getVehicle()))) p.leaveVehicle();
             plugin.cars.remove(s.car);
@@ -263,6 +280,7 @@ final class Jobs implements Listener {
         c.work = true;
         if (kind == Kind.PARAMEDIC) c.service = "ambulance";
         if (kind == Kind.FIREFIGHTER) c.service = "fire";
+        if (kind == Kind.POLICE) c.service = "police";
         plugin.cars.moveTo(c, at);
         if (!c.spawned() && at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) c.spawn(plugin);
         return c;
@@ -274,7 +292,7 @@ final class Jobs implements Listener {
         Location best = null;
         double bd = 48 * 48;
         if (g != null) for (Roads.Lane ln : g.lanes()) {
-            if (ln.length < 12) continue;
+            if (ln.length < 8) continue; // hand-built roads come in short pieces (most 8 to 12 blocks)
             double t = Math.max(0.25, Math.min(0.75, ln.progress(l.getX(), l.getZ())));
             double rx = -ln.dz, rz = ln.dx; // over to the kerb on the lane's right
             double px = ln.ax + ln.dx * ln.length * t + rx * 2.0, pz = ln.az + ln.dz * ln.length * t + rz * 2.0;
@@ -349,7 +367,7 @@ final class Jobs implements Listener {
     }
 
     /** A random stop between min and max blocks from (fx, fz), of one of the types, built lots first; widens if none. */
-    private Stop pick(World w, double fx, double fz, double min, double max, Set<String> types) {
+    Stop pick(World w, double fx, double fz, double min, double max, Set<String> types) {
         for (int attempt = 0; attempt < 3; attempt++) {
             List<Lots.Lot> built = new ArrayList<>(), any = new ArrayList<>();
             for (Lots.Lot l : plugin.lots.lots) {
@@ -375,6 +393,10 @@ final class Jobs implements Listener {
         s.stage = 0;
         s.stageStart = plugin.ticks();
         s.bumps = 0;
+        if (s.kind == Kind.POLICE) {
+            plugin.police.newCall(p, s);
+            return;
+        }
         if (s.kind == Kind.DELIVERY) {
             s.from = pick(w, p.getX(), p.getZ(), 30, 300, BUSINESSES);
             s.to = s.from == null ? null : pick(w, s.from.x(), s.from.z(), 120, 500, DOORSTEPS);
@@ -452,6 +474,10 @@ final class Jobs implements Listener {
                     s.nextAt = 0;
                     next(p, s);
                 }
+                continue;
+            }
+            if (s.kind == Kind.POLICE) {
+                plugin.police.duty(p, s, now);
                 continue;
             }
             if (s.from == null) continue;
@@ -584,7 +610,7 @@ final class Jobs implements Listener {
                 Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1200), Duration.ofMillis(300))));
     }
 
-    private void paid(Player p, Shift s, long amount, String what, String extra) {
+    void paid(Player p, Shift s, long amount, String what, String extra) {
         if (s.car != null) s.car.siren = false;
         plugin.money.earn(p, amount);
         s.done++;
@@ -706,6 +732,7 @@ final class Jobs implements Listener {
     /** Admins, for testing: puts you (and the car you sit in, with everyone in it) at your job's next stop. */
     boolean skipTo(Player p) {
         Shift s = of(p);
+        if (s != null && s.kind == Kind.POLICE) return plugin.police.skipTo(p);
         if (s == null || s.from == null) return false;
         Stop t = s.stage == 0 ? s.from : s.to;
         World w = p.getWorld();

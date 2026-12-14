@@ -46,6 +46,8 @@ traffic:
   # on average one emergency car (police, ambulance or fire, siren on) every this many seconds near players, one at a
   # time; other cars pull over and let it pass. 0 = none (admins can still call one: /traffic emergency)
   emergency-every: 150
+  # emergency car sirens: pack (the resource pack's wail, yelp and hi-lo) or noteblock (no resource pack needed)
+  siren: pack
 
 # People walking the pavements beside the roads near players (they cross at junctions; NPC cars stop for them)
 pedestrians:
@@ -96,6 +98,66 @@ jobs:
 # Players who die in the city wake up at the hospital (once staff mark it: /city service hospital here) and pay this
 hospital:
   bill: 50
+
+# The police. Players become wanted (1 to 5 stars) for speeding past the police, fighting, knocking people down with
+# a car, ramming a police car or running from the police. NPC police cars chase wanted players (PIT manoeuvres,
+# roadblocks from 3 stars), officers get out, tase and cuff them, and take them in. The police job (car licence):
+# calls to shoplifters, stolen cars and wanted players; pistol, carbine, taser and cuffs. Staff mark the jail, court
+# and prison with /city service jail|court|prison here (without them an arrest is a fine).
+police:
+  enabled: true
+  # NPC police cars in a world at once, and at most this many on one wanted player
+  max-units: 6
+  max-units-per-player: 3
+  # from 3 stars: a roadblock ahead every this many seconds, standing this long
+  roadblock-every: 45
+  roadblock-seconds: 75
+  # on average an NPC police chase (a stolen car, police behind it) near players every this many seconds; 0 = none
+  ambient-chase-every: 300
+  # top speed of a fleeing NPC car (blocks a tick; 0.95 is about 68 km/h)
+  flee-speed: 0.95
+  # a police car hitting the back corner of a car it chases at this speed or more spins it round (PIT)
+  pit:
+    min-speed: 0.25
+  # police getting out in a rush leave their door open this often (0..1)
+  door-open-chance: 0.75
+  # police guns do this much of their full damage to players (NPCs always take full damage)
+  gun-damage-scale: 0.5
+  # speeding near the police: over the road's limit x this (plus 3 km/h)
+  speeding-over: 1.3
+  # player police calls: a stolen car that flees this often, else a shoplifter who runs
+  chase-chance: 0.45
+  # a shoplifter runs when the officer comes this close; a stolen car flees from this far
+  flee-distance: 38
+  run-distance: 20
+  # NPC backup (a roadblock ahead) on a car chase after this many seconds
+  backup-after: 25
+  # a call nobody gets to in this many minutes is called off
+  call-minutes: 8
+  # a car that bails out: how often the driver gives up rather than running
+  surrender-chance: 0.5
+  # an NPC unit holds its prisoner this many seconds before they are booked
+  take-in-seconds: 12
+  # justice: a fine of this per star, then the cells for this many seconds per star; serious crimes go to court after
+  # jail-before-court seconds, and on to prison (prison-base + prison-per-level x stars seconds) unless acquitted
+  fine-per-level: 40
+  jail-per-level: 20
+  jail-before-court: 20
+  prison-base: 90
+  prison-per-level: 45
+  # chance a not-guilty plea walks free (acquit-chance-low for a 1 or 2 star case)
+  acquit-chance: 0.15
+  acquit-chance-low: 0.35
+  # prisoners can't wander further than this from the jail, court and prison
+  jail-radius: 8
+  court-radius: 12
+  prison-radius: 30
+  # pay for player police: a shoplifter, a stolen car, a wanted player (plus 30 a star), and extra for a clean arrest
+  pay:
+    theft: 60
+    chase: 90
+    wanted: 50
+    clean-bonus: 20
 
 # Driving licences (phone, Licences). Without a car licence (B) players can't take a driver's seat; the taxi job
 # needs a taxi licence too. The price pays for one go at the theory and driving tests; a retest costs `retest`.
