@@ -1,11 +1,14 @@
 package net.moddedrealms.city;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.NamespacedKey;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -13,6 +16,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -105,6 +109,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
                 String k = e.getPersistentDataContainer().get(kKind, PersistentDataType.STRING);
                 if (k != null && (k.startsWith("car") || k.equals("driver") || k.equals("passenger") || k.equals(Pedestrians.KIND) || k.equals(Furniture.KIND_SEAT_STAND) || k.equals(Furniture.KIND_EDIT_HIT))) e.remove();
             }
+        // furniture left over from buildings that were taken down goes (and more as chunks load: onEntitiesLoad)
+        for (var w : getServer().getWorlds()) furniture.clearStrays(w.getEntities());
         designs.queueOutdated();
         getServer().getScheduler().runTaskTimer(this, this::tick, 1, 1);
         getLogger().info(catalog.models.size() + " furniture models, " + catalog.colours.size() + " car colours, "
@@ -196,6 +202,14 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     @EventHandler
     public void onChunkLoad(ChunkLoadEvent e) {
         designs.chunkLoaded(e.getChunk());
+    }
+
+    /** A chunk's entities loaded: furniture there that no building owns any more goes (next tick). */
+    @EventHandler
+    public void onEntitiesLoad(EntitiesLoadEvent e) {
+        List<Entity> mine = new ArrayList<>();
+        for (Entity x : e.getEntities()) if ((x instanceof ItemDisplay || x instanceof Interaction) && furniture.kind(x) != null) mine.add(x);
+        if (!mine.isEmpty()) getServer().getScheduler().runTask(this, () -> furniture.clearStrays(mine));
     }
 
     @EventHandler

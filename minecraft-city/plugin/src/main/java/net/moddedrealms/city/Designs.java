@@ -181,6 +181,10 @@ final class Designs {
     final Map<String, Design> designs = new LinkedHashMap<>();
     private final Map<String, Version> versions = new HashMap<>(); // "id#n"
     final Map<Integer, Building> buildings = new LinkedHashMap<>();
+    // buildings.json was read and had buildings in it; and buildings in it whose design is missing (not loaded, so
+    // nobody can tell whether furniture marked with their number is theirs)
+    boolean buildingsRead;
+    final Set<Integer> unknown = new HashSet<>();
     private final Map<String, Map<Long, List<Building>>> byChunk = new HashMap<>();
     private final Deque<Job> jobs = new ArrayDeque<>();
     private int nextId = 1;
@@ -215,6 +219,7 @@ final class Designs {
                 Version v = version(b.design, b.version);
                 if (v == null) {
                     plugin.getLogger().warning("Building " + b.id + " uses a design that is missing: " + b.design);
+                    unknown.add(b.id);
                     continue;
                 }
                 if (b.edits == null) b.edits = new HashSet<>();
@@ -225,6 +230,7 @@ final class Designs {
                 index(b);
                 nextId = Math.max(nextId, b.id + 1);
             }
+            buildingsRead = !buildings.isEmpty();
         } catch (Exception e) {
             plugin.getLogger().warning("Can't read buildings.json: " + e.getMessage());
         }
