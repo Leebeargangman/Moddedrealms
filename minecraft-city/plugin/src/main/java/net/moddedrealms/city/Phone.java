@@ -200,42 +200,57 @@ final class Phone implements Listener, TabExecutor {
             p.closeInventory();
             if (on != Jobs.Kind.RIDE) plugin.jobs.start(p, Jobs.Kind.RIDE);
         });
-        if (shift != null) set(s, 13, icon(Material.BARRIER, "End shift", NamedTextColor.RED,
+        boolean emergencyOk = canDrive;
+        set(s, 13, icon(Material.RED_BED, "Paramedic", emergencyOk ? NamedTextColor.GOLD : NamedTextColor.GRAY,
+                "Drive the ambulance, siren on, to", "people who have fallen ill and take", "them to " + plugin.services.hospitalName() + ".",
+                "Pays " + range("paramedic", 40, 0.15, 150, 500) + " a call, more if quick.",
+                !emergencyOk ? "Needs a car licence (Licences)." : on == Jobs.Kind.PARAMEDIC ? "You're on this shift now." : "Click to start a shift."), () -> {
+            p.closeInventory();
+            if (on != Jobs.Kind.PARAMEDIC) plugin.jobs.start(p, Jobs.Kind.PARAMEDIC);
+        });
+        set(s, 14, icon(Material.CAMPFIRE, "Firefighter", emergencyOk ? NamedTextColor.GOLD : NamedTextColor.GRAY,
+                "Drive the fire car, siren on, to", "buildings on fire and put them out", "with the fire hose.",
+                "Pays " + Money.fmt(plugin.getConfig().getLong("jobs.firefighter.base", 60)) + " a fire, more if quick.",
+                !emergencyOk ? "Needs a car licence (Licences)." : on == Jobs.Kind.FIREFIGHTER ? "You're on this shift now." : "Click to start a shift."), () -> {
+            p.closeInventory();
+            if (on != Jobs.Kind.FIREFIGHTER) plugin.jobs.start(p, Jobs.Kind.FIREFIGHTER);
+        });
+        if (shift != null) set(s, 16, icon(Material.BARRIER, "End shift", NamedTextColor.RED,
                 shift.kind.title + ": " + shift.done + " done, " + Money.fmt(shift.earned) + " earned",
                 shift.car != null && !shift.ownCar ? "The work car goes back to the depot." : ""), () -> {
             p.closeInventory();
             Jobs.Shift now = plugin.jobs.of(p);
             if (now != null) plugin.jobs.end(p, now, false);
         });
-        set(s, 14, icon(Material.GOLD_INGOT, "Bank", NamedTextColor.YELLOW,
+        set(s, 19, icon(Material.GOLD_INGOT, "Bank", NamedTextColor.YELLOW,
                 "Cash: " + Money.fmt(a.cash), "Earned from jobs: " + Money.fmt(a.earned), "Jobs done: " + a.jobs,
                 "Send money: /pay <player> <amount>"), null);
-        set(s, 15, icon(Material.COMPASS, "GPS", NamedTextColor.AQUA,
+        set(s, 20, icon(Material.COMPASS, "GPS", NamedTextColor.AQUA,
                 "Point the bar at the top", "at a place in the city.", shift != null ? "On a shift it follows your job." : ""), () -> gps(p));
         List<Car> mine = new ArrayList<>();
         for (Car c : plugin.cars.ownedBy(p)) if (!c.work) mine.add(c);
-        if (shift != null && shift.car != null && !shift.ownCar) set(s, 16, icon(Material.MINECART, "Work car", NamedTextColor.WHITE,
+        if (shift != null && shift.car != null && !shift.ownCar) set(s, 21, icon(Material.MINECART, "Work car", NamedTextColor.WHITE,
                 "Bring your work car to you."), () -> {
             p.closeInventory();
             callCar(p, shift.car);
         });
-        else if (!mine.isEmpty()) set(s, 16, icon(Material.MINECART, "My car", NamedTextColor.WHITE,
+        else if (!mine.isEmpty()) set(s, 21, icon(Material.MINECART, "My car", NamedTextColor.WHITE,
                 mine.size() == 1 ? "Bring your car to you." : "Bring your first car to you.", "/car list shows them all."), () -> {
             p.closeInventory();
             callCar(p, mine.getFirst());
         });
-        else set(s, 16, icon(Material.MINECART, "My car", NamedTextColor.GRAY, "You don't have a car yet.",
+        else set(s, 21, icon(Material.MINECART, "My car", NamedTextColor.GRAY, "You don't have a car yet.",
                 "Buy one at the car dealer."), null);
         List<String> have = new ArrayList<>();
         for (Licences.Kind k : Licences.KINDS) if (plugin.money.has(p, k.id())) have.add(k.name());
-        set(s, 19, icon(Material.NAME_TAG, "Licences", NamedTextColor.AQUA, "The driving school: theory and", "driving tests for your licences.",
+        set(s, 23, icon(Material.NAME_TAG, "Licences", NamedTextColor.AQUA, "The driving school: theory and", "driving tests for your licences.",
                 have.isEmpty() ? "You have no licences yet." : "You have: " + String.join(", ", have)), () -> lic.open(p));
-        set(s, 20, icon(Material.EMERALD, "Car dealer", NamedTextColor.GREEN, "Buy a car of your own.",
+        set(s, 24, icon(Material.EMERALD, "Car dealer", NamedTextColor.GREEN, "Buy a car of your own.",
                 "From " + Money.fmt(cheapest()) + ".", canDrive ? "" : "You'll need a car licence to drive it."), () -> dealer(p));
-        set(s, 21, icon(Material.BELL, "Call a taxi", NamedTextColor.YELLOW, "A taxi comes to the kerb by you", "and takes you anywhere in the city.",
+        set(s, 25, icon(Material.BELL, "Call a taxi", NamedTextColor.YELLOW, "A taxi comes to the kerb by you", "and takes you anywhere in the city.",
                 "From " + Money.fmt(plugin.getConfig().getLong("rides.taxi.base", 8)) + " + " + Money.fmt(Math.round(plugin.getConfig().getDouble("rides.taxi.per-block", 0.08) * 100))
                         + " per 100 m.", plugin.rides.hires.containsKey(p.getUniqueId()) ? "Your taxi is on its way." : "Click to call one."), () -> plugin.rides.call(p));
-        set(s, 25, icon(Material.BOOK, "Help", NamedTextColor.WHITE,
+        set(s, 31, icon(Material.BOOK, "Help", NamedTextColor.WHITE,
                 "/city or /where: where you are", "/city spawn: City Plaza", "/job: your job, /job quit: end a shift",
                 "/money: your cash, /pay: send money", "/taxi: call a taxi, /licence: licences", "Lost your phone? /phone"), null);
         p.openInventory(s.inv);
@@ -367,6 +382,10 @@ final class Phone implements Listener, TabExecutor {
         }
         double y = plugin.city.built != null ? plugin.city.built.roadY + 1 : p.getY();
         for (var e : sums.entrySet()) out.put(e.getKey(), new double[]{e.getValue()[0] / e.getValue()[2], y, e.getValue()[1] / e.getValue()[2]});
+        for (var e : Services.NAMES.entrySet()) {
+            var l = plugin.services.get(e.getKey());
+            if (l != null && l.getWorld() == p.getWorld()) out.put(e.getValue(), new double[]{l.getX(), l.getY(), l.getZ()});
+        }
         return out;
     }
 
@@ -378,7 +397,8 @@ final class Phone implements Listener, TabExecutor {
         Screen s = screen(title);
         int slot = 10, i = 0;
         for (var e : places(p).entrySet()) {
-            if (slot > 17) break;
+            if (slot == 17) slot = 19; // a second row
+            if (slot > 25) break;
             String name = e.getKey();
             double[] at = e.getValue();
             set(s, slot++, icon(PLACE_ICONS[i++ % PLACE_ICONS.length], name, NamedTextColor.WHITE, i == 1 && name.equals("City Plaza")
@@ -386,9 +406,9 @@ final class Phone implements Listener, TabExecutor {
         }
         CityPlan.Target t = plugin.city.gps.get(p.getUniqueId());
         if (t != null && !t.label().startsWith("Taxi") && !t.label().startsWith("Your taxi"))
-            set(s, 20, icon(Material.COMPASS, "Where my GPS points", NamedTextColor.AQUA, t.label()), () -> chosen.accept(t.label(), new double[]{t.x(), t.y(), t.z()}));
+            set(s, 3, icon(Material.COMPASS, "Where my GPS points", NamedTextColor.AQUA, t.label()), () -> chosen.accept(t.label(), new double[]{t.x(), t.y(), t.z()}));
         for (Car c : plugin.cars.ownedBy(p)) if (!c.work && c.world.equals(p.getWorld().getName())) {
-            set(s, 21, icon(Material.MINECART, "My car", NamedTextColor.WHITE, "Where your " + c.colour + " car is parked"),
+            set(s, 5, icon(Material.MINECART, "My car", NamedTextColor.WHITE, "Where your " + c.colour + " car is parked"),
                     () -> chosen.accept("your car", new double[]{c.x, c.y, c.z}));
             break;
         }
@@ -399,7 +419,7 @@ final class Phone implements Listener, TabExecutor {
     private void gps(Player p) {
         choosePlace(p, "GPS", (name, at) -> point(p, name, at[0], at[1], at[2]), () -> open(p));
         Screen s = p.getOpenInventory().getTopInventory().getHolder(false) instanceof Screen sc ? sc : null;
-        if (s != null) set(s, 18, icon(Material.BARRIER, "Clear GPS", NamedTextColor.RED, "Point back at the plaza"), () -> {
+        if (s != null) set(s, 4, icon(Material.BARRIER, "Clear GPS", NamedTextColor.RED, "Point back at the plaza"), () -> {
             plugin.city.gps.remove(p.getUniqueId());
             p.closeInventory();
         });
@@ -452,7 +472,7 @@ final class Phone implements Listener, TabExecutor {
             }
             default -> {
                 Jobs.Kind k = Jobs.Kind.of(sub);
-                if (k == null) plugin.deny(p, "Jobs: delivery, courier, taxi, ride. /job quit ends a shift.");
+                if (k == null) plugin.deny(p, "Jobs: delivery, courier, taxi, ride, paramedic, firefighter. /job quit ends a shift.");
                 else plugin.jobs.start(p, k);
             }
         }
@@ -543,7 +563,7 @@ final class Phone implements Listener, TabExecutor {
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> opts = new ArrayList<>();
         switch (cmd.getName()) {
-            case "job" -> { if (a.length == 1) opts.addAll(List.of("delivery", "courier", "taxi", "ride", "quit", "info")); }
+            case "job" -> { if (a.length == 1) opts.addAll(List.of("delivery", "courier", "taxi", "ride", "paramedic", "firefighter", "quit", "info")); }
             case "money" -> {
                 if (a.length == 1) {
                     opts.add("top");

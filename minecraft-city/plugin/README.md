@@ -6,7 +6,7 @@ It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); se
 to players.
 
 ```bash
-JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.6.0.jar
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.7.0.jar
 ```
 
 ## Designs (admins)
@@ -145,8 +145,22 @@ you are close. Stops are the pavement in front of the city's lots, built lots fi
   to $20 for a quick ride, less for every crash on the way. A passenger walks off after 5 minutes.
 - **Ride-share driver** (your own car, needs a car licence): the taxi job in a car you bought. The fare is
   $22 + $0.17 a block and the app keeps 25% of it; tips are yours. Your car stays yours when the shift ends.
+- **Paramedic** (an ambulance, needs a car licence): someone has collapsed at an address. Drive there with the siren on
+  (NPC cars pull over), stop next to them (they lie on the pavement) and they get in the back; take them to the
+  hospital. Pays $40 + $0.15 a block, +$20 for a quick ride without crashes.
+- **Firefighter** (the fire car and a fire hose, needs a car licence): a building is on fire (flames and smoke at its
+  front). Drive there with the siren on, get out and hold right-click with the hose at the flames until the bar says
+  0%. Pays $60, +$20 if quick. A fire nobody puts out burns itself out after 4 minutes.
 
 Every rate is in `config.yml` under `jobs:`.
+
+### Public services: the hospital, police and fire stations
+
+Staff build the hospital, police station and fire station by hand and mark each one at its front door with
+`/city service <hospital|police|fire> here` (`clear` to unmark; `/city service` lists them). Marked ones appear in the
+phone's GPS. Once the hospital is marked, a player who dies in the city wakes up there and pays `hospital.bill` ($50,
+never more than they have), and paramedics take their patients to the kerb nearest it; until then patients go to a
+first-aid post at the plaza. Arrests, courts and prison are not in yet.
 
 ### Licences, the car dealer and taxis
 
@@ -178,6 +192,8 @@ kerb, and gives up if it hasn't reached you in 2 minutes.
 | `/phone` | Opens the phone (and gives you one if you lost it) |
 | `/job delivery`, `/job courier`, `/job taxi`, `/job ride`, `/job`, `/job quit` | Start a shift, see how it's going, end it |
 | `/licence` | Your licences, and the driving school |
+| `/job paramedic`, `/job firefighter` | The emergency jobs (car licence) |
+| `/city service`, `/city service <hospital\|police\|fire> here\|clear` (admins) | Mark where the public services are |
 | `/taxi`, `/taxi cancel` | Call a taxi (or see where it is), call it off |
 | `/licence give\|take <player> <B\|TAXI\|A\|C>` (admins) | Hand out or take away a licence |
 | `/licence skip` (admins) | Puts the school car at the next checkpoint (for testing) |
@@ -340,6 +356,12 @@ On a local Paper 1.21.11 server with a bot (mineflayer):
   - Emergency cars called with `/traffic emergency` drove off with the light flashing; up to a dozen times in 30 s
     `/traffic` showed cars "pulling over for the police/ambulance", and the emergency car passed them.
   - Ordinary traffic at the plaza with people about: 21% of cars stopped on average (as before), no errors.
+- **1.7 emergency jobs and the hospital** (a bot with a car licence):
+  - Without a car licence the paramedic job was refused. With one, the bot marked the hospital, got in the ambulance,
+    picked up the patient (who got in the back) and brought them to the hospital: $93 with the quick bonus.
+  - Firefighter: the hose was handed out; aimed at the flames it took the fire from 100% to 0% in about 8 s: $80.
+  - Killed in the city, the bot woke up at the marked hospital and paid the $50 bill. The phone showed all six jobs
+    and the GPS listed City Hospital. No errors.
 
 Not checked in a real client yet: how the doors, wheels and steering wheel look while moving, and what the sounds
 sound like.
