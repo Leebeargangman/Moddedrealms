@@ -33,8 +33,8 @@ import org.bukkit.persistence.PersistentDataType;
 
 /**
  * The phone: every player in the city carries one (hotbar slot 9; /phone gives it back). Right-click it for the
- * apps: Jobs (start or end a shift), Bank, GPS (points the bar at the top at a place) and My car. Also the commands
- * /phone, /job, /money and /pay.
+ * apps: Jobs (start or end a shift), Bank, GPS (points the bar at the top at a place), My car, Licences (the
+ * driving school), the car dealer and Call a taxi. Also the commands /phone, /job, /money and /pay.
  */
 final class Phone implements Listener, TabExecutor {
 
@@ -47,7 +47,7 @@ final class Phone implements Listener, TabExecutor {
     }
 
     /** One phone screen: what each slot does when clicked. */
-    private static final class Screen implements InventoryHolder {
+    static final class Screen implements InventoryHolder {
         final Map<Integer, Runnable> actions = new HashMap<>();
         Inventory inv;
 
@@ -63,7 +63,7 @@ final class Phone implements Listener, TabExecutor {
         ItemStack it = new ItemStack(Material.ECHO_SHARD);
         it.editMeta(m -> {
             m.itemName(Component.text("Phone", NamedTextColor.AQUA));
-            m.lore(List.of(plain("Right-click: jobs, bank, GPS, your car", NamedTextColor.GRAY)));
+            m.lore(List.of(plain("Right-click: jobs, bank, GPS, cars, taxis", NamedTextColor.GRAY)));
             m.getPersistentDataContainer().set(plugin.kTool, PersistentDataType.STRING, TAG);
         });
         return it;
@@ -128,11 +128,11 @@ final class Phone implements Listener, TabExecutor {
 
     // ---------------------------------------------------------------------------------------------- screens
 
-    private static Component plain(String s, NamedTextColor c) {
+    static Component plain(String s, NamedTextColor c) {
         return Component.text(s, c).decoration(TextDecoration.ITALIC, false);
     }
 
-    private static ItemStack icon(Material m, String name, NamedTextColor colour, String... lore) {
+    static ItemStack icon(Material m, String name, NamedTextColor colour, String... lore) {
         ItemStack it = new ItemStack(m);
         it.editMeta(meta -> {
             meta.itemName(Component.text(name, colour));
@@ -143,15 +143,19 @@ final class Phone implements Listener, TabExecutor {
         return it;
     }
 
-    private Screen screen(String title) {
+    Screen screen(String title) {
+        return screen(title, 3);
+    }
+
+    Screen screen(String title, int rows) {
         Screen s = new Screen();
-        s.inv = plugin.getServer().createInventory(s, 27, Component.text(title));
+        s.inv = plugin.getServer().createInventory(s, rows * 9, Component.text(title));
         ItemStack glass = icon(Material.BLACK_STAINED_GLASS_PANE, " ", NamedTextColor.BLACK);
-        for (int i = 0; i < 27; i++) s.inv.setItem(i, glass);
+        for (int i = 0; i < rows * 9; i++) s.inv.setItem(i, glass);
         return s;
     }
 
-    private void set(Screen s, int slot, ItemStack it, Runnable action) {
+    void set(Screen s, int slot, ItemStack it, Runnable action) {
         s.inv.setItem(slot, it);
         if (action != null) s.actions.put(slot, action);
     }
@@ -159,24 +163,46 @@ final class Phone implements Listener, TabExecutor {
     void open(Player p) {
         Jobs.Shift shift = plugin.jobs.of(p);
         Money.Account a = plugin.money.of(p);
-        Screen s = screen("Phone   " + Money.fmt(a.cash));
-        boolean delivery = shift != null && shift.kind == Jobs.Kind.DELIVERY, taxi = shift != null && shift.kind == Jobs.Kind.TAXI;
-        set(s, 10, icon(Material.CHEST_MINECART, "Delivery driver", NamedTextColor.GOLD,
+        Licences lic = plugin.licences;
+        Screen s = screen("Phone   " + Money.fmt(a.cash), 4);
+        Jobs.Kind on = shift == null ? null : shift.kind;
+        boolean canDrive = lic.has(p, "B");
+        if (canDrive) set(s, 10, icon(Material.CHEST_MINECART, "Delivery driver", NamedTextColor.GOLD,
                 "Pick up parcels at shops and cafés", "and take them to people's doors.",
                 "Pays " + range("delivery", 25, 0.12, 120, 500) + " a drop, more if you're quick.", "You get a white work van.",
-                delivery ? "You're on this shift now." : "Click to start a shift."), () -> {
+                on == Jobs.Kind.DELIVERY ? "You're on this shift now." : "Click to start a shift."), () -> {
             p.closeInventory();
-            if (!delivery) plugin.jobs.start(p, Jobs.Kind.DELIVERY);
+            if (on != Jobs.Kind.DELIVERY) plugin.jobs.start(p, Jobs.Kind.DELIVERY);
         });
-        set(s, 11, icon(Material.YELLOW_CONCRETE, "Taxi driver", NamedTextColor.GOLD,
+        else set(s, 10, icon(Material.LEATHER_BOOTS, "Courier", NamedTextColor.GOLD,
+                "Carry parcels on foot from shops", "and cafés to people's doors nearby.",
+                "Pays " + range("courier", 10, 0.1, 30, 150) + " a drop, more if you're quick.",
+                "With a car licence you can drive", "the delivery van for more pay.",
+                on == Jobs.Kind.COURIER ? "You're on this shift now." : "Click to start a shift."), () -> {
+            p.closeInventory();
+            if (on != Jobs.Kind.COURIER) plugin.jobs.start(p, Jobs.Kind.COURIER);
+        });
+        boolean taxiOk = lic.has(p, "TAXI");
+        set(s, 11, icon(Material.YELLOW_CONCRETE, "Taxi driver", taxiOk ? NamedTextColor.GOLD : NamedTextColor.GRAY,
                 "Pick up people waiting on the pavement", "and drive them where they're going.",
                 "Pays " + range("taxi", 20, 0.15, 150, 600) + " a ride, plus tips", "for a quick, smooth ride. You get a yellow taxi.",
-                taxi ? "You're on this shift now." : "Click to start a shift."), () -> {
+                !taxiOk ? "Needs a taxi licence (Licences)." : on == Jobs.Kind.TAXI ? "You're on this shift now." : "Click to start a shift."), () -> {
             p.closeInventory();
-            if (!taxi) plugin.jobs.start(p, Jobs.Kind.TAXI);
+            if (on != Jobs.Kind.TAXI) plugin.jobs.start(p, Jobs.Kind.TAXI);
         });
-        if (shift != null) set(s, 12, icon(Material.BARRIER, "End shift", NamedTextColor.RED,
-                shift.kind.title + ": " + shift.done + " done, " + Money.fmt(shift.earned) + " earned", "The work car goes back to the depot."), () -> {
+        boolean hasCar = false;
+        for (Car c : plugin.cars.ownedBy(p)) if (!c.work) hasCar = true;
+        set(s, 12, icon(Material.MINECART, "Ride-share driver", canDrive && hasCar ? NamedTextColor.GOLD : NamedTextColor.GRAY,
+                "Like the taxi job, in your own car.", "Pays " + range("ride", 22, 0.17, 150, 600) + " a ride, less the app's "
+                        + Math.round(plugin.getConfig().getDouble("jobs.ride.app-fee", 0.25) * 100) + "%,", "plus tips.",
+                !canDrive ? "Needs a car licence (Licences)." : !hasCar ? "Needs a car of your own (Car dealer)."
+                        : on == Jobs.Kind.RIDE ? "You're on this shift now." : "Click to start a shift."), () -> {
+            p.closeInventory();
+            if (on != Jobs.Kind.RIDE) plugin.jobs.start(p, Jobs.Kind.RIDE);
+        });
+        if (shift != null) set(s, 13, icon(Material.BARRIER, "End shift", NamedTextColor.RED,
+                shift.kind.title + ": " + shift.done + " done, " + Money.fmt(shift.earned) + " earned",
+                shift.car != null && !shift.ownCar ? "The work car goes back to the depot." : ""), () -> {
             p.closeInventory();
             Jobs.Shift now = plugin.jobs.of(p);
             if (now != null) plugin.jobs.end(p, now, false);
@@ -188,7 +214,7 @@ final class Phone implements Listener, TabExecutor {
                 "Point the bar at the top", "at a place in the city.", shift != null ? "On a shift it follows your job." : ""), () -> gps(p));
         List<Car> mine = new ArrayList<>();
         for (Car c : plugin.cars.ownedBy(p)) if (!c.work) mine.add(c);
-        if (shift != null && shift.car != null) set(s, 16, icon(Material.MINECART, "Work car", NamedTextColor.WHITE,
+        if (shift != null && shift.car != null && !shift.ownCar) set(s, 16, icon(Material.MINECART, "Work car", NamedTextColor.WHITE,
                 "Bring your work car to you."), () -> {
             p.closeInventory();
             callCar(p, shift.car);
@@ -199,11 +225,110 @@ final class Phone implements Listener, TabExecutor {
             callCar(p, mine.getFirst());
         });
         else set(s, 16, icon(Material.MINECART, "My car", NamedTextColor.GRAY, "You don't have a car yet.",
-                "Save up from jobs: the car dealer opens soon."), null);
-        set(s, 22, icon(Material.BOOK, "Help", NamedTextColor.WHITE,
+                "Buy one at the car dealer."), null);
+        List<String> have = new ArrayList<>();
+        for (Licences.Kind k : Licences.KINDS) if (plugin.money.has(p, k.id())) have.add(k.name());
+        set(s, 19, icon(Material.NAME_TAG, "Licences", NamedTextColor.AQUA, "The driving school: theory and", "driving tests for your licences.",
+                have.isEmpty() ? "You have no licences yet." : "You have: " + String.join(", ", have)), () -> lic.open(p));
+        set(s, 20, icon(Material.EMERALD, "Car dealer", NamedTextColor.GREEN, "Buy a car of your own.",
+                "From " + Money.fmt(cheapest()) + ".", canDrive ? "" : "You'll need a car licence to drive it."), () -> dealer(p));
+        set(s, 21, icon(Material.BELL, "Call a taxi", NamedTextColor.YELLOW, "A taxi comes to the kerb by you", "and takes you anywhere in the city.",
+                "From " + Money.fmt(plugin.getConfig().getLong("rides.taxi.base", 8)) + " + " + Money.fmt(Math.round(plugin.getConfig().getDouble("rides.taxi.per-block", 0.08) * 100))
+                        + " per 100 m.", plugin.rides.hires.containsKey(p.getUniqueId()) ? "Your taxi is on its way." : "Click to call one."), () -> plugin.rides.call(p));
+        set(s, 25, icon(Material.BOOK, "Help", NamedTextColor.WHITE,
                 "/city or /where: where you are", "/city spawn: City Plaza", "/job: your job, /job quit: end a shift",
-                "/money: your cash, /pay: send money", "Lost your phone? /phone"), null);
+                "/money: your cash, /pay: send money", "/taxi: call a taxi, /licence: licences", "Lost your phone? /phone"), null);
         p.openInventory(s.inv);
+    }
+
+    // ---------------------------------------------------------------------------------------------- the car dealer
+
+    private static final Map<String, Long> PRICES = Map.of("i3", 2500L, "i4", 4000L, "diesel", 5000L, "flat6", 9000L, "v8", 12000L);
+
+    private long price(String engine) {
+        return plugin.getConfig().getLong("dealer.prices." + engine, PRICES.getOrDefault(engine, 5000L));
+    }
+
+    private long cheapest() {
+        long min = Long.MAX_VALUE;
+        for (String e : plugin.catalog.engines.keySet()) min = Math.min(min, price(e));
+        return min == Long.MAX_VALUE ? 0 : min;
+    }
+
+    private int carsOwned(Player p) {
+        int n = 0;
+        for (Car c : plugin.cars.ownedBy(p)) if (!c.work) n++;
+        return n;
+    }
+
+    private void dealer(Player p) {
+        Screen s = screen("Car dealer   " + Money.fmt(plugin.money.cash(p)));
+        List<String> engines = new ArrayList<>(plugin.catalog.engines.keySet());
+        engines.sort((x, y) -> Long.compare(price(x), price(y)));
+        int slot = 10;
+        String[] feel = {"Light and thrifty", "A good all-rounder", "Strong pull, easy to drive", "Quick and sharp", "Big power, big noise"};
+        int i = 0;
+        for (String e : engines) {
+            Catalog.Engine en = plugin.catalog.engines.get(e);
+            long cost = price(e);
+            boolean afford = plugin.money.cash(p) >= cost;
+            set(s, slot, icon(afford ? Material.MINECART : Material.GRAY_DYE, "Saloon, " + en.name, afford ? NamedTextColor.GREEN : NamedTextColor.GRAY,
+                    feel[Math.min(i++, feel.length - 1)], "Top speed " + Math.round(en.top * 100) + "%, pull " + Math.round(en.pull * 100) + "%",
+                    "Price: " + Money.fmt(cost), afford ? "Click to pick a colour." : "You need " + Money.fmt(cost - plugin.money.cash(p)) + " more."),
+                    () -> colours(p, e));
+            slot += slot == 12 ? 2 : 1;
+            if (slot > 16) break;
+        }
+        int max = plugin.getConfig().getInt("dealer.max-cars", 3);
+        set(s, 22, icon(Material.OAK_SIGN, "How it works", NamedTextColor.WHITE, "Your new car is parked at the kerb", "next to you. You can own " + max + " cars.",
+                "You own " + carsOwned(p) + ". Bring one to you: phone, My car.", "Driving needs a car licence (B)."), null);
+        set(s, 26, icon(Material.ARROW, "Back", NamedTextColor.WHITE), () -> open(p));
+        p.openInventory(s.inv);
+    }
+
+    private static final Map<String, Material> WOOL = Map.of("black", Material.BLACK_CONCRETE, "blue", Material.BLUE_CONCRETE,
+            "green", Material.GREEN_CONCRETE, "red", Material.RED_CONCRETE, "silver", Material.LIGHT_GRAY_CONCRETE,
+            "white", Material.WHITE_CONCRETE, "yellow", Material.YELLOW_CONCRETE);
+
+    private void colours(Player p, String engine) {
+        Screen s = screen("Pick a colour");
+        int slot = 10;
+        for (String c : plugin.catalog.colours) {
+            if (slot > 16) break;
+            String name = Character.toUpperCase(c.charAt(0)) + c.substring(1);
+            set(s, slot++, icon(WOOL.getOrDefault(c, Material.WHITE_CONCRETE), name, NamedTextColor.WHITE,
+                    "Buy the " + plugin.catalog.engines.get(engine).name + " in " + c, "for " + Money.fmt(price(engine)) + "."), () -> buy(p, engine, c));
+        }
+        set(s, 26, icon(Material.ARROW, "Back", NamedTextColor.WHITE), () -> dealer(p));
+        p.openInventory(s.inv);
+    }
+
+    private void buy(Player p, String engine, String colour) {
+        p.closeInventory();
+        if (!inCity(p)) {
+            plugin.deny(p, "The car dealer delivers in Realm City.");
+            return;
+        }
+        int max = plugin.getConfig().getInt("dealer.max-cars", 3);
+        if (carsOwned(p) >= max) {
+            plugin.deny(p, "You already own " + max + " cars, the most you can have.");
+            return;
+        }
+        long cost = price(engine);
+        if (!plugin.money.take(p, cost)) {
+            plugin.deny(p, "That car costs " + Money.fmt(cost) + " and you have " + Money.fmt(plugin.money.cash(p)) + ".");
+            return;
+        }
+        var at = plugin.jobs.kerbNear(p.getLocation());
+        Car c = plugin.cars.add(p.getUniqueId().toString(), colour, at, false);
+        c.engine = engine;
+        plugin.cars.moveTo(c, at);
+        if (!c.spawned()) c.spawn(plugin);
+        p.playSound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, SoundCategory.PLAYERS, 0.7f, 1.2f);
+        plugin.tell(p, "You bought a " + colour + " saloon with the " + plugin.catalog.engine(engine).name + " for " + Money.fmt(cost)
+                + "! It's parked at the kerb next to you. Punch a door to lock or unlock it." + (plugin.licences.has(p, "B") ? ""
+                : " You'll need a car licence (B) to drive it: phone, Licences."));
+        plugin.getLogger().info(p.getName() + " bought a car (" + engine + ", " + colour + ") for " + cost);
     }
 
     private String range(String job, int base, double per, int lo, int hi) {
@@ -226,12 +351,12 @@ final class Phone implements Listener, TabExecutor {
         plugin.tell(p, "Your car is parked at the nearest kerb.");
     }
 
-    private void gps(Player p) {
-        Screen s = screen("GPS");
-        CityPlan.Plan plan = plugin.city.live;
+    /** Places in the city by name: the plaza and the middle of each district. */
+    Map<String, double[]> places(Player p) {
+        Map<String, double[]> out = new LinkedHashMap<>();
         var spawn = plugin.city.spawn();
-        if (spawn != null) set(s, 10, icon(Material.LODESTONE, "City Plaza", NamedTextColor.WHITE, "Spawn, the fountain"), () -> point(p, "City Plaza", spawn.getX(), spawn.getY(), spawn.getZ()));
-        // district centres: the middle of each district's lots
+        if (spawn != null) out.put("City Plaza", new double[]{spawn.getX(), spawn.getY(), spawn.getZ()});
+        CityPlan.Plan plan = plugin.city.live;
         Map<String, double[]> sums = new LinkedHashMap<>();
         if (plan != null && plan.lots != null) for (CityPlan.Lot l : plan.lots) {
             if (l.district == null) continue;
@@ -240,22 +365,44 @@ final class Phone implements Listener, TabExecutor {
             v[1] += l.z + l.sz / 2.0;
             v[2]++;
         }
-        Material[] mats = {Material.RED_CONCRETE, Material.BLUE_CONCRETE, Material.YELLOW_CONCRETE, Material.PINK_CONCRETE,
-                Material.LIME_CONCRETE, Material.PURPLE_CONCRETE, Material.BROWN_CONCRETE, Material.WHITE_CONCRETE};
-        int slot = 11, i = 0;
-        for (var e : sums.entrySet()) {
+        double y = plugin.city.built != null ? plugin.city.built.roadY + 1 : p.getY();
+        for (var e : sums.entrySet()) out.put(e.getKey(), new double[]{e.getValue()[0] / e.getValue()[2], y, e.getValue()[1] / e.getValue()[2]});
+        return out;
+    }
+
+    private static final Material[] PLACE_ICONS = {Material.LODESTONE, Material.RED_CONCRETE, Material.BLUE_CONCRETE, Material.YELLOW_CONCRETE,
+            Material.PINK_CONCRETE, Material.LIME_CONCRETE, Material.PURPLE_CONCRETE, Material.BROWN_CONCRETE, Material.WHITE_CONCRETE};
+
+    /** A screen of places; picking one calls `chosen` with its name and spot. Also the player's GPS target and car. */
+    void choosePlace(Player p, String title, java.util.function.BiConsumer<String, double[]> chosen, Runnable back) {
+        Screen s = screen(title);
+        int slot = 10, i = 0;
+        for (var e : places(p).entrySet()) {
             if (slot > 17) break;
             String name = e.getKey();
-            double x = e.getValue()[0] / e.getValue()[2], z = e.getValue()[1] / e.getValue()[2];
-            double y = plugin.city.built != null ? plugin.city.built.roadY + 1 : p.getY();
-            set(s, slot++, icon(mats[i++ % mats.length], name, NamedTextColor.WHITE, "The middle of " + name), () -> point(p, name, x, y, z));
+            double[] at = e.getValue();
+            set(s, slot++, icon(PLACE_ICONS[i++ % PLACE_ICONS.length], name, NamedTextColor.WHITE, i == 1 && name.equals("City Plaza")
+                    ? "Spawn, the fountain" : "The middle of " + name), () -> chosen.accept(name, at));
         }
-        set(s, 18, icon(Material.BARRIER, "Clear GPS", NamedTextColor.RED, "Point back at the plaza"), () -> {
+        CityPlan.Target t = plugin.city.gps.get(p.getUniqueId());
+        if (t != null && !t.label().startsWith("Taxi") && !t.label().startsWith("Your taxi"))
+            set(s, 20, icon(Material.COMPASS, "Where my GPS points", NamedTextColor.AQUA, t.label()), () -> chosen.accept(t.label(), new double[]{t.x(), t.y(), t.z()}));
+        for (Car c : plugin.cars.ownedBy(p)) if (!c.work && c.world.equals(p.getWorld().getName())) {
+            set(s, 21, icon(Material.MINECART, "My car", NamedTextColor.WHITE, "Where your " + c.colour + " car is parked"),
+                    () -> chosen.accept("your car", new double[]{c.x, c.y, c.z}));
+            break;
+        }
+        if (back != null) set(s, 26, icon(Material.ARROW, "Back", NamedTextColor.WHITE), back);
+        p.openInventory(s.inv);
+    }
+
+    private void gps(Player p) {
+        choosePlace(p, "GPS", (name, at) -> point(p, name, at[0], at[1], at[2]), () -> open(p));
+        Screen s = p.getOpenInventory().getTopInventory().getHolder(false) instanceof Screen sc ? sc : null;
+        if (s != null) set(s, 18, icon(Material.BARRIER, "Clear GPS", NamedTextColor.RED, "Point back at the plaza"), () -> {
             plugin.city.gps.remove(p.getUniqueId());
             p.closeInventory();
         });
-        set(s, 26, icon(Material.ARROW, "Back", NamedTextColor.WHITE), () -> open(p));
-        p.openInventory(s.inv);
     }
 
     private void point(Player p, String name, double x, double y, double z) {
@@ -300,12 +447,12 @@ final class Phone implements Listener, TabExecutor {
                 else if (!plugin.jobs.skipTo(p)) plugin.deny(p, "No stop to go to.");
             }
             case "", "info" -> {
-                if (shift == null) plugin.tell(p, "No job right now. /job delivery or /job taxi starts a shift (or use your phone).");
+                if (shift == null) plugin.tell(p, "No job right now. /job delivery, courier, taxi or ride starts a shift (or use your phone).");
                 else plugin.tell(p, shift.kind.title + ": " + shift.done + " done, " + Money.fmt(shift.earned) + " earned this shift. /job quit ends it.");
             }
             default -> {
                 Jobs.Kind k = Jobs.Kind.of(sub);
-                if (k == null) plugin.deny(p, "Jobs: delivery, taxi. /job quit ends a shift.");
+                if (k == null) plugin.deny(p, "Jobs: delivery, courier, taxi, ride. /job quit ends a shift.");
                 else plugin.jobs.start(p, k);
             }
         }
@@ -396,7 +543,7 @@ final class Phone implements Listener, TabExecutor {
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> opts = new ArrayList<>();
         switch (cmd.getName()) {
-            case "job" -> { if (a.length == 1) opts.addAll(List.of("delivery", "taxi", "quit", "info")); }
+            case "job" -> { if (a.length == 1) opts.addAll(List.of("delivery", "courier", "taxi", "ride", "quit", "info")); }
             case "money" -> {
                 if (a.length == 1) {
                     opts.add("top");

@@ -6,7 +6,9 @@ import com.google.gson.reflect.TypeToken;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.bukkit.OfflinePlayer;
@@ -20,6 +22,26 @@ final class Money {
     static final class Account {
         long cash, earned, jobs;
         String name;
+        // driving licences ("A", "B", "C", "TAXI") and driving-school progress ("paid:B": the course is paid for,
+        // "theory:B": the theory test is passed)
+        List<String> licences;
+    }
+
+    boolean has(OfflinePlayer p, String what) {
+        Account a = of(p);
+        return a.licences != null && a.licences.contains(what);
+    }
+
+    void grant(OfflinePlayer p, String what) {
+        Account a = of(p);
+        if (a.licences == null) a.licences = new ArrayList<>();
+        if (!a.licences.contains(what)) a.licences.add(what);
+        dirty = true;
+    }
+
+    void revoke(OfflinePlayer p, String what) {
+        Account a = of(p);
+        if (a.licences != null && a.licences.remove(what)) dirty = true;
     }
 
     private final CityPlugin plugin;

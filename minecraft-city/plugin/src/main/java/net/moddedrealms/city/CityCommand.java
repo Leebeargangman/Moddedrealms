@@ -318,7 +318,12 @@ final class CityCommand implements TabExecutor {
                 Player p = player(s);
                 if (p == null) return;
                 if (c.spawn() == null) { plugin.deny(s, "The city hasn't been built yet"); return; }
-                p.teleport(c.spawn());
+                if (p.isInsideVehicle()) { // out of the car first (stepping out puts them by the door a tick later)
+                    p.leaveVehicle();
+                    plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                        if (p.isOnline() && c.spawn() != null) p.teleport(c.spawn());
+                    }, 3);
+                } else p.teleport(c.spawn());
                 plugin.tell(s, "Welcome to City Plaza.");
             }
             case "build" -> {

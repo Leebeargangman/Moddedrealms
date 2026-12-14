@@ -38,6 +38,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     Money money;
     Jobs jobs;
     Phone phone;
+    Licences licences;
+    Rides rides;
     private int ticks;
 
     @Override
@@ -65,6 +67,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         money = new Money(this);
         jobs = new Jobs(this);
         phone = new Phone(this);
+        licences = new Licences(this);
+        rides = new Rides(this);
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
         pm.registerEvents(editor, this);
@@ -72,6 +76,12 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         pm.registerEvents(roads, this);
         pm.registerEvents(jobs, this);
         pm.registerEvents(phone, this);
+        pm.registerEvents(licences, this);
+        pm.registerEvents(rides, this);
+        getCommand("licence").setExecutor(licences);
+        getCommand("licence").setTabCompleter(licences);
+        getCommand("taxi").setExecutor(rides);
+        getCommand("taxi").setTabCompleter(rides);
         for (String c : new String[]{"phone", "job", "money", "pay"}) {
             var pc = getCommand(c);
             pc.setExecutor(phone);
@@ -98,6 +108,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         if (jobs != null) jobs.shutdown();
+        if (licences != null) licences.shutdown();
+        if (rides != null) rides.shutdown();
         if (money != null) money.save();
         if (editor != null) editor.shutdown();
         if (traffic != null) traffic.clear();
@@ -125,6 +137,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         if (ticks % 10 == 0) roads.show();
         if (ticks % 10 == 5) city.tick();
         if (ticks % 10 == 0) jobs.tick();
+        if (ticks % 10 == 0) licences.tick();
+        if (ticks % 10 == 0) rides.tick();
         if (ticks % 200 == 0) money.save();
         builder.tick();
         if (ticks % 20 == 0) consoleIn();

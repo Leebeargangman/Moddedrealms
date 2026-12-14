@@ -53,3 +53,48 @@ jobs:
     max-tip: 20
     # a passenger walks off after waiting this long
     wait-minutes: 5
+  # parcels on foot, for players without a car licence
+  courier:
+    base: 10
+    per-block: 0.1
+    # extra for a drop made in under 15 s + distance / 4 blocks a second
+    fast-bonus: 6
+  # the taxi job in your own car: a little more a block, less the app's share (0.25 = 25%)
+  ride:
+    base: 22
+    per-block: 0.17
+    app-fee: 0.25
+
+# Driving licences (phone, Licences). Without a car licence (B) players can't take a driver's seat; the taxi job
+# needs a taxi licence too. The price pays for one go at the theory and driving tests; a retest costs `retest`.
+licences:
+  required: true
+  # admins (realmcity.admin) may drive without one
+  admins-exempt: true
+  retest: 150
+  # rough length of the driving test route in blocks
+  test-length: 500
+  b:
+    price: 1000
+  taxi:
+    price: 1500
+  a:
+    price: 800
+  c:
+    price: 3000
+
+# The car dealer (phone): prices by engine, and how many cars one player may own
+dealer:
+  max-cars: 3
+  prices:
+    i3: 2500
+    i4: 4000
+    diesel: 5000
+    flat6: 9000
+    v8: 12000
+
+# Calling an NPC taxi (phone, or /taxi): fare = base + per-block x the length of the drive
+rides:
+  taxi:
+    base: 8
+    per-block: 0.08

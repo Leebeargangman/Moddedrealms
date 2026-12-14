@@ -40,6 +40,12 @@ final class Traffic {
         double shift, shiftTarget; // how far left of the lane line the driver aims (to pass a parked car)
         int blockedTicks, animalTicks;
         String why = ""; // why the car is stopped, for /traffic
+        // a hired taxi (Rides): the lanes still to follow, and where to pull up
+        java.util.ArrayDeque<Roads.Lane> route;
+        Roads.Lane stopLane;
+        double stopX, stopZ, routeLength;
+        boolean atStop;
+        java.util.UUID hiredBy;
     }
 
     static final String[] SKINS = {"alex", "ari", "efe", "kai", "makena", "noor", "steve", "sunny", "zuri"};
@@ -80,6 +86,7 @@ final class Traffic {
             double far = plugin.cars.nearestPlayer(w, c.x, c.z);
             // (or rocking to and fro for a minute without getting anywhere)
             Driver dd = drivers.get(c.id);
+            if (dd != null && dd.hiredBy != null) continue;
             boolean stuck = (c.stillTicks > 600 && far > 24) || c.stillTicks > 1800 || (dd != null && dd.laneTicks > 1200 && far > 24);
             if (!drivers.containsKey(c.id) || stuck || far > plugin.getConfig().getDouble("traffic.despawn-distance", 128)) {
                 if (stuck && drivers.containsKey(c.id)) {
@@ -183,16 +190,80 @@ final class Traffic {
         d.laneTicks = 0;
         d.lane = d.next;
         if (d.holding != null && d.lane.from.id == d.holding) d.holdPassed = true;
-        d.next = d.later.isEmpty() ? choose(g, d.lane) : d.later.remove(0);
+        d.next = d.later.isEmpty() ? next(g, d, d.lane) : d.later.remove(0);
         plan(g, d);
     }
 
     private void plan(Roads.Graph g, Driver d) {
         Roads.Lane last = d.later.isEmpty() ? d.next : d.later.get(d.later.size() - 1);
         while (d.later.size() < 3 && last != null) {
-            last = choose(g, last);
+            last = next(g, d, last);
             if (last != null) d.later.add(last);
         }
+    }
+
+    /** The lane after `from`: the hired route's next one, or a random way on. */
+    private Roads.Lane next(Roads.Graph g, Driver d, Roads.Lane from) {
+        if (d.route != null && !d.route.isEmpty()) return d.route.poll();
+        return choose(g, from);
+    }
+
+    /** Sends a car along a route (the lanes after the one it is on) and has it pull up at (sx, sz) on the last
+     *  lane. False if there is no way there. */
+    boolean sendTo(Car c, Roads.Lane stopLane, double sx, double sz) {
+        Driver d = drivers.get(c.id);
+        World w = c.bukkitWorld(plugin);
+        Roads.Graph g = w == null ? null : plugin.roads.graphIfAny(w);
+        if (d == null || g == null || d.lane == null) return false;
+        List<Roads.Lane> way;
+        if (d.lane == stopLane && d.lane.progress(c.x, c.z) < stopLane.progress(sx, sz) - 0.05) way = new ArrayList<>();
+        else way = g.route(d.lane, stopLane);
+        if (way == null) return false;
+        double len = Math.max(0, 1 - d.lane.progress(c.x, c.z)) * d.lane.length;
+        for (Roads.Lane l : way) len += l.length;
+        len -= Math.max(0, 1 - stopLane.progress(sx, sz)) * stopLane.length;
+        if (way.isEmpty()) len = (stopLane.progress(sx, sz) - d.lane.progress(c.x, c.z)) * d.lane.length;
+        d.routeLength = Math.max(0, len);
+        d.route = new java.util.ArrayDeque<>(way);
+        d.stopLane = stopLane;
+        d.stopX = sx;
+        d.stopZ = sz;
+        d.atStop = false;
+        d.later.clear();
+        d.next = d.route.isEmpty() ? choose(g, d.lane) : d.route.poll();
+        plan(g, d);
+        return true;
+    }
+
+    /** Back to wandering the city. */
+    void unhire(Car c) {
+        Driver d = drivers.get(c.id);
+        if (d == null) return;
+        d.route = null;
+        d.stopLane = null;
+        d.atStop = false;
+        d.hiredBy = null;
+    }
+
+    /** An NPC car of a given colour and engine on a lane, `t` of the way along. */
+    Car spawnOn(World w, Roads.Graph g, Roads.Lane lane, double t, String colour, String engine) {
+        double x = lane.ax + (lane.bx - lane.ax) * t, z = lane.az + (lane.bz - lane.az) * t;
+        double y = Car.groundAt(w, x, z, lane.y(t) + 1);
+        if (Math.abs(y - lane.y(t)) > 2) return null;
+        Car c = plugin.cars.add(null, colour, new Location(w, x, y, z, (float) lane.yaw(), 0), true);
+        c.locked = true;
+        c.spawn(plugin);
+        c.engineOn = true;
+        c.engine = engine != null && plugin.catalog.engines.containsKey(engine) ? engine : randomEngine();
+        c.rpm = plugin.catalog.engine(c.engine).idle;
+        c.speed = 0.1;
+        Driver dr = new Driver();
+        dr.lane = lane;
+        dr.next = choose(g, lane);
+        plan(g, dr);
+        drivers.put(c.id, dr);
+        seatDriver(c);
+        return c;
     }
 
     private Roads.Lane choose(Roads.Graph g, Roads.Lane from) {
@@ -506,6 +577,19 @@ final class Traffic {
             d.slowTicks = 0;
             d.reverseTicks = 28;
             d.reverseSteer = -Math.signum(k.steer == 0 ? 1 : k.steer);
+        }
+
+        // a hired taxi pulls up at its stop
+        if (d.stopLane != null && d.route != null && d.route.isEmpty()
+                && (d.lane == d.stopLane || d.next == d.stopLane)) {
+            double ts = d.stopLane.progress(d.stopX, d.stopZ);
+            double togo = d.lane == d.stopLane ? (ts - t) * d.lane.length : (1 - t) * d.lane.length + ts * d.stopLane.length;
+            if (togo < 30) want = Math.min(want, Math.max(0, (togo - 0.6) * 0.05));
+            if (togo < 1.2) {
+                want = 0;
+                if (v < 0.03) d.atStop = true;
+                d.why = "pulled up for a passenger";
+            }
         }
 
         double diff = want - c.speed;

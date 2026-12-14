@@ -2,7 +2,7 @@ name: ModdedrealmsCity
 version: '${project.version}'
 main: net.moddedrealms.city.CityPlugin
 api-version: '1.21'
-description: "Realm City: building designs that admins fix once for every building, furniture you can sit on, cars with doors, interiors and engine sounds, roads and NPC traffic, money, a phone and jobs."
+description: "Realm City: building designs that admins fix once for every building, furniture you can sit on, cars with doors, interiors and engine sounds, roads and NPC traffic, money, a phone, jobs, driving licences, a car dealer and taxis."
 author: Moddedrealms
 commands:
   design:
@@ -22,13 +22,19 @@ commands:
   phone:
     description: Your phone (jobs, bank, GPS, your car)
   job:
-    description: City jobs (delivery, taxi), /job quit ends a shift
+    description: City jobs (delivery, courier, taxi, ride-share), /job quit ends a shift
     aliases: [jobs]
   money:
     description: Your city money, /money top
     aliases: [cash, balance, bal]
   pay:
     description: Send city money to another player
+  licence:
+    description: Your driving licences; the driving school is in the phone
+    aliases: [licences, license, licenses]
+  taxi:
+    description: Call a taxi to the kerb by you, /taxi cancel calls it off
+    aliases: [cab]
 permissions:
   realmcity.admin:
     description: Edit designs, roads and traffic, give cars
