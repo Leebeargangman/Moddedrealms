@@ -711,20 +711,9 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     /** Car `a` drove into car `b` at speed `v`. */
     void collision(Car a, Car b, double v) {
         if (!enabled()) return;
-        Catalog cat = plugin.catalog;
-        if ("police".equals(a.service) && v > cfgD("pit.min-speed", 0.25) && quarry(b) && b.spinTicks == 0) {
-            double[] af = a.forward(), bf = b.forward(), bl = b.left();
-            double fx = a.x + af[0] * a.halfLength(cat), fz = a.z + af[1] * a.halfLength(cat);
-            double along = (fx - b.x) * bf[0] + (fz - b.z) * bf[1], side = (fx - b.x) * bl[0] + (fz - b.z) * bl[1];
-            boolean sameWay = af[0] * bf[0] + af[1] * bf[1] > 0.45;
-            if (sameWay && along < b.halfLength(cat) * 0.15 && along > -b.halfLength(cat) * 1.4 && Math.abs(side) > b.halfWidth(cat) * 0.35) {
-                b.spinOut(side > 0 ? -1 : 1);
-                b.sound(plugin, "car.skid", 1f, 0.9f);
-                plugin.getLogger().info("PIT: police car " + a.id + " spun car " + b.id);
-                if (a.rider(0) instanceof Player cop) cop.sendActionBar(Component.text("PIT! The car spins out", NamedTextColor.GOLD));
-                if (b.rider(0) instanceof Player robber) robber.sendActionBar(Component.text("The police spun you out!", NamedTextColor.RED));
-            }
-        }
+        // a PIT, whichever of the two the bump was found on (the police car turning in, or the car it is after
+        // running into its push bar): not ramming the police
+        if (pit(a, b, v) || pit(b, a, v)) return;
         if ("police".equals(b.service) && v > 0.25 && a.rider(0) instanceof Player p && !onDuty(p)) {
             Wanted w = wanted.get(p.getUniqueId());
             if (w == null || plugin.ticks() - w.knockAt > 100) {
@@ -732,6 +721,24 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 wanted.get(p.getUniqueId()).knockAt = plugin.ticks();
             }
         }
+    }
+
+    /** A police car's nose on the back corner of the car it is after, going the same way: that car spins out. */
+    private boolean pit(Car cop, Car b, double v) {
+        if (!"police".equals(cop.service) || v <= cfgD("pit.min-speed", 0.25) || !quarry(b) || b.spinTicks != 0) return false;
+        Catalog cat = plugin.catalog;
+        double[] af = cop.forward(), bf = b.forward(), bl = b.left();
+        double fx = cop.x + af[0] * cop.halfLength(cat), fz = cop.z + af[1] * cop.halfLength(cat);
+        double along = (fx - b.x) * bf[0] + (fz - b.z) * bf[1], side = (fx - b.x) * bl[0] + (fz - b.z) * bl[1];
+        boolean sameWay = af[0] * bf[0] + af[1] * bf[1] > 0.45;
+        if (!sameWay || along >= b.halfLength(cat) * 0.15 || along <= -b.halfLength(cat) * 1.4 || Math.abs(side) <= b.halfWidth(cat) * 0.35)
+            return false;
+        b.spinOut(side > 0 ? -1 : 1);
+        b.sound(plugin, "car.skid", 1f, 0.9f);
+        plugin.getLogger().info("PIT: police car " + cop.id + " spun car " + b.id);
+        if (cop.rider(0) instanceof Player officer) officer.sendActionBar(Component.text("PIT! The car spins out", NamedTextColor.GOLD));
+        if (b.rider(0) instanceof Player robber) robber.sendActionBar(Component.text("The police spun you out!", NamedTextColor.RED));
+        return true;
     }
 
     private boolean quarry(Car c) {
@@ -1040,17 +1047,17 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                     u.tyreAt = now + 30 + random.nextInt(30);
                     shootTyres(u, quarryCar, p, dist);
                 }
+                // as close as the roads go (someone in a plaza or a park): pull up and go on foot
+                Roads.Graph rg = stopped || "swat".equals(u.kind) ? plugin.roads.graphIfAny(c.bukkitWorld(plugin)) : null;
+                double gap = rg == null ? 0 : roadGap(rg, tx, tz);
                 // the armed response van stops short of them and the team piles out of the back
-                if ("swat".equals(u.kind) && p != null && c.spawned() && dist < 30
+                if ("swat".equals(u.kind) && p != null && c.spawned() && (dist < 30 || stopped && dist < gap + 8 && dist < 44)
                         && (stopped || quarryCar != null && Math.abs(quarryCar.speed) < 0.3)) {
                     d.parked = true;
                     if (Math.abs(c.speed) < 0.2) deploy(u, now);
                     break;
                 }
                 if (stopped && c.spawned()) {
-                    // as close as the roads go (someone in a plaza or a park): pull up and go on foot
-                    Roads.Graph g = plugin.roads.graphIfAny(c.bukkitWorld(plugin));
-                    double gap = g == null ? 0 : roadGap(g, tx, tz);
                     if (dist < 14 || dist < gap + 8 && dist < 44) {
                         d.parked = true;
                         if (Math.abs(c.speed) < 0.2) getOut(u, now);
@@ -1278,6 +1285,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             d.parked = false;
             d.keep = false;
             d.route = null;
+            d.anchorTick = 0; // the time it stood parked doesn't count as stuck: it drives off from here
         }
         if (u.car != null) {
             u.car.siren = false;

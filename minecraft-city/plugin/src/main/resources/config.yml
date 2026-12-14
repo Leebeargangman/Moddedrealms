@@ -122,6 +122,8 @@ police:
   # once they are down to this much health (then the cuffs)
   swat-damage: 3.0
   swat-stop-health: 6
+  # log each chasing police car's speed, distance and plan every second (for staff working out a chase)
+  debug-chase: false
   # on average an NPC police chase (a stolen car, police behind it) near players every this many seconds; 0 = none
   ambient-chase-every: 300
   # top speed of a fleeing NPC car (blocks a tick; 0.95 is about 68 km/h)

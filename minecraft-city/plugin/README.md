@@ -172,11 +172,13 @@ court. The police lose interest if they don't see you for a while; `/police` say
 
 **NPC police (1.9).** For each wanted player, police vehicles come with the siren on: one per level
 (`police.max-units-per-player`, 5 at most). Someone driving away gets them sent to the roads ahead, not only behind. They
-plan the way to where you are going (the lane running your way) and re-plan every half second when close; one you get
-behind turns round on the spot (a handbrake turn at speed, a three-point turn if it must) instead of going round the
-block. On the straight they drive flat out, but they slow for the bends (a little less than everyone else, with the
-handbrake on the sharp ones), so they make the turn instead of missing it. Someone who leaves the roads (a plaza, a
-park) is driven at across the open ground.
+plan the way to where you are going (the lane running your way, or the other side of the road if that's quicker to
+reach) and re-plan every half second when close. One you get past turns round on the spot when that is the shorter
+way to you (a handbrake turn at speed, the tail sliding round; a quick three-point turn if it must) instead of going
+round the block. On the straight they drive flat out, but they slow for the bends (a little less than everyone else,
+with the handbrake on the sharp ones), so they make the turn instead of missing it. They go round anything stopped in
+their way (parked cars too, near junctions too) at once, keep to their side when you come the other way (and turn
+round once you're past), and start out facing you. Someone who leaves the roads (a plaza, a park) is driven at across the open ground.
 
 - **Patrol cars**: black, with a push bar and a light bar.
 - **Interceptors** (from level 3, `police.interceptor-from-level`): blue, a spoiler, and about a third faster than
@@ -307,7 +309,9 @@ silver, white, yellow; engines (`/car engines`): `i4` 1.6 four-cylinder (the def
 steering wheel that turns, all display entities moved together every tick.
 
 - Right-click a door: it opens, you sit in that seat, it shuts. The driver's door starts the engine.
-- W/S drive and brake (S again to reverse), A/D steer, space is the handbrake, Ctrl the horn, sneak to get out
+- W/S drive and brake (S again to reverse), A/D steer, space is the handbrake, Ctrl the horn, sneak to get out.
+  The handbrake at speed with the wheel turned hard (1.9) locks the back wheels: the tail steps out and the car
+  slides round
   (the door opens and you step out beside it).
 - Owners punch a door to lock or unlock (`/car lock` too). Locked cars only open for their owner.
 - `/car list`, `/car call` (brings your car to you).
@@ -510,6 +514,18 @@ On a local Paper 1.21.11 server with a bot (mineflayer):
   - Traffic with the 1.7.1 fix, two or three runs each: 14% and 23% of cars stopped at the plaza, 16% to 29% in Old
     Town, 17% and 30% at the foundry (the higher runs had an NPC chase going on nearby; these numbers vary a lot).
     A stolen car left in the road is towed away once nobody is by it. No errors in the server log.
+- **1.9 tougher police** (bots on the live map copy, services marked round the plaza):
+  - A police log of each chasing car every second (`police.debug-chase`) found why they hung back: within 26 blocks
+    the PIT line-up slowed them down the further behind they were. Fixed, an NPC car thief on empty roads was caught
+    and spun by a PIT 5 s into the chase; in normal traffic too (5 of 5 checks, the car towed, the driver taken in).
+  - A bot driving off at wanted level 1 (one patrol car, no roadblocks): caught and spun by a PIT on its own car,
+    arrested after 50 s; other runs ended in 26 to 32 s when the bot stopped or crashed.
+  - Level 5: the armed response van, interceptors, and a roadblock with a spike strip that shredded the bot's tyres;
+    arrested after 32 s. Another run ended in 6 s when the bot drove into the armed team (no time for tyre shots).
+  - Level 4 on foot with only the van sent: the team got out of the back, the driver made the arrest and the
+    prisoner sat in the van (4 of 4).
+  - The 1.8 checks again: shoplifter 11 of 11, stolen car with a player officer 14 of 14, wanted player through
+    court and prison 9 of 9, speeding 2 of 2. No errors in the server log.
 
 Not checked in a real client yet: how the doors, wheels and steering wheel look while moving, and what the sounds
 sound like.

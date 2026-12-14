@@ -539,6 +539,9 @@ final class Car {
         double wheelbase = (c.wheels.get(2)[2] - c.wheels.get(0)[2]) / 16 * c.carScale;
         double yawRate = Math.toDegrees(speed / wheelbase * Math.tan(Math.toRadians(maxSteer(c) * steer)));
         if (in.handbrake && v > 0.25) yawRate *= 1.6;
+        // a handbrake turn: the back wheels lock and the tail steps out, so the car swings round as it slides on
+        if (in.handbrake && speed > 0.25 && Math.abs(steer) > 0.6 && spinTicks == 0)
+            spinVel = Math.max(-8, Math.min(8, spinVel + Math.signum(steer) * 0.6));
         if (spinTicks > 0) { // spun round (a PIT): the driver has no say until it stops
             spinTicks--;
             yawRate *= 0.1;
