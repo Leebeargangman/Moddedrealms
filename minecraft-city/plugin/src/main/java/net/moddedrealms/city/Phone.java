@@ -107,6 +107,10 @@ final class Phone implements Listener, TabExecutor {
         if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         if (!isPhone(e.getItem())) return;
         e.setCancelled(true);
+        if (plugin.police.isHeld(e.getPlayer())) {
+            plugin.deny(e.getPlayer(), "You can't use your phone while you're under arrest.");
+            return;
+        }
         open(e.getPlayer());
     }
 
@@ -214,6 +218,16 @@ final class Phone implements Listener, TabExecutor {
                 !emergencyOk ? "Needs a car licence (Licences)." : on == Jobs.Kind.FIREFIGHTER ? "You're on this shift now." : "Click to start a shift."), () -> {
             p.closeInventory();
             if (on != Jobs.Kind.FIREFIGHTER) plugin.jobs.start(p, Jobs.Kind.FIREFIGHTER);
+        });
+        boolean policeOk = canDrive && plugin.police.enabled();
+        set(s, 15, icon(Material.IRON_BARS, "Police officer", policeOk ? NamedTextColor.GOLD : NamedTextColor.GRAY,
+                "Answer calls: shoplifters who run,", "stolen cars that flee, wanted players.",
+                "Pistol, carbine, taser and cuffs.", "Take them to " + plugin.police.stationName() + ".",
+                "Pays " + Money.fmt(plugin.getConfig().getLong("police.pay.theft", 60)) + " to " + Money.fmt(plugin.getConfig().getLong("police.pay.chase", 90))
+                        + " an arrest, more for wanted players.",
+                !policeOk ? "Needs a car licence (Licences)." : on == Jobs.Kind.POLICE ? "You're on this shift now." : "Click to start a shift."), () -> {
+            p.closeInventory();
+            if (on != Jobs.Kind.POLICE) plugin.jobs.start(p, Jobs.Kind.POLICE);
         });
         if (shift != null) set(s, 16, icon(Material.BARRIER, "End shift", NamedTextColor.RED,
                 shift.kind.title + ": " + shift.done + " done, " + Money.fmt(shift.earned) + " earned",
@@ -467,12 +481,12 @@ final class Phone implements Listener, TabExecutor {
                 else if (!plugin.jobs.skipTo(p)) plugin.deny(p, "No stop to go to.");
             }
             case "", "info" -> {
-                if (shift == null) plugin.tell(p, "No job right now. /job delivery, courier, taxi or ride starts a shift (or use your phone).");
+                if (shift == null) plugin.tell(p, "No job right now. /job delivery, courier, taxi, ride, paramedic, firefighter or police starts a shift (or use your phone).");
                 else plugin.tell(p, shift.kind.title + ": " + shift.done + " done, " + Money.fmt(shift.earned) + " earned this shift. /job quit ends it.");
             }
             default -> {
                 Jobs.Kind k = Jobs.Kind.of(sub);
-                if (k == null) plugin.deny(p, "Jobs: delivery, courier, taxi, ride, paramedic, firefighter. /job quit ends a shift.");
+                if (k == null) plugin.deny(p, "Jobs: delivery, courier, taxi, ride, paramedic, firefighter, police. /job quit ends a shift.");
                 else plugin.jobs.start(p, k);
             }
         }
@@ -563,7 +577,7 @@ final class Phone implements Listener, TabExecutor {
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> opts = new ArrayList<>();
         switch (cmd.getName()) {
-            case "job" -> { if (a.length == 1) opts.addAll(List.of("delivery", "courier", "taxi", "ride", "paramedic", "firefighter", "quit", "info")); }
+            case "job" -> { if (a.length == 1) opts.addAll(List.of("delivery", "courier", "taxi", "ride", "paramedic", "firefighter", "police", "quit", "info")); }
             case "money" -> {
                 if (a.length == 1) {
                     opts.add("top");

@@ -27,6 +27,9 @@ final class Services implements Listener {
         NAMES.put("hospital", "City Hospital");
         NAMES.put("police", "Police station");
         NAMES.put("fire", "Fire station");
+        NAMES.put("jail", "Jail (cells)");
+        NAMES.put("court", "Court");
+        NAMES.put("prison", "Prison");
     }
 
     private final CityPlugin plugin;

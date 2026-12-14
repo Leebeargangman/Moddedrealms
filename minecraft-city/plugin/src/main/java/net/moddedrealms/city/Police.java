@@ -530,7 +530,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     }
 
     private ItemStack cuffs() {
-        ItemStack it = new ItemStack(Material.CHAIN);
+        ItemStack it = new ItemStack(Material.IRON_CHAIN);
         it.editMeta(m -> {
             m.itemName(Component.text("Handcuffs", NamedTextColor.WHITE));
             m.setItemModel(new NamespacedKey("realmcity", "police_cuffs"));

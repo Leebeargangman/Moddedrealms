@@ -629,7 +629,7 @@ final class Traffic {
             return;
         }
         for (Entity e : w.getNearbyEntities(new Location(w, c.x + f[0] * check / 2, c.y + 1, c.z + f[1] * check / 2), check / 2 + 1, 2, check / 2 + 1)) {
-            if (!(e instanceof LivingEntity) || (e instanceof Mannequin && !Pedestrians.is(plugin, e)) || e instanceof org.bukkit.entity.ArmorStand
+            if (!(e instanceof LivingEntity) || (e instanceof Mannequin && !Police.onFoot(plugin, e)) || e instanceof org.bukkit.entity.ArmorStand
                     || (e instanceof Player pl && pl.getGameMode() == org.bukkit.GameMode.SPECTATOR)) continue;
             if (e.getVehicle() != null) continue;
             double ox = e.getX() - c.x, oz = e.getZ() - c.z;

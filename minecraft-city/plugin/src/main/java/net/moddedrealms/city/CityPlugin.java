@@ -42,6 +42,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     Rides rides;
     Pedestrians pedestrians;
     Services services;
+    Guns guns;
+    Police police;
     private int ticks;
 
     @Override
@@ -73,6 +75,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         rides = new Rides(this);
         pedestrians = new Pedestrians(this);
         services = new Services(this);
+        guns = new Guns(this);
+        police = new Police(this);
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
         pm.registerEvents(editor, this);
@@ -84,6 +88,13 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         pm.registerEvents(rides, this);
         pm.registerEvents(pedestrians, this);
         pm.registerEvents(services, this);
+        pm.registerEvents(guns, this);
+        pm.registerEvents(police, this);
+        for (String c : new String[]{"police", "plead"}) {
+            var pc = getCommand(c);
+            pc.setExecutor(police);
+            pc.setTabCompleter(police);
+        }
         getCommand("licence").setExecutor(licences);
         getCommand("licence").setTabCompleter(licences);
         getCommand("taxi").setExecutor(rides);
@@ -103,7 +114,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         for (var w : getServer().getWorlds())
             for (Entity e : w.getEntities()) {
                 String k = e.getPersistentDataContainer().get(kKind, PersistentDataType.STRING);
-                if (k != null && (k.startsWith("car") || k.equals("driver") || k.equals("passenger") || k.equals(Pedestrians.KIND) || k.equals(Furniture.KIND_SEAT_STAND) || k.equals(Furniture.KIND_EDIT_HIT))) e.remove();
+                if (k != null && (k.startsWith("car") || k.equals("driver") || k.equals("passenger") || k.equals(Pedestrians.KIND) || k.equals(Police.OFFICER) || k.equals(Police.SUSPECT) || k.equals(Furniture.KIND_SEAT_STAND) || k.equals(Furniture.KIND_EDIT_HIT))) e.remove();
             }
         designs.queueOutdated();
         getServer().getScheduler().runTaskTimer(this, this::tick, 1, 1);
@@ -113,6 +124,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (police != null) police.shutdown();
+        if (guns != null) guns.clear();
         if (jobs != null) jobs.shutdown();
         if (licences != null) licences.shutdown();
         if (rides != null) rides.shutdown();
@@ -142,6 +155,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         cars.tick(ticks);
         traffic.tick(ticks);
         pedestrians.tick(ticks);
+        guns.tick();
+        police.tick(ticks);
         if (ticks % 10 == 0) roads.show();
         if (ticks % 10 == 5) city.tick();
         if (ticks % 10 == 0) jobs.tick();
