@@ -118,6 +118,8 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         int runTicks, stunUntil, tiredAt;
         boolean shot;
         Car car;        // the car they are fleeing in, or sit in cuffed
+        Car stolen;     // the stolen car they left in the road (towed away once nobody is by it)
+        int stolenAt;
         Unit takenBy;   // an NPC unit taking them in
         World world;    // where a suspect on foot is (their body is only there while that part of the city is loaded)
         float facing;
@@ -1373,6 +1375,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
 
     /** Every 10 ticks: suspects in a stolen car decide when to bail out; ones nobody is after go. */
     private void suspectTick(Suspect s, int now) {
+        if (s.stolen != null && now - s.stolenAt > 400 && plugin.cars.nearestPlayer(s.stolen.bukkitWorld(plugin), s.stolen.x, s.stolen.z) > 12) tow(s);
         if (s.state == DRIVING) {
             Car c = s.car;
             boolean someone = s.officer != null && plugin.getServer().getPlayer(s.officer) != null;
@@ -1421,8 +1424,11 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         if (d != null) {
             d.flee = false;
             d.parked = true;
+            d.keep = false;
         }
         c.fleeing = false;
+        s.stolen = c;
+        s.stolenAt = now;
         Mannequin m = (Mannequin) c.npcDriver;
         double[] p = c.at(plugin.catalog, 8 + (plugin.catalog.carWidth / 2 + 8), 0, plugin.catalog.seats.getFirst()[2]);
         World w = c.bukkitWorld(plugin);
@@ -1456,8 +1462,19 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         plugin.getLogger().info("Suspect " + s.name + " bailed out at " + (int) s.x + " " + (int) s.z + (give ? " (surrendered)" : " (running)"));
     }
 
+    /** The stolen car a suspect left in the road goes (towed away). */
+    private void tow(Suspect s) {
+        Car c = s.stolen;
+        s.stolen = null;
+        if (c != null && c.npc && plugin.cars.cars.containsKey(c.id) && c != s.car) {
+            plugin.traffic.remove(c);
+            plugin.getLogger().info("Towed away stolen car " + c.id);
+        }
+    }
+
     private void removeSuspect(Suspect s) {
         suspects.remove(s);
+        tow(s);
         if (s.m != null && s.m.isValid()) {
             if (s.m.getVehicle() != null) s.m.leaveVehicle();
             s.m.getWorld().spawnParticle(Particle.POOF, s.m.getLocation().add(0, 1, 0), 6, 0.2, 0.4, 0.2, 0.01);

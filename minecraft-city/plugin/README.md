@@ -157,10 +157,61 @@ Every rate is in `config.yml` under `jobs:`.
 ### Public services: the hospital, police and fire stations
 
 Staff build the hospital, police station and fire station by hand and mark each one at its front door with
-`/city service <hospital|police|fire> here` (`clear` to unmark; `/city service` lists them). Marked ones appear in the
-phone's GPS. Once the hospital is marked, a player who dies in the city wakes up there and pays `hospital.bill` ($50,
-never more than they have), and paramedics take their patients to the kerb nearest it; until then patients go to a
-first-aid post at the plaza. Arrests, courts and prison are not in yet.
+`/city service <hospital|police|fire|jail|court|prison> here` (`clear` to unmark; `/city service` lists them). Marked
+ones appear in the phone's GPS. Once the hospital is marked, a player who dies in the city wakes up there and pays
+`hospital.bill` ($50, never more than they have), and paramedics take their patients to the kerb nearest it; until
+then patients go to a first-aid post at the plaza. The jail (the cells), the court and the prison are for the police
+(below); stand at the spot where prisoners should stand when you mark them.
+
+### The police (1.8)
+
+**Getting wanted.** Speeding past the police (over 1.3x the road's limit, within 32 blocks of a police car or
+officer), fighting, knocking someone down with a car, ramming a police car, hitting an officer and running from the
+police make a player wanted, level 1 to 5 (a red bar at the top says why). Some offences are serious: those go to
+court. The police lose interest if they don't see you for a while; `/police` says where you stand.
+
+**NPC police.** For each wanted player, police cars (one per level, `police.max-units-per-player` (3) at most) drive
+over with the siren on. A car being chased gets a **PIT**: a police car that hits its back corner spins it round and
+stalls it. From level 3 two police cars block the road ahead (a roadblock). When the player stops or gets out, the
+officer jumps out (in a rush, so the door usually stays open), runs over, tases them if they run, and cuffs them. A
+cuffed player sits in the back of the police car, can't get out (the doors are locked) or use the phone, and is
+driven to the jail. Standing still when an officer reaches you counts as giving yourself up.
+
+**The police job** (phone, Police officer, or `/job police`; needs a car licence). A black police car with a light
+bar and siren, and four items:
+
+- **Service pistol** (15 rounds) and **patrol carbine** (30 rounds, automatic): right-click fires, hold sneak to aim
+  (tighter), Q reloads. Aim low at a car to shoot its tyres: two flat tyres and it limps. Shooting from the driver's
+  seat works. The guns only hurt people who are wanted. Shooting a bystander or an officer gets two warnings; the
+  third ends the shift and makes you wanted yourself.
+- **Taser** (one dart, 11 blocks): stuns a suspect so they stop and give up.
+- **Handcuffs**: right-click a stopped suspect. They follow you; get in your police car (they sit in the back) or
+  right-click one of its doors to put them in.
+
+Calls come over the radio and the bar at the top leads you there:
+
+- **Shoplifter** ($60): someone runs from a shop. Catch them on foot (taser, cuffs), put them in the car and drive
+  them to the police station.
+- **Stolen car** ($90): it flees when you get near. Stay on its tail with the siren on, PIT it or shoot its tyres;
+  `/police backup` asks NPC units to set a roadblock ahead of it. When it stops the driver bails out and runs (or
+  gives up). Then cuff, load and drive them in.
+- **Wanted players** ($50): arrest them like anyone else.
+
+A clean arrest (no shots at people) pays $20 more. Every rate is in `config.yml` under `police.pay`.
+
+**Jail, court and prison.** At the station the prisoner is booked. A minor offence means a fine
+(`police.fine-per-level`, $40 a level) and a spell in the cells (20 s a level). A serious one: the cells, then court.
+The judge reads the charges and asks for a plea: `/plead guilty` for a shorter sentence, `/plead not-guilty` and
+you might walk free (15%, more for low levels) or get the full sentence. Then prison (90 s + 45 s a level), and they
+walk free from there. Time only counts while online. Only chat, `/police`, `/plead` and a few other commands work
+while held. An unmarked jail falls back to the police station, and an unmarked court or prison to the jail; with
+none of them marked it's just the fine, and the player is let go at the plaza.
+
+**Now and then a car chase** goes past (every `police.ambient-chase-every` seconds on average, NPC police after an
+NPC car thief), ending in a PIT, a roadblock or the driver giving up.
+
+`police.enabled: false` turns the police off; everything else is under `police:` in `config.yml`. The siren uses the
+resource pack's sound (`traffic.siren: pack`).
 
 ### Licences, the car dealer and taxis
 
@@ -192,8 +243,13 @@ kerb, and gives up if it hasn't reached you in 2 minutes.
 | `/phone` | Opens the phone (and gives you one if you lost it) |
 | `/job delivery`, `/job courier`, `/job taxi`, `/job ride`, `/job`, `/job quit` | Start a shift, see how it's going, end it |
 | `/licence` | Your licences, and the driving school |
-| `/job paramedic`, `/job firefighter` | The emergency jobs (car licence) |
-| `/city service`, `/city service <hospital\|police\|fire> here\|clear` (admins) | Mark where the public services are |
+| `/job paramedic`, `/job firefighter`, `/job police` | The emergency jobs (car licence) |
+| `/police` | Your wanted level, or how long you're held for |
+| `/police backup` | On a police shift: NPC units set up a roadblock ahead of the car you're chasing |
+| `/plead guilty\|not-guilty` | Your plea in court |
+| `/police wanted <player> <1-5> [crime]`, `/police clear <player>` (admins) | Make someone wanted, or let them go |
+| `/police gear`, `/police call <theft\|chase>`, `/police chase`, `/police units` (admins) | Police gear, a call now, an NPC car chase nearby, what the police are doing |
+| `/city service`, `/city service <hospital\|police\|fire\|jail\|court\|prison> here\|clear` (admins) | Mark where the public services are |
 | `/taxi`, `/taxi cancel` | Call a taxi (or see where it is), call it off |
 | `/licence give\|take <player> <B\|TAXI\|A\|C>` (admins) | Hand out or take away a licence |
 | `/licence skip` (admins) | Puts the school car at the next checkpoint (for testing) |
@@ -381,6 +437,22 @@ On a local Paper 1.21.11 server with a bot (mineflayer):
   - Firefighter: the hose was handed out; aimed at the flames it took the fire from 100% to 0% in about 8 s: $80.
   - Killed in the city, the bot woke up at the marked hospital and paid the $50 bill. The phone showed all six jobs
     and the GPS listed City Hospital. No errors.
+- **1.8 the police** (two bots on the live map copy, the police station, jail, court and prison marked round the
+  plaza, sentences shortened for the test):
+  - Shoplifter: the gear was handed out, the suspect ran, the taser stopped them, the cuffs went on, the police car
+    came to the kerb, the suspect got in the back and the bot drove them to the station: $80 ($60 + $20 for no
+    shots at people). 11 of 11 checks.
+  - Stolen car: it fled, the bot shot two tyres flat from the driver's seat, `/police backup` put a roadblock about
+    50 blocks ahead of it, it stopped there and the driver ran; tased, cuffed, put in the car and booked: $110. 14 of
+    14 checks.
+  - A wanted player (`/police wanted Robber 3`): NPC police drove over and arrested the bot. In the back of the car
+    it couldn't get out ("The doors are locked") or use the phone. It was booked (serious, so court), the judge asked
+    for a plea, `/plead guilty` got the shorter sentence, and it was let out after prison. 9 of 9 checks.
+  - Driving 60 km/h where the limit is 43 past an officer made the bot wanted. `/police chase` started an NPC chase
+    that ended in a PIT; the driver gave up and was taken in.
+  - Traffic with the 1.7.1 fix, two or three runs each: 14% and 23% of cars stopped at the plaza, 16% to 29% in Old
+    Town, 17% and 30% at the foundry (the higher runs had an NPC chase going on nearby; these numbers vary a lot).
+    A stolen car left in the road is towed away once nobody is by it. No errors in the server log.
 
 Not checked in a real client yet: how the doors, wheels and steering wheel look while moving, and what the sounds
 sound like.

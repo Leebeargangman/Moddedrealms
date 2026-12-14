@@ -979,7 +979,7 @@ final class Traffic {
                 || bd.why.startsWith("road out"));
         boolean parked = lined && blocker != null && Math.abs(blocker.speed) < 0.02 && !queueing
                 && (blocker.npc ? blocker.stillTicks > 300 : blocker.rider(0) == null);
-        boolean emergency = c.siren && lined && bd != null && bd.why.startsWith("pulling over");
+        boolean emergency = (c.siren || c.fleeing) && lined && bd != null && bd.why.startsWith("pulling over"); // (a car fleeing the police too)
         parked |= emergency;
         // near a junction, or one the pass wouldn't be over before reaching
         double passLength = blockerGap + c.halfLength(cat) * 4 + 6;
