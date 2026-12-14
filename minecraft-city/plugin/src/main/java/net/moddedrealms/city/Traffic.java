@@ -692,7 +692,7 @@ final class Traffic {
         if (chaseAt != null) want = pursue(c, d, k, want, chaseAt, cat, wheelbase, f, l);
         // an emergency car on a call goes a little faster; others pull over to the kerb and let it by
         if (c.siren && chaseAt == null) want = Math.min(want * 1.3, Math.max(want, 0.8));
-        else if (d.passing == null && !d.turning) {
+        else if (d.passing == null && !d.turning && !d.flee && chaseAt == null) { // a fleeing car (or one chasing) never pulls over
             Car em = sirenBehind(c);
             if (em != null) {
                 d.shiftTarget = -0.7;
@@ -821,6 +821,21 @@ final class Traffic {
         return Math.min(1.2, at[2] + (dist > 8 ? 0.25 : 0.12));
     }
 
+    /** What an NPC driver is doing, for /police units. */
+    String why(Car c) {
+        Driver d = drivers.get(c.id);
+        return d == null ? "no driver" : (d.why.isEmpty() ? "driving" : d.why) + (c.bump != null ? " / " + c.bump : "")
+                + (d.route != null ? ", route " + d.route.size() : "") + (d.leg < 0 ? ", reversing" : "");
+    }
+
+    /** An NPC drives these lanes after the ones it has planned (a fleeing car heading into a roadblock). */
+    void extendRoute(Car c, List<Roads.Lane> lanes) {
+        Driver d = drivers.get(c.id);
+        if (d == null) return;
+        if (d.route == null) d.route = new java.util.ArrayDeque<>();
+        d.route.addAll(lanes);
+    }
+
     /** The lanes a car will drive next (an NPC's plan), for setting up a roadblock ahead of it. */
     List<Roads.Lane> plannedLanes(Car c) {
         Driver d = drivers.get(c.id);
@@ -842,7 +857,7 @@ final class Traffic {
     Car spawnAt(World w, Roads.Graph g, Location near, double min, double max, String colour, String engine, String service) {
         List<Roads.Lane> lanes = new ArrayList<>();
         for (Roads.Lane lane : g.lanes()) {
-            if (lane.length < 12 || lane.edge.ring > 0) continue;
+            if (lane.length < 8 || lane.edge.ring > 0) continue; // hand-built roads come in short pieces
             double dd = Math.hypot(near.getX() - (lane.ax + lane.bx) / 2, near.getZ() - (lane.az + lane.bz) / 2);
             if (dd >= min && dd <= max) lanes.add(lane);
         }

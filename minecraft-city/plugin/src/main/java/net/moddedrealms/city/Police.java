@@ -459,7 +459,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 Call c = calls.get(shooter.getUniqueId());
                 if (c != null) c.clean = false;
                 shooter.sendActionBar(Component.text("The suspect is hit and gives up", NamedTextColor.GOLD));
-            } else strike(shooter, "Hold your fire! That's a bystander.");
+            } else strike(shooter, "Hold your fire! That's " + (OFFICER.equals(m.getPersistentDataContainer().get(plugin.kKind, PersistentDataType.STRING)) ? "a police officer." : "a bystander."));
             return;
         }
         le.damage(dmg, shooter);
@@ -513,7 +513,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         if (le instanceof Mannequin m) {
             Suspect s = suspectOf(m);
             if (s == null) {
-                strike(shooter, "Hold your fire! That's a bystander.");
+                strike(shooter, "Hold your fire! That's " + (OFFICER.equals(m.getPersistentDataContainer().get(plugin.kKind, PersistentDataType.STRING)) ? "a police officer." : "a bystander."));
                 return;
             }
             s.stunUntil = now + 100;
@@ -773,7 +773,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             Roads.Lane lane = plugin.traffic.laneNear(g, c.x, c.z, c.yaw, 8);
             if (lane == null) continue;
             double limit = lane.edge.speed > 0 ? lane.edge.speed : plugin.getConfig().getDouble("traffic.speed", 0.5);
-            if (Math.abs(c.speed) < limit * cfgD("speeding-over", 1.4) + 0.08) continue;
+            if (Math.abs(c.speed) < limit * cfgD("speeding-over", 1.3) + 0.04) continue;
             if (!policeNear(p.getLocation(), 32)) continue;
             offence(p, "speeding (" + Math.round(Math.abs(c.speed) * 72) + " km/h where the limit is " + Math.round(limit * 72) + ")", 1, false);
             wanted.get(p.getUniqueId()).speedingAt = now;
@@ -967,7 +967,15 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                     plugin.traffic.chaseSpot(c, tx, tz);
                 }
                 double dist = Math.hypot(tx - c.x, tz - c.z);
-                if (stopped && dist < 14 && Math.abs(c.speed) < 0.2 && c.spawned()) getOut(u, now);
+                if (stopped && c.spawned()) {
+                    // as close as the roads go (someone in a plaza or a park): pull up and go on foot
+                    Roads.Graph g = plugin.roads.graphIfAny(c.bukkitWorld(plugin));
+                    double gap = g == null ? 0 : roadGap(g, tx, tz);
+                    if (dist < 14 || dist < gap + 8 && dist < 44) {
+                        d.parked = true;
+                        if (Math.abs(c.speed) < 0.2) getOut(u, now);
+                    }
+                }
             }
             case TAKE -> {
                 if (now - u.stateAt > 20 * cfg("take-in-seconds", 12)) {
@@ -1087,7 +1095,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             return;
         }
         double dist = Math.hypot(tx - u.ox, tz - u.oz);
-        if (dist > 32 || now - u.stateAt > 20 * 45) { // got away on foot: back to the car and after them again
+        if (dist > 48 || now - u.stateAt > 20 * 45) { // got away on foot: back to the car and after them again
             back(u, now);
             return;
         }
@@ -1511,43 +1519,66 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
 
     // ---------------------------------------------------------------------------------------------- roadblocks
 
-    /** Two police cars across the road 50 to 90 blocks ahead of a car, lights on, officers beside them. */
+    /** Two police cars across the road 45 to 130 blocks ahead of a car, lights on, officers beside them. An NPC
+     *  driver's planned lanes come first, then straight on at each junction (and the NPC is sent that way too). */
     boolean roadblockAhead(Car target, Player tell) {
         World w = target.bukkitWorld(plugin);
         Roads.Graph g = w == null ? null : plugin.roads.graphIfAny(w);
         if (g == null) return false;
         List<Roads.Lane> ahead = plugin.traffic.plannedLanes(target);
-        if (ahead.isEmpty()) { // a player's car: follow the road it is on, straight on at each junction
+        int planned = ahead.size();
+        if (ahead.isEmpty()) { // a player's car: the road it is on
             Roads.Lane l = plugin.traffic.laneNear(g, target.x, target.z, target.yaw, 10);
-            for (int i = 0; l != null && i < 8; i++) {
-                ahead.add(l);
-                Roads.Lane best = null;
-                double bd = -2;
-                for (Roads.Lane n : g.from(l.to.id)) {
-                    if (n.to.id == l.from.id) continue;
-                    double dot = n.dx * l.dx + n.dz * l.dz;
-                    if (dot > bd) {
-                        bd = dot;
-                        best = n;
-                    }
+            if (l != null) ahead.add(l);
+        }
+        double total = 0;
+        for (Roads.Lane l : ahead) total += l.length;
+        while (!ahead.isEmpty() && total < 150 && ahead.size() < 30) {
+            Roads.Lane l = ahead.getLast(), best = null;
+            double bd = -2;
+            for (Roads.Lane n : g.from(l.to.id)) {
+                if (n.to.id == l.from.id) continue;
+                double dot = n.dx * l.dx + n.dz * l.dz;
+                if (dot > bd) {
+                    bd = dot;
+                    best = n;
                 }
-                l = best;
             }
+            if (best == null) break;
+            ahead.add(best);
+            total += best.length;
         }
         double run = 0;
         for (int i = 0; i < ahead.size(); i++) {
             Roads.Lane l = ahead.get(i);
             double part = i == 0 ? (1 - Math.max(0, Math.min(1, l.progress(target.x, target.z)))) * l.length : l.length;
-            if (run + part >= 50 && l.length >= 12 && l.edge.ring == 0 && (i > 0 || part > 20)) {
-                double t = i == 0 ? Math.min(0.8, l.progress(target.x, target.z) + 50 / l.length) : 0.5;
-                if (block(w, l, t)) {
-                    if (tell != null) plugin.tell(tell, "Backup: a roadblock is going up ahead of them.");
-                    return true;
-                }
+            if (i > 0 && run + part / 2 >= 45 && l.length >= 6 && l.edge.ring == 0 && !nearJunction(g, l) && block(w, l, 0.5)) {
+                if (planned > 0 && i >= planned) plugin.traffic.extendRoute(target, ahead.subList(planned, Math.min(ahead.size(), i + 3)));
+                if (tell != null) plugin.tell(tell, "Backup: a roadblock is going up ahead of them.");
+                return true;
             }
             run += part;
-            if (run > 110) break;
+            if (run > 130) break;
         }
+        return false;
+    }
+
+    /** How far a spot is from the nearest road (a lane's line). */
+    private double roadGap(Roads.Graph g, double x, double z) {
+        double best = 1e9;
+        for (Roads.Lane l : g.lanes()) {
+            double t = Math.max(0, Math.min(1, l.progress(x, z)));
+            best = Math.min(best, Math.hypot(x - (l.ax + l.dx * l.length * t), z - (l.az + l.dz * l.length * t)));
+        }
+        return best;
+    }
+
+    /** The middle of a lane is in (or right by) a junction or roundabout: no place for a roadblock. */
+    private boolean nearJunction(Roads.Graph g, Roads.Lane l) {
+        double mx = l.ax + l.dx * l.length / 2, mz = l.az + l.dz * l.length / 2;
+        for (Roads.Node n : new Roads.Node[]{l.from, l.to})
+            if (g.degree(n.id) >= 3 && Math.hypot(mx - n.x, mz - n.z) < (n.box > 0 ? n.box : plugin.getConfig().getDouble("traffic.junction-half", 7.5)) + 2)
+                return true;
         return false;
     }
 
@@ -2196,9 +2227,9 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 if (!admin) return true;
                 plugin.tell(s, units.size() + " police units, " + suspects.size() + " suspects, " + roadblocks.size() + " roadblocks, "
                         + wanted.size() + " wanted, " + held.size() + " held.");
-                for (Unit u : units) plugin.tell(s, " unit " + (u.car == null ? "-" : u.car.id + " at " + where(u.car)) + " state " + u.state + " after "
+                for (Unit u : units) plugin.tell(s, " unit " + (u.car == null ? "-" : u.car.id + " at " + where(u.car) + " (" + plugin.traffic.why(u.car) + ")") + " state " + u.state + " after "
                         + (u.targetPlayer != null ? plugin.getServer().getOfflinePlayer(u.targetPlayer).getName() : u.targetSuspect != null ? u.targetSuspect.name : "-"));
-                for (Suspect x : suspects) plugin.tell(s, " suspect " + x.name + " state " + x.state + (x.car != null ? " car " + x.car.id + " at " + where(x.car)
+                for (Suspect x : suspects) plugin.tell(s, " suspect " + x.name + " state " + x.state + (x.car != null && (x.state == DRIVING || x.state == IN_CAR) ? " car " + x.car.id + " at " + where(x.car)
                         + " fleeing " + x.car.fleeing + " flats " + x.car.flats() : " at " + Math.round(x.x) + " " + Math.round(x.y) + " " + Math.round(x.z)));
             }
             default -> plugin.deny(s, "/police" + (admin ? " [backup|wanted|clear|gear|chase|call|units]" : " [backup]"));

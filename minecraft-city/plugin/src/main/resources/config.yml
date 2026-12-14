@@ -114,8 +114,8 @@ police:
   door-open-chance: 0.75
   # police guns do this much of their full damage to players (NPCs always take full damage)
   gun-damage-scale: 0.5
-  # speeding near the police: over the road's limit x this
-  speeding-over: 1.4
+  # speeding near the police: over the road's limit x this (plus 3 km/h)
+  speeding-over: 1.3
   # player police calls: a stolen car that flees this often, else a shoplifter who runs
   chase-chance: 0.45
   # a shoplifter runs when the officer comes this close; a stolen car flees from this far
