@@ -6,7 +6,7 @@ It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); se
 to players.
 
 ```bash
-JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.5.0.jar
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.6.0.jar
 ```
 
 ## Designs (admins)
@@ -272,6 +272,25 @@ front, someone in the road, turning round, or what it is touching). Leave room t
 loops; a car that wedges itself anyway is removed after 30 s once nobody is near, or after 90 s regardless. `/traffic` lists them and how many were taken away as stuck; `/traffic on|off`,
 `/traffic max <n>`, `/traffic spawn [n]` (ignores the max), `/traffic clear`.
 
+### Living streets: people and emergency cars
+
+**Pedestrians.** Near players, people walk the pavements beside the roads of the traffic network. They turn at
+junctions, usually round the corner on their own side and now and then across the road, and they wait for moving cars
+before stepping out; NPC cars stop for anyone in the road. The pavement is found from the blocks: from the middle of a
+road, past its driving lane, step sideways until the ground stops being road (grey, black, white or yellow concrete),
+then one block on. Roads with no pavement found (the highway, bridges, roundabouts) are left alone, so hand-built
+streets get people as soon as they have a pavement. Right-click someone and they say hello. Nobody is kept: up to
+`pedestrians.per-player` (8) walk near each player, `pedestrians.max` (24) in all, and they go once nobody is within
+72 blocks. `/traffic people on|off`.
+
+**Emergency cars.** Now and then (on average every `traffic.emergency-every` seconds, one at a time) a police car
+(black), ambulance (white) or fire car (red) joins the traffic on a call. It has a flashing light and a sign on the
+roof and a two-tone siren, and it drives a little faster. Cars ahead of it on the same road slow down, pull over to the
+kerb and let it pass. `/traffic emergency [police|ambulance|fire]` calls one near you.
+
+Not yet: vans, buses, trucks and motorbikes need models of their own (and a car layout per vehicle), so they come
+with their own release.
+
 ## Tested
 
 On a local Paper 1.21.11 server with a bot (mineflayer):
@@ -315,6 +334,12 @@ On a local Paper 1.21.11 server with a bot (mineflayer):
   - Calling a taxi: it came 48 to 79 m by road and pulled up at the kerb in 6 to 45 s. The bot got in the back, chose
     a district and the taxi drove it 711 m through traffic in 100 s; the fare was $65 against an estimate of $64.
   - Ordinary traffic afterwards: the plaza had about the same share of cars stopped as before (0.34), with no errors.
+- **1.6 living streets** (a bot standing in Old Town and at the plaza):
+  - Pedestrians: 12 to 18 different people walked past in a minute, all of them moving; about a fifth of the
+    samples were on road blocks, mostly crossings.
+  - Emergency cars called with `/traffic emergency` drove off with the light flashing; up to a dozen times in 30 s
+    `/traffic` showed cars "pulling over for the police/ambulance", and the emergency car passed them.
+  - Ordinary traffic at the plaza with people about: 21% of cars stopped on average (as before), no errors.
 
 Not checked in a real client yet: how the doors, wheels and steering wheel look while moving, and what the sounds
 sound like.

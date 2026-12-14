@@ -59,6 +59,11 @@ final class Car {
     transient ItemDisplay[] doors, wheels, seats;
     transient Interaction[] hitboxes;
     transient LivingEntity npcDriver;
+    // an emergency car ("police", "ambulance", "fire"): a flashing light on the roof and a sign over it
+    transient String service;
+    transient boolean siren;
+    transient org.bukkit.entity.BlockDisplay beacon;
+    transient org.bukkit.entity.TextDisplay badge;
     transient double speed, vy, steer, rpm, wheelSpin;
     transient String bump; // what stopped the car moving last tick, if anything (for /traffic)
     transient int gear = 1, shiftCut, startTicks, stopTicks, nextEngineSound, skidCooldown, hornCooldown, crashCooldown, stillTicks;
@@ -166,6 +171,31 @@ final class Car {
         steeringWheel = tag(plugin, Furniture.display(loc(w, p[0], p[1], p[2], yaw + 180), "car_steering", s, true, 2), "steering", -1);
         seats = new ItemDisplay[c.seats.size()];
         partTransforms(c, plugin.ticks());
+        if (service != null) {
+            double[] r = at(c, 8, 19, 5);
+            beacon = w.spawn(loc(w, r[0], r[1], r[2], 0), org.bukkit.entity.BlockDisplay.class, b -> {
+                b.setBlock(org.bukkit.Material.BLUE_CONCRETE.createBlockData());
+                b.setTransformation(new Transformation(new Vector3f(-0.22f, 0, -0.22f), new Quaternionf(), new Vector3f(0.44f, 0.14f, 0.44f), new Quaternionf()));
+                b.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+                b.setTeleportDuration(2);
+                b.setPersistent(false);
+                b.getPersistentDataContainer().set(plugin.kKind, PersistentDataType.STRING, "carbeacon");
+            });
+            badge = w.spawn(loc(w, r[0], r[1] + 0.5, r[2], 0), org.bukkit.entity.TextDisplay.class, t -> {
+                t.text(net.kyori.adventure.text.Component.text(service.toUpperCase(), switch (service) {
+                    case "police" -> net.kyori.adventure.text.format.NamedTextColor.BLUE;
+                    case "fire" -> net.kyori.adventure.text.format.NamedTextColor.RED;
+                    default -> net.kyori.adventure.text.format.NamedTextColor.DARK_GREEN;
+                }, net.kyori.adventure.text.format.TextDecoration.BOLD));
+                t.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
+                t.setBackgroundColor(org.bukkit.Color.fromARGB(160, 255, 255, 255));
+                t.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.7f), new Quaternionf()));
+                t.setTeleportDuration(2);
+                t.setViewRange(0.6f);
+                t.setPersistent(false);
+                t.getPersistentDataContainer().set(plugin.kKind, PersistentDataType.STRING, "carbadge");
+            });
+        }
     }
 
     private <T extends Entity> T tag(CityPlugin plugin, T e, String part, int index) {
@@ -220,7 +250,9 @@ final class Car {
         }
         if (npcDriver != null) npcDriver.remove();
         npcDriver = null;
-        for (Entity e : new Entity[]{body, steeringWheel}) if (e != null) e.remove();
+        for (Entity e : new Entity[]{body, steeringWheel, beacon, badge}) if (e != null) e.remove();
+        beacon = null;
+        badge = null;
         if (doors != null) for (Entity e : doors) if (e != null) e.remove();
         if (wheels != null) for (Entity e : wheels) if (e != null) e.remove();
         if (hitboxes != null) for (Entity e : hitboxes) if (e != null) e.remove();
@@ -296,6 +328,11 @@ final class Car {
         }
         double[] sc = c.steering, p = at(c, sc[0], sc[1], sc[2]);
         steeringWheel.teleport(loc(w, p[0], p[1], p[2], yaw + 180));
+        if (beacon != null) {
+            double[] r = at(c, 8, 19, 5);
+            beacon.teleport(loc(w, r[0], r[1], r[2], 0));
+            if (badge != null) badge.teleport(loc(w, r[0], r[1] + 0.5, r[2], 0));
+        }
         for (int i = 0; i < seats.length; i++) if (seats[i] != null && seats[i].isValid()) {
             double[] st = c.seats.get(i), q = at(c, st[0], st[1], st[2]);
             seats[i].teleport(loc(w, q[0], q[1], q[2], yaw), TeleportFlag.EntityState.RETAIN_PASSENGERS);

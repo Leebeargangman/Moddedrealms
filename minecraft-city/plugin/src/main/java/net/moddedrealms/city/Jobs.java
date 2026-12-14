@@ -249,7 +249,12 @@ final class Jobs implements Listener {
             double rx = -ln.dz, rz = ln.dx; // over to the kerb on the lane's right
             double px = ln.ax + ln.dx * ln.length * t + rx * 2.0, pz = ln.az + ln.dz * ln.length * t + rz * 2.0;
             double d = (px - l.getX()) * (px - l.getX()) + (pz - l.getZ()) * (pz - l.getZ());
-            if (d < bd && Math.abs(ln.y(t) - l.getY()) < 12) {
+            if (d >= bd || Math.abs(ln.y(t) - l.getY()) >= 12) continue;
+            boolean inJunction = false; // never park in a junction (cars wait for the way through to clear)
+            for (Roads.Node n : new Roads.Node[]{ln.from, ln.to})
+                if (g.degree(n.id) >= 3 && Math.hypot(px - n.x, pz - n.z) < (n.box > 0 ? n.box : plugin.getConfig().getDouble("traffic.junction-half", 7.5)) + 4)
+                    inJunction = true;
+            if (!inJunction) {
                 bd = d;
                 best = new Location(w, px, ln.y(t), pz, (float) Math.toDegrees(Math.atan2(-ln.dx, ln.dz)), 0);
             }

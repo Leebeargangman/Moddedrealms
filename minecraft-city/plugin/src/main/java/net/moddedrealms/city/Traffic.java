@@ -8,6 +8,9 @@ import java.util.Map;
 import java.util.Random;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -68,6 +71,7 @@ final class Traffic {
     // ---------------------------------------------------------------------------------------------- spawning
 
     void tick(int now) {
+        if (now % 2 == 0) lights(now);
         if (now % 40 != 0) return;
         if (!enabled()) return;
         int max = plugin.getConfig().getInt("traffic.max-cars", 14);
@@ -77,6 +81,9 @@ final class Traffic {
             int count = 0;
             for (Car c : plugin.cars.cars.values()) if (c.npc && c.world.equals(w.getName())) count++;
             for (int tries = 0; tries < 2 && count < max; tries++) if (spawnNear(w, g, null) != null) count++;
+            // now and then an emergency car on a call, siren on
+            double every = plugin.getConfig().getDouble("traffic.emergency-every", 150);
+            if (every > 0 && random.nextDouble() < 40.0 / (every * 20) && emergencies(w) == 0) spawnEmergency(w, g, null, null);
         }
         // stuck or orphaned NPC cars go
         for (Car c : new ArrayList<>(plugin.cars.cars.values())) {
@@ -104,6 +111,74 @@ final class Traffic {
     }
 
     /** Puts one NPC car on a lane near a player (out of sight), or near a spot. */
+    static final String[] SERVICES = {"police", "ambulance", "fire"};
+
+    private int emergencies(World w) {
+        int n = 0;
+        for (Car c : plugin.cars.cars.values()) if (c.service != null && c.world.equals(w.getName())) n++;
+        return n;
+    }
+
+    /** An emergency car (police, ambulance or fire, random if null) on a road 40 to 90 blocks from a player (or
+     *  `near`), siren on. */
+    Car spawnEmergency(World w, Roads.Graph g, Location near, String service) {
+        if (service == null) service = SERVICES[random.nextInt(SERVICES.length)];
+        List<Player> players = w.getPlayers();
+        if (players.isEmpty() && near == null) return null;
+        Location ref = near != null ? near : players.get(random.nextInt(players.size())).getLocation();
+        List<Roads.Lane> lanes = new ArrayList<>();
+        for (Roads.Lane lane : g.lanes()) {
+            if (lane.length < 12 || lane.edge.ring > 0) continue;
+            double d = Math.hypot(ref.getX() - (lane.ax + lane.bx) / 2, ref.getZ() - (lane.az + lane.bz) / 2);
+            if (d >= (near != null ? 12 : 40) && d <= (near != null ? 75 : 90)) lanes.add(lane);
+        }
+        if (lanes.isEmpty()) return null;
+        for (int attempt = 0; attempt < 30; attempt++) {
+            Roads.Lane lane = lanes.get(random.nextInt(lanes.size()));
+            double x = (lane.ax + lane.bx) / 2, z = (lane.az + lane.bz) / 2;
+            if (!w.isChunkLoaded((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)) continue;
+            if (plugin.cars.nearest(new Location(w, x, lane.y(0.5), z), 9) != null) continue;
+            String colour = switch (service) {
+                case "police" -> "black";
+                case "fire" -> "red";
+                default -> "white";
+            };
+            Car c = spawnOn(w, g, lane, 0.5, colour, service.equals("police") ? "v8" : "diesel", service);
+            if (c != null) return c;
+        }
+        return null;
+    }
+
+    /** Flashing roof lights and the siren: police wail fast, ambulances and fire cars a slower two-tone. */
+    private void lights(int now) {
+        for (Car c : plugin.cars.cars.values()) {
+            if (c.service == null || !c.spawned()) continue;
+            boolean police = c.service.equals("police");
+            int period = police ? 6 : 10;
+            boolean a = (now / period) % 2 == 0;
+            if (c.beacon != null && now % period < 2) c.beacon.setBlock((a ? (police ? Material.RED_CONCRETE : Material.BLUE_CONCRETE)
+                    : (police ? Material.BLUE_CONCRETE : Material.LIGHT_BLUE_CONCRETE)).createBlockData());
+            if (c.siren && now % period < 2 && c.body != null) {
+                float pitch = c.service.equals("fire") ? (a ? 0.9f : 0.75f) : police ? (a ? 1.5f : 1.2f) : (a ? 1.26f : 1.0f);
+                c.body.getWorld().playSound(c.body.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, SoundCategory.NEUTRAL, 1.6f, pitch);
+            }
+        }
+    }
+
+    /** An emergency car with its siren on coming up behind on this car's road, within 35 blocks. */
+    private Car sirenBehind(Car c) {
+        double[] f = c.forward();
+        for (Car o : plugin.cars.cars.values()) {
+            if (o == c || !o.siren || !o.spawned() || !o.world.equals(c.world) || Math.abs(o.speed) < 0.06) continue;
+            double dx = o.x - c.x, dz = o.z - c.z;
+            double along = dx * f[0] + dz * f[1], side = dx * -f[1] + dz * f[0];
+            double[] of = o.forward();
+            if (along < -35 || along > -2 || Math.abs(side) > 4 || of[0] * f[0] + of[1] * f[1] < 0.6) continue;
+            return o;
+        }
+        return null;
+    }
+
     Car spawnNear(World w, Roads.Graph g, Location near) {
         List<Roads.Lane> lanes = g.lanes();
         if (lanes.isEmpty()) return null;
@@ -247,11 +322,17 @@ final class Traffic {
 
     /** An NPC car of a given colour and engine on a lane, `t` of the way along. */
     Car spawnOn(World w, Roads.Graph g, Roads.Lane lane, double t, String colour, String engine) {
+        return spawnOn(w, g, lane, t, colour, engine, null);
+    }
+
+    Car spawnOn(World w, Roads.Graph g, Roads.Lane lane, double t, String colour, String engine, String service) {
         double x = lane.ax + (lane.bx - lane.ax) * t, z = lane.az + (lane.bz - lane.az) * t;
         double y = Car.groundAt(w, x, z, lane.y(t) + 1);
         if (Math.abs(y - lane.y(t)) > 2) return null;
         Car c = plugin.cars.add(null, colour, new Location(w, x, y, z, (float) lane.yaw(), 0), true);
         c.locked = true;
+        c.service = service;
+        c.siren = service != null;
         c.spawn(plugin);
         c.engineOn = true;
         c.engine = engine != null && plugin.catalog.engines.containsKey(engine) ? engine : randomEngine();
@@ -523,7 +604,7 @@ final class Traffic {
             return;
         }
         for (Entity e : w.getNearbyEntities(new Location(w, c.x + f[0] * check / 2, c.y + 1, c.z + f[1] * check / 2), check / 2 + 1, 2, check / 2 + 1)) {
-            if (!(e instanceof LivingEntity) || e instanceof Mannequin || e instanceof org.bukkit.entity.ArmorStand
+            if (!(e instanceof LivingEntity) || (e instanceof Mannequin && !Pedestrians.is(plugin, e)) || e instanceof org.bukkit.entity.ArmorStand
                     || (e instanceof Player pl && pl.getGameMode() == org.bukkit.GameMode.SPECTATOR)) continue;
             if (e.getVehicle() != null) continue;
             double ox = e.getX() - c.x, oz = e.getZ() - c.z;
@@ -534,10 +615,11 @@ final class Traffic {
             if (limit < want) {
                 want = limit;
                 person = true;
-                if (want < 0.02) d.why = e instanceof Player ? "someone in the road" : "an animal in the road";
+                if (want < 0.02) d.why = e instanceof Player || e instanceof Mannequin ? "someone in the road" : "an animal in the road";
             }
             // animals and other mobs get a honk and then a nudge off the road; one that won't move is shooed onto
             // the verge (cows wander back onto junctions all day)
+            if (e instanceof Mannequin) continue; // a pedestrian crossing: just wait
             if (!(e instanceof Player) && gap < 2.5 && d.honkCooldown > 30)
                 e.setVelocity(new org.bukkit.util.Vector(l[0], 0.25, l[1]).multiply(s >= 0 ? 0.45 : -0.45));
             if (!(e instanceof Player) && gap < 3 && v < 0.03 && ++d.animalTicks > 60) {
@@ -577,6 +659,17 @@ final class Traffic {
             d.slowTicks = 0;
             d.reverseTicks = 28;
             d.reverseSteer = -Math.signum(k.steer == 0 ? 1 : k.steer);
+        }
+
+        // an emergency car on a call goes a little faster; others pull over to the kerb and let it by
+        if (c.siren) want = Math.min(want * 1.3, Math.max(want, 0.8));
+        else if (d.passing == null && !d.turning) {
+            Car em = sirenBehind(c);
+            if (em != null) {
+                d.shiftTarget = -0.7;
+                want = Math.min(want, 0.1);
+                d.why = "pulling over for the " + em.service;
+            } else if (d.shiftTarget < 0) d.shiftTarget = 0;
         }
 
         // a hired taxi pulls up at its stop
@@ -679,17 +772,19 @@ final class Traffic {
                 || bd.why.startsWith("road out"));
         boolean parked = lined && blocker != null && Math.abs(blocker.speed) < 0.02 && !queueing
                 && (blocker.npc ? blocker.stillTicks > 300 : blocker.rider(0) == null);
+        boolean emergency = c.siren && lined && bd != null && bd.why.startsWith("pulling over");
+        parked |= emergency;
         // near a junction, or one the pass wouldn't be over before reaching
         double passLength = blockerGap + c.halfLength(cat) * 4 + 6;
         boolean nearJunction = L.edge.ring > 0
                 || (J != null && J.dist() < box(J.in().to) + (J.ring() ? 24 : 14) + passLength)
                 || (plugin.roads.graphIfAny(c.bukkitWorld(plugin)) instanceof Roads.Graph g
                 && g.degree(L.from.id) >= 3 && Math.hypot(L.from.x - c.x, L.from.z - c.z) < box(L.from) + 4);
-        if (!parked || want > 0.02 || nearJunction) {
+        if (!parked || (want > 0.02 && !emergency) || nearJunction) {
             d.blockedTicks = 0;
             return want;
         }
-        if (++d.blockedTicks < 30) return want;
+        if (++d.blockedTicks < (emergency ? 4 : 30)) return want;
         d.blockedTicks = 0;
         // nothing to pass into when the road ends just past it: turn round (the caller does)
         boolean deadEnd = d.next != null && d.next.from == L.to && d.next.to == L.from;

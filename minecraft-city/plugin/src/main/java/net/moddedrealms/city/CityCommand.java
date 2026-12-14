@@ -552,6 +552,24 @@ final class CityCommand implements TabExecutor {
                 plugin.tell(s, "Up to " + a[1] + " NPC cars per world.");
             }
             case "clear" -> { plugin.traffic.clear(); plugin.tell(s, "NPC cars cleared."); }
+            case "emergency" -> {
+                Player p = player(s);
+                if (p == null) return;
+                Roads.Graph g = plugin.roads.graphIfAny(p.getWorld());
+                if (g == null) { plugin.deny(s, "No roads here yet: /roads tool"); return; }
+                String kind = a.length > 1 ? a[1].toLowerCase() : null;
+                if (kind != null && !java.util.List.of(Traffic.SERVICES).contains(kind)) { plugin.deny(s, "/traffic emergency [police|ambulance|fire]"); return; }
+                Car c = plugin.traffic.spawnEmergency(p.getWorld(), g, p.getLocation(), kind);
+                plugin.tell(s, c == null ? "No room on the roads near you." : "A " + c.service + " car (" + c.id + ") is on its way, siren on.");
+            }
+            case "people", "pedestrians" -> {
+                if (a.length > 1 && (a[1].equalsIgnoreCase("on") || a[1].equalsIgnoreCase("off"))) {
+                    plugin.getConfig().set("pedestrians.enabled", a[1].equalsIgnoreCase("on"));
+                    plugin.saveConfig();
+                }
+                plugin.tell(s, "Pedestrians are " + (plugin.getConfig().getBoolean("pedestrians.enabled", true) ? "on" : "off") + ": "
+                        + plugin.pedestrians.count() + " walking now. /traffic people on|off");
+            }
             case "spawn" -> {
                 Player p = player(s);
                 if (p == null) return;
@@ -569,7 +587,7 @@ final class CityCommand implements TabExecutor {
                 for (Car c : plugin.cars.cars.values()) {
                     if (!c.npc) continue;
                     Traffic.Driver d = plugin.traffic.drivers.get(c.id);
-                    plugin.tell(s, "  " + c.id + " (" + (c.engine == null ? plugin.catalog.defaultEngine : c.engine) + ") at " + (int) c.x + " " + (int) c.y + " " + (int) c.z + ", " + Math.round(Math.abs(c.speed) * 72) + " km/h"
+                    plugin.tell(s, "  " + c.id + " (" + (c.engine == null ? plugin.catalog.defaultEngine : c.engine) + ")" + (c.service != null ? " [" + c.service + "]" : "") + " at " + (int) c.x + " " + (int) c.y + " " + (int) c.z + ", " + Math.round(Math.abs(c.speed) * 72) + " km/h"
                             + (d != null && d.lane != null ? ", heading for point " + d.lane.to.id : "") + (d != null && !d.why.isEmpty() ? ", " + d.why : "") + (c.bump != null && Math.abs(c.speed) < 0.01 ? ", " + c.bump : ""));
                 }
             }
@@ -591,7 +609,7 @@ final class CityCommand implements TabExecutor {
                     if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("give", "spawn", "park", "remove", "colours", "engines"));
                 }
                 case "roads" -> opts.addAll(List.of("tool", "stop", "oneway", "speed", "link", "unlink", "add", "delete", "list", "clear", "import"));
-                case "traffic" -> opts.addAll(List.of("on", "off", "max", "spawn", "clear"));
+                case "traffic" -> opts.addAll(List.of("on", "off", "max", "spawn", "clear", "emergency", "people"));
                 case "city" -> {
                     opts.addAll(List.of("where", "spawn"));
                     if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("build", "rebuild", "status"));

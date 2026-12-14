@@ -34,6 +34,15 @@ traffic:
   junction-half: 7.5
   # write a line to the server log for every NPC car taken away as stuck, saying why (for finding traffic problems)
   log-stuck: false
+  # on average one emergency car (police, ambulance or fire, siren on) every this many seconds near players, one at a
+  # time; other cars pull over and let it pass. 0 = none (admins can still call one: /traffic emergency)
+  emergency-every: 150
+
+# People walking the pavements beside the roads near players (they cross at junctions; NPC cars stop for them)
+pedestrians:
+  enabled: true
+  max: 24
+  per-player: 8
 
 money:
   # city money new players start with (city money is earned slowly and never mixes with Box money)
