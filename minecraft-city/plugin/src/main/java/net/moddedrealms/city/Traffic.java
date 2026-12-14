@@ -111,7 +111,7 @@ final class Traffic {
                 d.anchorZ = c.z;
                 d.anchorTick = now;
             }
-            if (d != null && (d.hiredBy != null || d.keep)) continue; // (police business stays put)
+            if (d != null && (d.hiredBy != null || held(d))) continue; // (police business stays put)
             // stuck: not 3 blocks further on in 20 s out of a player's way (45 s next to one; creeping or rocking
             // counts as stuck too), or a minute on one stretch of road without getting to its end (two next to a player)
             int stillFor = d == null ? 0 : now - d.anchorTick;
@@ -143,7 +143,7 @@ final class Traffic {
      * already been moved three times in two minutes (then it goes instead).
      */
     double[] relocate(Car c, Driver d, World w, Roads.Graph g, int now) {
-        if (w == null || g == null || d == null || d.hiredBy != null || d.stopLane != null || d.keep || d.parked || !c.spawned()) return null;
+        if (w == null || g == null || d == null || d.hiredBy != null || d.stopLane != null || held(d) || d.parked || !c.spawned()) return null;
         if (now - d.lastMove > 2400) d.moves = 0;
         if (d.moves >= 3) return null;
         double min = plugin.getConfig().getDouble("traffic.unstick-min", 30), max = plugin.getConfig().getDouble("traffic.unstick-max", 120);
@@ -649,9 +649,9 @@ final class Traffic {
                 // a car that has sat in the junction for 10 s: move it to a quiet road nearby (or take it away) if
                 // nobody is watching
                 boolean longHeld = now - od.holdSince > 400; // 20 s in one junction is stuck, still or rocking
-                if ((other.stillTicks > 200 || longHeld) && now - od.holdSince > 200 && plugin.cars.nearestPlayer(w, other.x, other.z) > 24) {
+                if ((other.stillTicks > 200 || longHeld) && now - od.holdSince > 200 && !held(od) && plugin.cars.nearestPlayer(w, other.x, other.z) > 24) {
                     String was = "stuck in junction " + node + ": NPC car " + other.id + " at " + String.format("%.1f %.1f yaw %.0f", other.x, other.z, other.yaw)
-                            + " lane " + od.lane.from.id + ">" + od.lane.to.id + (od.next == null ? "" : ">" + od.next.to.id) + " " + od.why
+                            + " lane " + (od.lane == null ? "-" : od.lane.from.id + ">" + od.lane.to.id) + (od.next == null ? "" : ">" + od.next.to.id) + " " + od.why
                             + (other.bump != null ? " / " + other.bump : "") + describe(od.why);
                     it.remove();
                     double[] to = relocate(other, od, w, g, now);
@@ -803,8 +803,12 @@ final class Traffic {
 
         // a suspect on the run takes every corner too fast; police on a chase keep up and, close behind, go for the
         // back corner of the car they chase (a PIT) or pull up beside someone on foot
+        // (but never into a player's parked car, so they go round it instead of pushing it for ever)
+        boolean parkedAhead = blocker != null && !blocker.npc && blocker.rider(0) == null && Math.abs(blocker.speed) < 0.02;
+        double clear = parkedAhead ? want : Double.MAX_VALUE;
         if (d.flee) want = Math.min(want * 1.8, Math.max(want, plugin.getConfig().getDouble("police.flee-speed", 0.95)));
         if (chaseAt != null) want = pursue(c, d, k, want, chaseAt, cat, wheelbase, f, l);
+        want = Math.min(want, clear);
         // an emergency car on a call goes a little faster; others pull over to the kerb and let it by
         if (c.siren && chaseAt == null) want = Math.min(want * 1.3, Math.max(want, 0.8));
         else if (d.passing == null && !d.turning && !d.flee && chaseAt == null) { // a fleeing car (or one chasing) never pulls over
@@ -934,6 +938,12 @@ final class Traffic {
             k.steer = Math.max(-1, Math.min(1, delta / c.maxSteer(cat)));
         }
         return Math.min(1.2, at[2] + (dist > 8 ? 0.25 : 0.12));
+    }
+
+    /** Police business that stays where it is (a roadblock, a parked police car, a car on the run): never moved or
+     *  tidied away when it looks stuck. A police car on a chase is moved like any other stuck car (out of sight). */
+    private static boolean held(Driver d) {
+        return d.keep && (d.parked || d.flee || d.chaseCar == null && d.chasePlayer == null && d.chaseSpot == null);
     }
 
     /** What an NPC driver is doing, for /police units. */
@@ -1261,7 +1271,7 @@ final class Traffic {
         if (o == null) return " (gone)";
         Driver od = drivers.get(o.id);
         return " (that car at " + String.format("%.1f %.1f yaw %.0f", o.x, o.z, o.yaw) + ", " + Math.round(Math.abs(o.speed) * 72) + " km/h, "
-                + (od == null ? "no driver" : "lane " + od.lane.from.id + ">" + od.lane.to.id + ", holding " + od.holding + (od.holdPassed ? " (through it)" : "") + ", " + od.why) + ")";
+                + (od == null ? "no driver" : "lane " + (od.lane == null ? "-" : od.lane.from.id + ">" + od.lane.to.id) + ", holding " + od.holding + (od.holdPassed ? " (through it)" : "") + ", " + od.why) + ")";
     }
 
     /** Points every 0.75 blocks along a car's way through a junction: in along one lane, out along the next. */

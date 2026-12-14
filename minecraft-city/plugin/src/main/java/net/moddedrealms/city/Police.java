@@ -120,6 +120,8 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         Car car;        // the car they are fleeing in, or sit in cuffed
         Car stolen;     // the stolen car they left in the road (towed away once nobody is by it)
         int stolenAt;
+        double ax, az;  // where their car last got 3 blocks further on, and when (hemmed in: they bail out)
+        int anchorAt;
         Unit takenBy;   // an NPC unit taking them in
         World world;    // where a suspect on foot is (their body is only there while that part of the city is loaded)
         float facing;
@@ -1386,7 +1388,13 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             }
             if (!c.spawned()) return; // out of sight: back when a player comes near
             if (c.fleeing) {
-                boolean stopped = c.spinTicks > 0 || c.stallTicks > 0 || c.flats() >= 2 && Math.abs(c.speed) < 0.15 || c.stillTicks > 30;
+                if (s.anchorAt == 0 || Math.hypot(c.x - s.ax, c.z - s.az) > 3) {
+                    s.ax = c.x;
+                    s.az = c.z;
+                    s.anchorAt = now;
+                }
+                boolean hemmed = now - s.anchorAt > 120; // not 3 blocks further on in 6 s (boxed in, or rocking to and fro)
+                boolean stopped = c.spinTicks > 0 || c.stallTicks > 0 || c.flats() >= 2 && Math.abs(c.speed) < 0.15 || c.stillTicks > 80 || hemmed;
                 if (stopped) bailOut(s, now);
             }
             return;
@@ -2161,7 +2169,9 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 if (!(s instanceof Player p)) return true;
                 Call c = calls.get(p.getUniqueId());
                 if (c == null || c.suspect == null || c.suspect.state != DRIVING || !c.suspect.car.fleeing) {
-                    plugin.deny(p, "Backup sets a roadblock ahead of a car you're chasing.");
+                    plugin.deny(p, c == null || c.suspect == null ? "Backup sets a roadblock ahead of a car you're chasing."
+                            : c.suspect.state != DRIVING ? "They're out of the car: catch them on foot."
+                            : "It isn't running from you yet. Backup is for a car that's getting away.");
                     return true;
                 }
                 if (c.roadblock) {
