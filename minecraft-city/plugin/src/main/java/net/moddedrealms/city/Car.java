@@ -64,6 +64,14 @@ final class Car {
     transient boolean siren;
     transient org.bukkit.entity.BlockDisplay beacon;
     transient org.bukkit.entity.TextDisplay badge;
+    // police business: flat tyres (shot out; by wheel, as Catalog.wheels: rear right, rear left, front right, front
+    // left), a spin (a PIT manoeuvre: the yaw keeps turning for a moment), and a suspect fleeing the police
+    transient boolean[] flat;
+    transient double spinRate;
+    transient int spinTicks, stallTicks;
+    transient boolean fleeing;
+    transient boolean pursuit; // a police car chasing someone: the fast siren
+    transient int sirenAt;
     transient double speed, vy, steer, rpm, wheelSpin;
     transient String bump; // what stopped the car moving last tick, if anything (for /traffic)
     transient int gear = 1, shiftCut, startTicks, stopTicks, nextEngineSound, skidCooldown, hornCooldown, crashCooldown, stillTicks;
@@ -71,6 +79,31 @@ final class Car {
     transient double[] doorAngle;
     transient int[] doorCloseAt;
     transient int lastTransformTick = -1;
+
+    int flats() {
+        int n = 0;
+        if (flat != null) for (boolean b : flat) if (b) n++;
+        return n;
+    }
+
+    /** A tyre shot out: a bang, a puff of rubber, and from now on the car drags and pulls to that side. */
+    void burst(CityPlugin plugin, int wheel) {
+        if (flat == null) flat = new boolean[plugin.catalog.wheels.size()];
+        if (wheel < 0 || wheel >= flat.length || flat[wheel]) return;
+        flat[wheel] = true;
+        sound(plugin, "car.tyre", 1f, 0.95f + (float) Math.random() * 0.1f);
+        Catalog c = plugin.catalog;
+        double[] wc = c.wheels.get(wheel), p = at(c, wc[0], wc[1], wc[2]);
+        if (spawned()) body.getWorld().spawnParticle(Particle.LARGE_SMOKE, p[0], p[1], p[2], 6, 0.2, 0.1, 0.2, 0.02);
+    }
+
+    /** Sent into a spin (dir -1: nose swings left, +1: right), and the engine stalls when it stops. */
+    void spinOut(double dir) {
+        if (spinTicks > 0) return;
+        spinRate = dir * (14 + Math.random() * 6);
+        spinTicks = 34;
+        speed *= 0.6;
+    }
 
     boolean spawned() {
         return body != null && body.isValid();
@@ -296,7 +329,8 @@ final class Car {
             q.rotateX((float) -wheelSpin);
             wheels[i].setInterpolationDelay(0);
             wheels[i].setInterpolationDuration(1);
-            wheels[i].setTransformation(new Transformation(new Vector3f(), q, new Vector3f(s), new Quaternionf()));
+            Vector3f sink = new Vector3f(0, flat != null && i < flat.length && flat[i] ? -0.12f : 0, 0);
+            wheels[i].setTransformation(new Transformation(sink, q, new Vector3f(s), new Quaternionf()));
         }
         Quaternionf q = new Quaternionf().rotateX((float) Math.toRadians(-c.steeringTilt)) // top leans towards the windscreen
                .rotateZ((float) (-steer * 2.2));
@@ -349,6 +383,8 @@ final class Car {
         Controls in = controls;
         boolean hasDriver = rider(0) != null;
         double top = plugin.getConfig().getDouble("cars.top-speed", 1.05) * eng.top;
+        int flats = flats();
+        if (flats > 0) top *= Math.max(0.3, 1 - 0.22 * flats);
         // engine: starting, running, stopping
         if (startTicks > 0 && --startTicks == 0) {
             engineOn = true;
@@ -361,6 +397,7 @@ final class Car {
             sound(plugin, "car.stop", 0.9f, 1f);
         }
         if (hasDriver) stopTicks = 0;
+        if (stallTicks > 0 && --stallTicks == 0 && hasDriver) startEngine(plugin);
         if (!engineOn) {
             in.throttle = 0;
             in.reverse = false;
@@ -400,20 +437,40 @@ final class Car {
             speed -= in.throttle * 0.010;
             speed = Math.max(speed, -0.24);
         }
-        double drag = 0.0006 + 0.0035 * speed * speed + (in.throttle == 0 && engineOn ? 0.0015 : 0) + (!engineOn ? 0.002 : 0);
+        double drag = 0.0006 + 0.0035 * speed * speed + (in.throttle == 0 && engineOn ? 0.0015 : 0) + (!engineOn ? 0.002 : 0) + 0.004 * flats;
         double stop = drag + 0.022 * in.brake + (in.handbrake ? 0.025 : 0);
         if (speed > 0) speed = Math.max(0, speed - stop);
         else if (speed < 0) speed = Math.min(0, speed + stop);
         speed = Math.min(speed, top);
 
-        // steering
+        // steering (a flat tyre pulls the car to its side; the front ones more)
         double want = in.steer;
+        if (flats > 0 && v > 0.05) {
+            double pull = (flat[2] ? 0.3 : 0) - (flat[3] ? 0.3 : 0) + (flat[0] ? 0.12 : 0) - (flat[1] ? 0.12 : 0);
+            want = Math.max(-1, Math.min(1, want + pull * Math.min(1, v / 0.3)));
+        }
         double rate = want == 0 ? 0.15 : 0.1;
         steer += Math.max(-rate, Math.min(rate, want - steer));
         if (Math.abs(steer) < 0.01 && want == 0) steer = 0;
         double wheelbase = (c.wheels.get(2)[2] - c.wheels.get(0)[2]) / 16 * c.carScale;
         double yawRate = Math.toDegrees(speed / wheelbase * Math.tan(Math.toRadians(maxSteer(c) * steer)));
         if (in.handbrake && v > 0.25) yawRate *= 1.6;
+        if (spinTicks > 0) { // spun round (a PIT): the tail slides out, the driver has no say
+            spinTicks--;
+            yawRate = spinRate;
+            spinRate *= 0.92;
+            speed *= 0.95;
+            if (now % 3 == 0) {
+                double[] r = at(c, 8, 0.5, -10);
+                bukkitWorld(plugin).spawnParticle(Particle.CLOUD, r[0], r[1], r[2], 3, 0.6, 0.05, 0.6, 0.02);
+            }
+            if (spinTicks == 0) {
+                engineOn = false;
+                startTicks = 0;
+                stallTicks = 30;
+                sound(plugin, "car.stop", 0.9f, 1.1f);
+            }
+        }
         float newYaw = (float) (yaw + yawRate);
 
         // move, unless something is in the way
@@ -434,6 +491,7 @@ final class Car {
                 w.spawnParticle(Particle.CRIT, x + f[0] * halfLength(c), y + 0.6, z + f[1] * halfLength(c), 12, 0.4, 0.3, 0.4, 0.2);
                 crashCooldown = 10;
             }
+            if (hitCar != null) plugin.police.collision(this, hitCar, v);
             speed = -speed * 0.25;
             if (hitCar != null && !hitCar.npc && !hitCar.occupied()) hitCar.speed += speed * -0.5; // a nudge
             ground = groundUnder(c, w, x, z, yaw);
@@ -470,6 +528,11 @@ final class Car {
             sound(plugin, "car.skid", 0.8f, 0.9f + (float) Math.random() * 0.2f);
             skidCooldown = 16;
         }
+        if (flats > 0 && v > 0.15 && now % 2 == 0)
+            for (int i = 0; i < flat.length; i++) if (flat[i]) {
+                double[] wc = c.wheels.get(i), p = at(c, wc[0], 0.3, wc[2]);
+                w.spawnParticle(Particle.ELECTRIC_SPARK, p[0], p[1], p[2], 2, 0.15, 0.02, 0.15, 0.05);
+            }
         if (in.handbrake && v > 0.25 && now % 2 == 0) {
             double[] r = at(c, 8, 0.5, -10);
             w.spawnParticle(Particle.CLOUD, r[0], r[1], r[2], 2, 0.5, 0.05, 0.5, 0.01);
@@ -526,7 +589,17 @@ final class Car {
     private void hitPeople(CityPlugin plugin, Catalog c, World w, double[] f) {
         double hl = halfLength(c) + 0.3, hw = halfWidth(c) + 0.3;
         double[] l = left();
+        org.bukkit.entity.Player driver = rider(0) instanceof org.bukkit.entity.Player dp ? dp : null;
         for (Entity e : w.getNearbyEntities(new Location(w, x, y + 0.8, z), hl + 1, 1.5, hl + 1)) {
+            if (driver != null && e instanceof org.bukkit.entity.Mannequin m && e.getVehicle() == null && Police.onFoot(plugin, m)) {
+                double dx = e.getX() - x, dz = e.getZ() - z;
+                double along = dx * f[0] + dz * f[1], side = dx * l[0] + dz * l[1];
+                if (Math.abs(along) <= hl && Math.abs(side) <= hw && along * speed >= 0) {
+                    plugin.police.knocked(driver, this, m);
+                    speed *= 0.85;
+                }
+                continue;
+            }
             if (!(e instanceof LivingEntity le) || e instanceof org.bukkit.entity.ArmorStand || e instanceof org.bukkit.entity.Mannequin) continue;
             if (e.getVehicle() != null && plugin.cars.carOf(e.getVehicle()) != null) continue;
             if (e instanceof org.bukkit.entity.Player p && (p.getGameMode() == org.bukkit.GameMode.SPECTATOR || p.getGameMode() == org.bukkit.GameMode.CREATIVE)) continue;
@@ -540,6 +613,7 @@ final class Car {
             le.setVelocity(push);
             if (plugin.getConfig().getBoolean("cars.hit-damage", true) && v > 0.35) le.damage(Math.min(10, v * 8));
             le.setNoDamageTicks(20);
+            if (driver != null && e instanceof org.bukkit.entity.Player victim && v > 0.2) plugin.police.ranOver(driver, victim);
             speed *= 0.85;
             sound(plugin, "car.crash", 0.4f, 1.4f);
         }

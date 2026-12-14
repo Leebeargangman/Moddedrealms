@@ -312,6 +312,71 @@ def lock():
     return norm(out, 0.7)
 
 
+# ------------------------------------------------------------------------------------------------ police
+
+def shot(crack_ms, thump_hz, tail, bright):
+    """A gunshot: a sharp crack, a low thump and the echo off the buildings."""
+    n = tail + 0.1
+    crack = band(noise(n), 900, 9000) * np.exp(-t(n) / (crack_ms / 1000)) * bright
+    thump = damped(thump_hz, 0.05, n) * 0.9 + damped(thump_hz * 2.3, 0.02, n) * 0.4
+    echo = band(noise(n), 200, 3000) * np.exp(-t(n) / (tail / 3)) * 0.25
+    d = int(0.06 * SR)
+    echo[:d] *= np.linspace(0, 1, d)
+    return norm(crack + thump + echo, 0.95)
+
+
+def taser():
+    x = t(0.7)
+    buzz = np.sign(np.sin(2 * np.pi * 80 * x)) * 0.3 + np.sin(2 * np.pi * 160 * x) * 0.2
+    crackle = band(noise(0.7), 2000, 8000) * (rng.random(len(x)) < 0.02) * 3
+    sig = (buzz + crackle) * (0.7 + 0.3 * np.sin(2 * np.pi * 11 * x))
+    c = click(0.02, 1500, 7000)
+    sig[: len(c)] += c * 1.5
+    return norm(fades(sig, 0.005, 0.08), 0.8)
+
+
+def reload():
+    out = np.zeros(int(0.7 * SR))
+    for at, lo, hi, a in ((0.0, 1200, 6000, 0.6), (0.05, 300, 2500, 0.4), (0.38, 1500, 7000, 0.8), (0.42, 250, 2000, 0.5), (0.58, 2000, 8000, 0.7)):
+        c = band(noise(0.04), lo, hi) * np.exp(-t(0.04) / 0.006) * a
+        j = int(at * SR)
+        out[j:j + len(c)] += c
+    return norm(out, 0.8)
+
+
+def empty():
+    c = band(noise(0.05), 1500, 7000) * np.exp(-t(0.05) / 0.004)
+    return norm(c + damped(1900, 0.01, 0.05) * 0.2, 0.6)
+
+
+def cuffs():
+    out = np.zeros(int(0.6 * SR))
+    for k in range(7):
+        c = band(noise(0.02), 2500, 9000) * np.exp(-t(0.02) / 0.002) * (0.5 + 0.1 * k)
+        j = int((0.02 + k * 0.035) * SR)
+        out[j:j + len(c)] += c
+    m = damped(2400, 0.06, 0.3) * 0.15
+    j = int(0.27 * SR)
+    out[j:j + len(m)] += m
+    return norm(out, 0.7)
+
+
+def siren(freq_curve, sec):
+    """A siren tone following freq_curve(x) (Hz over time): a bright square-ish wave through a horn speaker."""
+    x = t(sec)
+    f = freq_curve(x)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    sig = np.tanh(2.5 * np.sin(ph)) * 0.6 + np.sin(2 * ph) * 0.15
+    return norm(band(sig, 350, 4000), 0.8)
+
+
+def tyre():
+    n = 0.6
+    pop = band(noise(n), 200, 6000) * np.exp(-t(n) / 0.02)
+    hiss = band(noise(n), 2000, 9000) * np.exp(-t(n) / 0.25) * 0.3
+    return norm(pop + damped(90, 0.06, n) * 0.6 + hiss, 0.9)
+
+
 def sounds():
     """name -> (signal, attenuation distance in blocks)."""
     s = {}
@@ -322,6 +387,14 @@ def sounds():
     s.update({"car.start": (start(), 32), "car.stop": (stop(), 24), "car.door_open": (door_open(), 16),
               "car.door_close": (door_close(), 20), "car.horn": (horn(), 64), "car.skid": (skid(), 40),
               "car.crash": (crash(), 40), "car.lock": (lock(), 20)})
+    # the wail rises and falls once in 2 s, the yelp eight times as fast, the two-tone swaps every half second:
+    # each piece is one whole cycle, so the plugin can play them back to back
+    s.update({"gun.pistol": (shot(6, 140, 0.6, 1.0), 96), "gun.carbine": (shot(4, 110, 0.9, 1.3), 128),
+              "gun.taser": (taser(), 16), "gun.reload": (reload(), 12), "gun.empty": (empty(), 10),
+              "police.cuffs": (cuffs(), 12), "car.tyre": (tyre(), 48),
+              "siren.wail": (siren(lambda x: 650 + 650 * (0.5 - 0.5 * np.cos(2 * np.pi * x / 2.0)), 2.0), 96),
+              "siren.yelp": (siren(lambda x: 700 + 700 * (0.5 - 0.5 * np.cos(2 * np.pi * x / 0.25)), 1.0), 96),
+              "siren.hilo": (siren(lambda x: np.where((x % 1.0) < 0.5, 960.0, 770.0), 1.0), 96)})
     return s
 
 

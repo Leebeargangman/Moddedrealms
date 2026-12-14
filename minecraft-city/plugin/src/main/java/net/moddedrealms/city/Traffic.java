@@ -49,6 +49,13 @@ final class Traffic {
         double stopX, stopZ, routeLength;
         boolean atStop;
         java.util.UUID hiredBy;
+        // police business (Police): a suspect fleeing (fast, through junctions), a police car chasing a car or a
+        // player, a roadblock or stopped police car that stays put, and cars that are never tidied away
+        boolean flee, parked, keep;
+        Car chaseCar;
+        java.util.UUID chasePlayer;
+        double[] chaseSpot; // after someone on foot: where they are
+        int rerouteAt;
     }
 
     static final String[] SKINS = {"alex", "ari", "efe", "kai", "makena", "noor", "steve", "sunny", "zuri"};
@@ -93,7 +100,7 @@ final class Traffic {
             double far = plugin.cars.nearestPlayer(w, c.x, c.z);
             // (or rocking to and fro for a minute without getting anywhere)
             Driver dd = drivers.get(c.id);
-            if (dd != null && dd.hiredBy != null) continue;
+            if (dd != null && (dd.hiredBy != null || dd.keep)) continue;
             boolean stuck = (c.stillTicks > 600 && far > 24) || c.stillTicks > 1800 || (dd != null && dd.laneTicks > 1200 && far > 24);
             if (!drivers.containsKey(c.id) || stuck || far > plugin.getConfig().getDouble("traffic.despawn-distance", 128)) {
                 if (stuck && drivers.containsKey(c.id)) {
@@ -158,9 +165,16 @@ final class Traffic {
             boolean a = (now / period) % 2 == 0;
             if (c.beacon != null && now % period < 2) c.beacon.setBlock((a ? (police ? Material.RED_CONCRETE : Material.BLUE_CONCRETE)
                     : (police ? Material.BLUE_CONCRETE : Material.LIGHT_BLUE_CONCRETE)).createBlockData());
-            if (c.siren && now % period < 2 && c.body != null) {
-                float pitch = c.service.equals("fire") ? (a ? 0.9f : 0.75f) : police ? (a ? 1.5f : 1.2f) : (a ? 1.26f : 1.0f);
-                c.body.getWorld().playSound(c.body.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, SoundCategory.NEUTRAL, 1.6f, pitch);
+            if (!c.siren || c.body == null) continue;
+            if (plugin.getConfig().getString("traffic.siren", "pack").equals("noteblock")) {
+                if (now % period < 2) {
+                    float pitch = c.service.equals("fire") ? (a ? 0.9f : 0.75f) : police ? (a ? 1.5f : 1.2f) : (a ? 1.26f : 1.0f);
+                    c.body.getWorld().playSound(c.body.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, SoundCategory.NEUTRAL, 1.6f, pitch);
+                }
+            } else if (now >= c.sirenAt) { // the pack's sirens, each piece one whole cycle, played back to back
+                String kind = c.service.equals("ambulance") ? "hilo" : police && c.pursuit ? "yelp" : "wail";
+                c.body.getWorld().playSound(c.body, "realmcity:siren." + kind, SoundCategory.NEUTRAL, 2.5f, 1f);
+                c.sirenAt = now + (kind.equals("wail") ? 40 : 20);
             }
         }
     }
@@ -169,7 +183,7 @@ final class Traffic {
     private Car sirenBehind(Car c) {
         double[] f = c.forward();
         for (Car o : plugin.cars.cars.values()) {
-            if (o == c || !o.siren || !o.spawned() || !o.world.equals(c.world) || Math.abs(o.speed) < 0.06) continue;
+            if (o == c || !(o.siren || o.fleeing) || !o.spawned() || !o.world.equals(c.world) || Math.abs(o.speed) < 0.06) continue;
             double dx = o.x - c.x, dz = o.z - c.z;
             double along = dx * f[0] + dz * f[1], side = dx * -f[1] + dz * f[0];
             double[] of = o.forward();
@@ -389,12 +403,22 @@ final class Traffic {
         Roads.Graph g = w == null ? null : plugin.roads.graphIfAny(w);
         Car.Controls k = c.controls;
         k.clear();
+        if (d != null && d.parked) {
+            k.brake = 1;
+            k.handbrake = Math.abs(c.speed) < 0.05;
+            return;
+        }
         if (d == null || g == null || d.lane == null || c.npcDriver == null || !c.npcDriver.isValid()) {
             k.brake = 1;
             return;
         }
         if (g.out == null) g.rebuild();
         d.laneTicks++;
+        double[] chaseAt = chaseTarget(d);
+        if (chaseAt != null && now >= d.rerouteAt) {
+            d.rerouteAt = now + 30;
+            routeToward(c, d, g, chaseAt[0], chaseAt[1], chaseAt[2]);
+        }
         if (d.reverseTicks > 0) { // backing up to get round something
             d.reverseTicks--;
             if (c.speed > 0.02) k.brake = 1;
@@ -483,7 +507,7 @@ final class Traffic {
         double stopAt = box + hl + 0.8; // where the middle of a waiting car stands
         int node = J == null ? -1 : J.in().to.id;
         double toJ = J == null ? 1e9 : J.dist();
-        if (J != null && J.ring()) {
+        if (J != null && J.ring() && !d.flee && chaseAt == null) {
             // coming into a roundabout: wait with the nose outside the ring until nobody on it is coming
             double stopRing = 4.2 + hl;
             Car coming = toJ < stopRing + 10 ? giveWayTo(c, J.in().to, J.out(), g) : null;
@@ -492,7 +516,7 @@ final class Traffic {
                 want = Math.min(want, Math.max(0, (toJ - stopRing) * 0.07));
                 d.why = "giving way at a roundabout to car " + coming.id;
             }
-        } else if (J != null && toJ < stopAt + 10 && !Integer.valueOf(node).equals(d.holding)) {
+        } else if (J != null && toJ < stopAt + 10 && !Integer.valueOf(node).equals(d.holding) && !d.flee && chaseAt == null) {
             double[][] mine = junctionPath(J.in(), J.out(), box);
             Map<String, double[][]> in = held.computeIfAbsent(node, x -> new HashMap<>());
             boolean free = true;
@@ -555,7 +579,8 @@ final class Traffic {
         double[][] path = new double[steps][];
         for (int i = 0; i < steps; i++) path[i] = pointAhead(d, t, i + 1);
         for (Car o : plugin.cars.cars.values()) {
-            if (o == c || !o.spawned() || !o.world.equals(c.world) || o.id.equals(d.passing)) continue;
+            if (o == c || !o.spawned() || !o.world.equals(c.world) || o.id.equals(d.passing) || o == d.chaseCar) continue;
+            if (d.chasePlayer != null && o.rider(0) instanceof Player rp && rp.getUniqueId().equals(d.chasePlayer)) continue;
             double ox = o.x - c.x, oz = o.z - c.z;
             if (Math.abs(ox) > check + 6 || Math.abs(oz) > check + 6 || Math.abs(o.y - c.y) > 2.5) continue;
             if (ox * f[0] + oz * f[1] <= 0) continue; // behind us
@@ -661,14 +686,18 @@ final class Traffic {
             d.reverseSteer = -Math.signum(k.steer == 0 ? 1 : k.steer);
         }
 
+        // a suspect on the run takes every corner too fast; police on a chase keep up and, close behind, go for the
+        // back corner of the car they chase (a PIT) or pull up beside someone on foot
+        if (d.flee) want = Math.min(want * 1.8, Math.max(want, plugin.getConfig().getDouble("police.flee-speed", 0.95)));
+        if (chaseAt != null) want = pursue(c, d, k, want, chaseAt, cat, wheelbase, f, l);
         // an emergency car on a call goes a little faster; others pull over to the kerb and let it by
-        if (c.siren) want = Math.min(want * 1.3, Math.max(want, 0.8));
+        if (c.siren && chaseAt == null) want = Math.min(want * 1.3, Math.max(want, 0.8));
         else if (d.passing == null && !d.turning) {
             Car em = sirenBehind(c);
             if (em != null) {
                 d.shiftTarget = -0.7;
                 want = Math.min(want, 0.1);
-                d.why = "pulling over for the " + em.service;
+                d.why = "pulling over for the " + (em.service != null ? em.service : "car racing up behind");
             } else if (d.shiftTarget < 0) d.shiftTarget = 0;
         }
 
@@ -689,6 +718,150 @@ final class Traffic {
         if (diff > 0.01) k.throttle = Math.max(0.15, Math.min(1, diff * 12));
         else if (diff < -0.01) k.brake = Math.max(0.1, Math.min(1, -diff * 10));
         if (want == 0 && v < 0.03) k.brake = 1;
+    }
+
+    // ---------------------------------------------------------------------------------------------- police
+
+    /** Where a chasing police car is going: x, z and the target's speed, or null. */
+    private double[] chaseTarget(Driver d) {
+        if (d.chaseCar != null) {
+            Car t = d.chaseCar;
+            if (!plugin.cars.cars.containsKey(t.id) || !t.spawned()) return null;
+            return new double[]{t.x, t.z, Math.abs(t.speed), t.yaw};
+        }
+        if (d.chasePlayer != null) {
+            Player p = plugin.getServer().getPlayer(d.chasePlayer);
+            if (p == null) return null;
+            Car in = p.getVehicle() == null ? null : plugin.cars.carOf(p.getVehicle());
+            if (in != null) return new double[]{in.x, in.z, Math.abs(in.speed), in.yaw};
+            return new double[]{p.getX(), p.getZ(), 0, p.getYaw()};
+        }
+        if (d.chaseSpot != null) return new double[]{d.chaseSpot[0], d.chaseSpot[1], 0, 0};
+        return null;
+    }
+
+    /** A police car drives to where someone on foot is. */
+    void chaseSpot(Car c, double x, double z) {
+        Driver d = drivers.get(c.id);
+        if (d == null) return;
+        d.chaseCar = null;
+        d.chasePlayer = null;
+        d.chaseSpot = new double[]{x, z};
+    }
+
+    /** A new NPC driver behind the wheel (after the car was redrawn). */
+    void reseat(Car c) {
+        if (c.rider(0) == null) seatDriver(c);
+    }
+
+    /** A car that stays where it is (a roadblock): never driven, never tidied away. */
+    void park(Car c) {
+        Driver d = new Driver();
+        d.parked = true;
+        d.keep = true;
+        drivers.put(c.id, d);
+    }
+
+    /** Plans the lanes from here to the lane nearest (x, z) (facing roughly `yaw`), unless already on it. */
+    private void routeToward(Car c, Driver d, Roads.Graph g, double x, double z, double yaw) {
+        Roads.Lane goal = laneNear(g, x, z, yaw, 40);
+        if (goal == null || goal == d.lane) return;
+        List<Roads.Lane> way = g.route(d.lane, goal);
+        if (way == null) return;
+        d.route = new java.util.ArrayDeque<>(way); // ends with the goal lane; after it the car wanders on
+        d.stopLane = null;
+        d.later.clear();
+        d.next = d.route.isEmpty() ? choose(g, d.lane) : d.route.poll();
+        plan(g, d);
+    }
+
+    /** The lane nearest a point, preferring ones that run the way `yaw` faces. */
+    Roads.Lane laneNear(Roads.Graph g, double x, double z, double yaw, double max) {
+        Roads.Lane best = null;
+        double bd = max;
+        double fx = -Math.sin(Math.toRadians(yaw)), fz = Math.cos(Math.toRadians(yaw));
+        for (Roads.Lane l : g.lanes()) {
+            double t = Math.max(0, Math.min(1, l.progress(x, z)));
+            double px = l.ax + l.dx * l.length * t, pz = l.az + l.dz * l.length * t;
+            double dist = Math.hypot(x - px, z - pz) + (l.dx * fx + l.dz * fz < 0 ? 3 : 0);
+            if (dist < bd) {
+                bd = dist;
+                best = l;
+            }
+        }
+        return best;
+    }
+
+    /** Close pursuit: steer straight for the target (a car's back corner, a person's side) and match its speed. */
+    private double pursue(Car c, Driver d, Car.Controls k, double want, double[] at, Catalog cat, double wheelbase, double[] f, double[] l) {
+        double tx = at[0], tz = at[1], dist = Math.hypot(tx - c.x, tz - c.z);
+        boolean onFoot = d.chaseCar == null && (d.chaseSpot != null || !(d.chasePlayer != null && plugin.getServer().getPlayer(d.chasePlayer) != null
+                && plugin.getServer().getPlayer(d.chasePlayer).getVehicle() != null));
+        c.pursuit = true;
+        if (dist > 28) return Math.min(Math.max(want, 0.9), 1.15);
+        double ahead = (tx - c.x) * f[0] + (tz - c.z) * f[1];
+        if (ahead < -2) return Math.min(want, 0.5); // gone past: the route turns us round
+        if (onFoot || at[2] < 0.05) { // pull up beside them
+            return Math.max(0, Math.min(want, (dist - 6) * 0.06));
+        }
+        // aim at the target's back corner on our side
+        double tyaw = Math.toRadians(at[3]);
+        double[] tf = {-Math.sin(tyaw), Math.cos(tyaw)}, tl = {Math.cos(tyaw), Math.sin(tyaw)};
+        double side = (c.x - tx) * tl[0] + (c.z - tz) * tl[1] >= 0 ? 1 : -1;
+        double hl = c.halfLength(cat), hw = c.halfWidth(cat);
+        double ax = tx - tf[0] * hl * 0.9 + tl[0] * side * hw * 0.8, az = tz - tf[1] * hl * 0.9 + tl[1] * side * hw * 0.8;
+        if (dist < 14) {
+            double rx = ax - c.x, rz = az - c.z;
+            double along = rx * f[0] + rz * f[1], sd = rx * l[0] + rz * l[1];
+            double alpha = Math.atan2(-sd, Math.max(0.1, along));
+            double delta = Math.toDegrees(Math.atan(2 * wheelbase * Math.sin(alpha) / Math.max(2, Math.hypot(rx, rz))));
+            k.steer = Math.max(-1, Math.min(1, delta / c.maxSteer(cat)));
+        }
+        return Math.min(1.2, at[2] + (dist > 8 ? 0.25 : 0.12));
+    }
+
+    /** The lanes a car will drive next (an NPC's plan), for setting up a roadblock ahead of it. */
+    List<Roads.Lane> plannedLanes(Car c) {
+        Driver d = drivers.get(c.id);
+        List<Roads.Lane> out = new ArrayList<>();
+        if (d == null || d.lane == null) return out;
+        out.add(d.lane);
+        if (d.next != null) out.add(d.next);
+        out.addAll(d.later);
+        if (d.route != null) out.addAll(d.route);
+        return out;
+    }
+
+    /** A police car on a road `min` to `max` blocks from a spot, siren on. */
+    Car spawnPolice(World w, Roads.Graph g, Location near, double min, double max) {
+        return spawnAt(w, g, near, min, max, "black", "v8", "police");
+    }
+
+    /** An NPC car of a colour (random if null) on a road `min` to `max` blocks from a spot; kept until let go. */
+    Car spawnAt(World w, Roads.Graph g, Location near, double min, double max, String colour, String engine, String service) {
+        List<Roads.Lane> lanes = new ArrayList<>();
+        for (Roads.Lane lane : g.lanes()) {
+            if (lane.length < 12 || lane.edge.ring > 0) continue;
+            double dd = Math.hypot(near.getX() - (lane.ax + lane.bx) / 2, near.getZ() - (lane.az + lane.bz) / 2);
+            if (dd >= min && dd <= max) lanes.add(lane);
+        }
+        for (int attempt = 0; attempt < 30 && !lanes.isEmpty(); attempt++) {
+            Roads.Lane lane = lanes.get(random.nextInt(lanes.size()));
+            double x = (lane.ax + lane.bx) / 2, z = (lane.az + lane.bz) / 2;
+            if (!w.isChunkLoaded((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)) continue;
+            if (plugin.cars.nearest(new Location(w, x, lane.y(0.5), z), 8) != null) continue;
+            String col = colour != null ? colour : plugin.catalog.colours.get(random.nextInt(plugin.catalog.colours.size()));
+            Car c = spawnOn(w, g, lane, 0.5, col, engine, service);
+            if (c != null) {
+                drivers.get(c.id).keep = true;
+                return c;
+            }
+        }
+        return null;
+    }
+
+    Driver driver(Car c) {
+        return drivers.get(c.id);
     }
 
     /**

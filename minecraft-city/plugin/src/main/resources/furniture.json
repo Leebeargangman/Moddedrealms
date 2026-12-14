@@ -606,6 +606,58 @@
     1.375,
     -0.325
    ]
+  },
+  "gun_pistol": {
+   "about": "Police service pistol (held item)",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.062,
+    0.094,
+    -0.406,
+    0.062,
+    0.738,
+    0.4
+   ]
+  },
+  "gun_carbine": {
+   "about": "Police patrol carbine (held item)",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.075,
+    0.094,
+    -1.375,
+    0.075,
+    0.875,
+    1.25
+   ]
+  },
+  "gun_taser": {
+   "about": "Police taser, yellow (held item)",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.075,
+    0.113,
+    -0.312,
+    0.075,
+    0.725,
+    0.406
+   ]
+  },
+  "police_cuffs": {
+   "about": "Handcuffs (held item)",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.406,
+    0.375,
+    -0.188,
+    0.406,
+    0.438,
+    0.188
+   ]
   }
  },
  "groups": [
@@ -636,7 +688,11 @@
     "microwave",
     "washing_machine",
     "bar_stool",
-    "kettle"
+    "kettle",
+    "gun_pistol",
+    "gun_carbine",
+    "gun_taser",
+    "police_cuffs"
    ]
   },
   {
