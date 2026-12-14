@@ -617,7 +617,8 @@ final class CityCommand implements TabExecutor {
                     if (!c.npc) continue;
                     Traffic.Driver d = plugin.traffic.drivers.get(c.id);
                     plugin.tell(s, "  " + c.id + " (" + (c.engine == null ? plugin.catalog.defaultEngine : c.engine) + ")" + (c.service != null ? " [" + c.service + "]" : "") + " at " + (int) c.x + " " + (int) c.y + " " + (int) c.z + ", " + Math.round(Math.abs(c.speed) * 72) + " km/h"
-                            + (d != null && d.lane != null ? ", heading for point " + d.lane.to.id : "") + (d != null && !d.why.isEmpty() ? ", " + d.why : "") + (c.bump != null && Math.abs(c.speed) < 0.01 ? ", " + c.bump : ""));
+                            + (d != null && d.lane != null ? ", heading for point " + d.lane.to.id : "") + (d != null && !d.why.isEmpty() ? ", " + d.why : "")
+                            + (d != null && d.holding != null ? ", holds junction " + d.holding + (d.holdPassed ? " (through it)" : "") : "") + (c.bump != null && Math.abs(c.speed) < 0.01 ? ", " + c.bump : ""));
                 }
             }
         }

@@ -101,7 +101,7 @@ final class Traffic {
                     if (plugin.getConfig().getBoolean("traffic.log-stuck", false)) {
                         Driver d = drivers.get(c.id);
                         plugin.getLogger().info("stuck NPC car " + c.id + " at " + (int) c.x + " " + (int) c.z + " heading for point "
-                                + (d.lane == null ? "-" : d.lane.to.id) + ": " + d.why + (c.bump != null ? " / " + c.bump : "")
+                                + (d.lane == null ? "-" : d.lane.to.id) + ": " + d.why + describe(d.why) + (c.bump != null ? " / " + c.bump : "")
                                 + (d.turning ? " / turning round" : "") + (d.passing != null ? " / passing " + d.passing : ""));
                     }
                 }
@@ -405,10 +405,26 @@ final class Traffic {
             }
             return;
         }
-        // move on to the next lane once past the end of this one
+        // on a roundabout, about to leave it by a road that is blocked just past the ring (a parked car, a queue
+        // from the next junction): go round again instead of stopping on the ring and blocking everyone
         double t = d.lane.progress(c.x, c.z);
+        if (d.lane.edge.ring > 0 && d.next != null && d.next.edge.ring == 0 && d.hiredBy == null && d.stopLane == null
+                && (d.route == null || d.route.isEmpty()) && Math.hypot(d.lane.to.x - c.x, d.lane.to.z - c.z) < 16
+                && (cornerAt(d.lane, d.next) - t) * d.lane.length > 1.0 && exitBlocked(c, d.next)) {
+            Roads.Lane round = null;
+            for (Roads.Lane l : g.from(d.lane.to.id)) if (l.edge.ring > 0) round = l;
+            if (round != null) {
+                d.next = round;
+                d.later.clear();
+                plan(g, d);
+            }
+        }
+        // move on to the next lane once past the end of this one, or round the corner onto it
         double toEnd = Math.hypot(d.lane.bx - c.x, d.lane.bz - c.z);
-        if ((t >= 1 || toEnd < 2.0) && d.next != null) {
+        double[] cn = corner(d.lane, d.next);
+        boolean rounded = cn != null && ((c.x - cn[0]) * d.next.dx + (c.z - cn[1]) * d.next.dz > 0.3
+                && (c.x - cn[0]) * d.lane.dx + (c.z - cn[1]) * d.lane.dz > -3 || Math.hypot(c.x - cn[0], c.z - cn[1]) < 1.2);
+        if ((t >= 1 || toEnd < 2.0 || rounded) && d.next != null) {
             boolean back = d.next.from == d.lane.to && d.next.to == d.lane.from;
             advance(g, d);
             t = d.lane.progress(c.x, c.z);
@@ -478,7 +494,9 @@ final class Traffic {
         if (d.holding != null) { // through the junction held: let go once out of it (or if it never got there)
             Roads.Node n = g.nodes.get(d.holding);
             double from = n == null ? 1e9 : Math.hypot(n.x - c.x, n.z - c.z);
-            if (n == null || (d.holdPassed && from > box(n) + hl + 0.5) || from > box(n) + 40) release(c, d);
+            boolean onWay = n != null && (d.lane.from == n || d.lane.to == n || d.next != null && d.next.to == n);
+            for (Roads.Lane ll : d.later) onWay |= ll.to == n;
+            if (n == null || ((d.holdPassed || !onWay) && from > box(n) + hl + 0.5) || from > box(n) + 40) release(c, d);
         }
         double stopAt = box + hl + 0.8; // where the middle of a waiting car stands
         int node = J == null ? -1 : J.in().to.id;
@@ -779,7 +797,7 @@ final class Traffic {
         boolean nearJunction = L.edge.ring > 0
                 || (J != null && J.dist() < box(J.in().to) + (J.ring() ? 24 : 14) + passLength)
                 || (plugin.roads.graphIfAny(c.bukkitWorld(plugin)) instanceof Roads.Graph g
-                && g.degree(L.from.id) >= 3 && Math.hypot(L.from.x - c.x, L.from.z - c.z) < box(L.from) + 4);
+                && g.degree(L.from.id) >= 3 && Math.hypot(L.from.x - c.x, L.from.z - c.z) < box(L.from) + (blocker != null && !blocker.npc ? 0.5 : 4));
         if (!parked || (want > 0.02 && !emergency) || nearJunction) {
             d.blockedTicks = 0;
             return want;
@@ -845,22 +863,61 @@ final class Traffic {
 
     /** The point `dist` blocks ahead along the lanes, from progress t on the current lane. */
     private static double[] pointAhead(Driver d, double t, double dist) {
-        Roads.Lane l = d.lane;
-        double left = l.length * (1 - Math.max(0, t));
-        if (dist <= left || d.next == null) {
-            double f = Math.min(1, Math.max(0, t) + dist / l.length);
-            return new double[]{l.ax + (l.bx - l.ax) * f, l.az + (l.bz - l.az) * f};
-        }
-        dist -= left;
-        Roads.Lane n = d.next;
+        Roads.Lane l = d.lane, n = d.next;
+        double from = Math.max(0, t);
         for (int i = 0; ; i++) {
-            if (dist <= n.length || i >= d.later.size()) {
-                double f = Math.min(1, dist / n.length);
-                return new double[]{n.ax + (n.bx - n.ax) * f, n.az + (n.bz - n.az) * f};
+            double[] k = corner(l, n);
+            double end = k != null ? k[2] : 1; // where this lane is left for the next
+            double left = l.length * (end - from);
+            if (dist <= left || n == null) {
+                double f = Math.min(end, from + Math.max(0, dist) / l.length);
+                return new double[]{l.ax + (l.bx - l.ax) * f, l.az + (l.bz - l.az) * f};
             }
-            dist -= n.length;
-            n = d.later.get(i);
+            dist -= Math.max(0, left);
+            from = k != null ? k[3] : 0;
+            l = n;
+            n = i < d.later.size() ? d.later.get(i) : null;
         }
+    }
+
+    /**
+     * Turning right (or leaving a roundabout), the next lane's line starts behind the end of this one: it lies to the
+     * right of the road ahead, which is the corner to drive round. Cars that drove to the end of the lane and then
+     * back to the start of the next one swung out wide, across the other lane of the road they turned into, into
+     * the cars waiting there. Returns the point where the two lane lines cross, with how far along this lane (0..1)
+     * and the next (may be a little below 0) it is; null when the next lane starts at or past the end of this one
+     * (straight on, a left turn) or the lines don't cross near the end.
+     */
+    static double[] corner(Roads.Lane a, Roads.Lane b) {
+        if (b == null) return null;
+        if ((b.ax - a.bx) * a.dx + (b.az - a.bz) * a.dz > -0.3) return null;
+        double cross = a.dx * b.dz - a.dz * b.dx;
+        if (Math.abs(cross) < 0.35) return null; // nearly straight on, or turning right round
+        double s = ((b.ax - a.ax) * b.dz - (b.az - a.az) * b.dx) / cross;
+        double cx = a.ax + a.dx * s, cz = a.az + a.dz * s;
+        double u = (cx - b.ax) * b.dx + (cz - b.az) * b.dz;
+        if (s > a.length + 0.01 || s < 0 || a.length - s > 7 || u < -2.5 || u > 7 || u > b.length - 1) return null;
+        return new double[]{cx, cz, s / a.length, u / b.length};
+    }
+
+    /** Where (0..1) a car leaves lane a for lane b: the end, or the corner it cuts. */
+    static double cornerAt(Roads.Lane a, Roads.Lane b) {
+        double[] k = corner(a, b);
+        return k == null ? 1 : k[2];
+    }
+
+    /** A car stopped in the first few blocks of a road out of a roundabout (no room to get off the ring). */
+    private boolean exitBlocked(Car c, Roads.Lane n) {
+        Catalog cat = plugin.catalog;
+        double need = c.halfLength(cat) * 2 + 4;
+        for (Car o : plugin.cars.cars.values()) {
+            if (o == c || !o.spawned() || !o.world.equals(c.world) || Math.abs(o.y - c.y) > 2.5) continue;
+            double ox = o.x - n.ax, oz = o.z - n.az;
+            double a = ox * n.dx + oz * n.dz, s = ox * n.dz - oz * n.dx;
+            if (a < -1 || a > need || Math.abs(s) > 1.8) continue;
+            if (Math.abs(o.speed) < 0.06) return true;
+        }
+        return false;
     }
 
     /** How far out from a junction's middle cars wait (its own size, or traffic.junction-half). */
@@ -912,12 +969,13 @@ final class Traffic {
 
     /** For the stuck log: where the car a driver is waiting behind is, and what it is doing. */
     private String describe(String why) {
-        if (why == null || !why.startsWith("behind car ")) return "";
-        Car o = plugin.cars.cars.get(why.substring(11).trim());
+        int at = why == null ? -1 : why.lastIndexOf(" car ");
+        if (at < 0 || !(why.startsWith("behind car ") || why.startsWith("waiting at a junction") || why.startsWith("giving way"))) return "";
+        Car o = plugin.cars.cars.get(why.substring(at + 5).trim());
         if (o == null) return " (gone)";
         Driver od = drivers.get(o.id);
         return " (that car at " + String.format("%.1f %.1f yaw %.0f", o.x, o.z, o.yaw) + ", " + Math.round(Math.abs(o.speed) * 72) + " km/h, "
-                + (od == null ? "no driver" : "lane " + od.lane.from.id + ">" + od.lane.to.id + ", holding " + od.holding + ", " + od.why) + ")";
+                + (od == null ? "no driver" : "lane " + od.lane.from.id + ">" + od.lane.to.id + ", holding " + od.holding + (od.holdPassed ? " (through it)" : "") + ", " + od.why) + ")";
     }
 
     /** Points every 0.75 blocks along a car's way through a junction: in along one lane, out along the next. */

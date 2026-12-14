@@ -6,7 +6,7 @@ It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); se
 to players.
 
 ```bash
-JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.7.0.jar
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.7.1.jar
 ```
 
 ## Designs (admins)
@@ -288,6 +288,18 @@ front, someone in the road, turning round, or what it is touching). Leave room t
 loops; a car that wedges itself anyway is removed after 30 s once nobody is near, or after 90 s regardless. `/traffic` lists them and how many were taken away as stuck; `/traffic on|off`,
 `/traffic max <n>`, `/traffic spawn [n]` (ignores the max), `/traffic clear`.
 
+**Turning right and leaving roundabouts (1.7.1):** a car turning right, or leaving a roundabout, turns at the corner
+where its lane meets the lane of the road it turns into. Before, it drove to the end of its lane and then back to the
+start of the next one, so it swung out wide across the other lane of that road and into the cars waiting there. That
+jammed roundabouts and the big junctions. Also:
+- A car on a roundabout whose way off is blocked just past the ring (a parked car, a queue) goes round again instead
+  of stopping on the ring and blocking it.
+- NPC cars drive round a parked player car as soon as they are out of the junction. Before, they had to be well past
+  it, so a car parked just off a roundabout blocked it.
+- A car lets go of a junction it held as soon as the junction is no longer on its way.
+
+`/traffic` also shows which junction a car holds.
+
 ### Living streets: people and emergency cars
 
 **Pedestrians.** Near players, people walk the pavements beside the roads of the traffic network. They turn at
@@ -328,6 +340,13 @@ On a local Paper 1.21.11 server with a bot (mineflayer):
   - They turned round at all four dead ends (one of about ten turns wedged against something at one dead end, and
     that car was removed). They stopped for the bot standing in the road and queued behind each other.
   - Server memory stayed flat (about 1.2 GB, run with a 2 GB heap).
+- **Traffic, 1.7.1 (the Elm Circle jam):** the live road map, a bot over the roundabout, and 20 to 26 NPC cars for
+  about 4 minutes a run, old and new version on the same runs.
+  - With a car parked at the circle's east exit (where the owner's car was when the jam was seen), cars just past a
+    junction were 2.9 blocks off their lane line on average before and 0.9 after.
+  - Stopped cars near the circle went from 22% to 12%, and cars touching each other from 3 to 0.
+  - Round the plaza with 26 cars, stopped cars went from 21% to 3%, cars taken away as stuck from 3 to 0, and the
+    distance off the lane line from 2.5 to 0.7 blocks.
 - **1.4 streets and buildings** (a copy of the live map, `/city rebuild confirm` then `/design generate 400`):
   - The rebuild laid the new streets, roundabouts, ring road and paving; `/design generate 400` filled all 306 lots in
     about 4 s (towers, hotels, flats, houses, villas, supermarkets, bars). The server stayed at 20 TPS.
