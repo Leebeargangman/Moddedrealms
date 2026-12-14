@@ -102,6 +102,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         int left;      // ticks left in jail or prison
         String plea;
         transient int stageAt;
+        transient int step;      // how far the court hearing has got
         transient UUID officer;  // the player officer taking them in
         transient Unit unit;     // or the NPC unit
         transient BossBar bar;
@@ -118,6 +119,8 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         boolean shot;
         Car car;        // the car they are fleeing in, or sit in cuffed
         Unit takenBy;   // an NPC unit taking them in
+        World world;    // where a suspect on foot is (their body is only there while that part of the city is loaded)
+        float facing;
     }
 
     static final int WAIT = 0, RUN = 1, SURRENDER = 2, CUFFED = 3, IN_CAR = 4, DRIVING = 5;
@@ -437,7 +440,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             return;
         }
         if (le instanceof Player v) {
-            if (level(v) > 0 || isHeld(v) && !onDuty(v)) {
+            if (level(v) > 0 && !isHeld(v)) {
                 v.damage(dmg * cfgD("gun-damage-scale", 0.5), shooter);
                 v.getWorld().spawnParticle(Particle.BLOCK, at, 8, 0.1, 0.1, 0.1, Material.REDSTONE_BLOCK.createBlockData());
                 Call c = calls.get(shooter.getUniqueId());
@@ -462,8 +465,11 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         le.damage(dmg, shooter);
     }
 
-    void tyreShot(Player shooter, Car c) {
-        if (!fairGame(c)) strike(shooter, "Hold your fire! That's someone's car.");
+    /** A round hit a tyre: true if it may burst (the car is fair game), else a warning. */
+    boolean tyreShot(Player shooter, Car c) {
+        if (fairGame(c)) return true;
+        strike(shooter, "Hold your fire! That's someone's car.");
+        return false;
     }
 
     void carShot(Player shooter, Car c) {
@@ -1049,7 +1055,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             }
             tx = t.getX();
             tz = t.getZ();
-        } else if (s != null && suspects.contains(s) && s.m.isValid()) {
+        } else if (s != null && suspects.contains(s) && s.m != null && s.m.isValid()) {
             if (s.state == CUFFED && s.takenBy == u) { // walking them to the car
                 double[] p = u.car.at(plugin.catalog, 8 - (plugin.catalog.carWidth / 2 + 8), 0, plugin.catalog.seats.get(3)[2]);
                 if (Math.hypot(p[0] - u.ox, p[2] - u.oz) < 1.5) {
@@ -1280,6 +1286,14 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         });
     }
 
+    /** A suspect on foot gets a body where they are, if that part of the city is loaded. */
+    private boolean body(Suspect s) {
+        if (s.world == null || !s.world.isChunkLoaded((int) Math.floor(s.x) >> 4, (int) Math.floor(s.z) >> 4)) return false;
+        s.m = person(s.world, new Location(s.world, s.x, s.y, s.z, s.facing, 0), SUSPECT);
+        s.m.setDescription(Component.text(s.state == WAIT ? "Suspect" : s.state == RUN ? "Running" : "Hands up!", NamedTextColor.GOLD));
+        return true;
+    }
+
     private static final String[] THIEVES = {"a shoplifter", "a bag snatcher", "a pickpocket", "someone who smashed a shop window"};
 
     /** Every tick: a suspect on the run moves away from whoever is after them. */
@@ -1353,10 +1367,13 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     private void suspectTick(Suspect s, int now) {
         if (s.state == DRIVING) {
             Car c = s.car;
-            if (c == null || !plugin.cars.cars.containsKey(c.id) || !c.spawned()) {
+            boolean someone = s.officer != null && plugin.getServer().getPlayer(s.officer) != null;
+            for (Unit u : units) if (u.targetSuspect == s) someone = true;
+            if (c == null || !plugin.cars.cars.containsKey(c.id) || !someone) {
                 removeSuspect(s);
                 return;
             }
+            if (!c.spawned()) return; // out of sight: back when a player comes near
             if (c.fleeing) {
                 boolean stopped = c.spinTicks > 0 || c.stallTicks > 0 || c.flats() >= 2 && Math.abs(c.speed) < 0.15 || c.stillTicks > 30;
                 if (stopped) bailOut(s, now);
@@ -1364,8 +1381,18 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             return;
         }
         if (s.m == null || !s.m.isValid()) {
-            removeSuspect(s);
-            return;
+            // someone waiting or on the run far from any player: their body comes (back) when that part is loaded
+            if ((s.state == WAIT || s.state == RUN || s.state == SURRENDER) && s.world != null) {
+                s.m = null;
+                if (!body(s)) {
+                    boolean anyone = s.officer != null && plugin.getServer().getPlayer(s.officer) != null;
+                    if (!anyone) removeSuspect(s);
+                    return;
+                }
+            } else {
+                removeSuspect(s);
+                return;
+            }
         }
         if (s.state == IN_CAR && s.m.getVehicle() == null && s.car != null && s.car.spawned()) {
             int seat = backSeat(s.car);
@@ -1402,6 +1429,8 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         c.swing(plugin, door, true);
         c.doorCloseAt[door] = 0;
         s.m = m;
+        s.world = w;
+        s.facing = c.yaw + 90;
         s.x = p[0];
         s.y = gy;
         s.z = p[2];
@@ -1429,7 +1458,10 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         if (s.car != null && s.state != IN_CAR && plugin.cars.cars.containsKey(s.car.id) && s.car.npc) {
             s.car.fleeing = false;
             Traffic.Driver d = plugin.traffic.driver(s.car);
-            if (d != null) d.keep = false;
+            if (d != null) {
+                d.keep = false;
+                d.flee = false;
+            }
             if (s.state != DRIVING) plugin.traffic.remove(s.car);
         }
     }
@@ -1625,8 +1657,9 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             sp.x = at.x();
             sp.y = at.y();
             sp.z = at.z();
-            sp.m = person(w, new Location(w, at.x(), at.y(), at.z(), at.facing() + 180, 0), SUSPECT);
-            sp.m.setDescription(Component.text("Suspect", NamedTextColor.GOLD));
+            sp.world = w;
+            sp.facing = at.facing() + 180;
+            body(sp); // or later, when that part of the city is loaded
             suspects.add(sp);
             c.type = "theft";
             c.suspect = sp;
@@ -1710,7 +1743,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                     ty = sp.y;
                     tz = sp.z;
                     double d = Math.hypot(tx - p.getX(), tz - p.getZ());
-                    if (sp.state == WAIT && d < cfgD("run-distance", 20)) {
+                    if (sp.state == WAIT && d < cfgD("run-distance", 20) && sp.m != null && sp.m.isValid()) {
                         sp.state = RUN;
                         sp.tiredAt = now + 20 * (12 + random.nextInt(10));
                         sp.m.setDescription(Component.text("Running", NamedTextColor.GOLD));
@@ -1748,7 +1781,8 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         if (c.suspect != null) {
             Suspect sp = c.suspect;
             pay = cfg("pay." + c.type, c.type.equals("chase") ? 90 : 60);
-            what = sp.name + " is in custody for " + sp.crime + "." + (sp.serious ? " They'll go before the court." : "");
+            what = (c.type.equals("theft") ? sp.name + ", " + sp.crime + ", is in custody." : sp.name + " is in custody for " + sp.crime + ".")
+                    + (sp.serious ? " They'll go before the court." : "");
             removeSuspect(sp);
         } else {
             Player v = plugin.getServer().getPlayer(c.wanted);
@@ -1793,6 +1827,31 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         }
         if (p != null) takeGear(p);
         strikes.remove(id);
+    }
+
+    /** /job goto (admins, for testing): the police car to the road by the call, or by the station with a prisoner. */
+    boolean skipTo(Player p) {
+        CityPlan.Target t = plugin.city.gps.get(p.getUniqueId());
+        if (t == null) return false;
+        World w = p.getWorld();
+        Car c = plugin.jobs.riding(p);
+        Roads.Graph g = plugin.roads.graphIfAny(w);
+        if (c == null || g == null) {
+            p.teleport(new Location(w, t.x(), t.y(), t.z()));
+            return true;
+        }
+        Roads.Lane l = plugin.traffic.laneNear(g, t.x(), t.z(), c.yaw, 60);
+        if (l == null) return false;
+        double back = t.label().startsWith("Take them") ? 2 : 14; // to the kerb with a prisoner; short of a suspect
+        double at = Math.max(0, Math.min(1, l.progress(t.x(), t.z()) - back / l.length));
+        c.x = l.ax + l.dx * l.length * at;
+        c.z = l.az + l.dz * l.length * at;
+        w.getChunkAt((int) Math.floor(c.x) >> 4, (int) Math.floor(c.z) >> 4);
+        c.y = Car.groundAt(w, c.x, c.z, l.y(at) + 1);
+        c.yaw = (float) l.yaw();
+        c.speed = 0;
+        c.place(plugin);
+        return true;
     }
 
     void forceCall(Player p, String type) {
@@ -1876,6 +1935,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             case "book" -> book(p, h);
             case "court" -> {
                 h.stageAt = plugin.ticks();
+                h.step = 0;
                 h.plea = null;
                 Location l = place("court");
                 if (l != null) p.teleport(l);
@@ -1895,7 +1955,10 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             case "cuffed", "car" -> {
                 text = "UNDER ARREST: " + String.join(", ", h.crimes);
                 col = BossBar.Color.RED;
-                if (h.officer != null && plugin.getServer().getPlayer(h.officer) == null) release(p.getUniqueId(), "The officer is gone: you're free (for now).");
+                if (h.officer != null && plugin.getServer().getPlayer(h.officer) == null) {
+                    release(p.getUniqueId(), "The officer is gone: you're free (for now).");
+                    return;
+                }
                 if (h.unit != null && !units.contains(h.unit) && h.stage.equals("car")) { // the unit vanished with them
                     h.stage = "book";
                     if (p.isInsideVehicle()) p.leaveVehicle();
@@ -1920,6 +1983,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                     if (h.stage.equals("jail") && h.serious) {
                         h.stage = "court";
                         h.stageAt = now;
+                        h.step = 0;
                         h.plea = null;
                         Location l = place("court");
                         if (l != null) p.teleport(l);
@@ -1968,14 +2032,21 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     private void court(Player p, Held h, int now) {
         int t = now - h.stageAt;
         String judge = "Judge";
-        if (t == 0 || t == 10 && h.stageAt % 10 != 0) say(p, judge, "All rise. The court is in session.");
-        if (t == 60) say(p, judge, p.getName() + ", you are charged with " + String.join(", ", h.crimes) + ".");
-        if (t == 120) {
+        if (h.step == 0) {
+            h.step = 1;
+            say(p, judge, "All rise. The court is in session.");
+        }
+        if (h.step == 1 && t >= 60) {
+            h.step = 2;
+            say(p, judge, p.getName() + ", you are charged with " + String.join(", ", h.crimes) + ".");
+        }
+        if (h.step == 2 && t >= 120) {
+            h.step = 3;
             say(p, judge, "How do you plead? (/plead guilty, or /plead not-guilty)");
             p.showTitle(Title.title(Component.text("How do you plead?", NamedTextColor.GOLD), Component.text("/plead guilty  or  /plead not-guilty", NamedTextColor.GRAY),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(4000), Duration.ofMillis(500))));
         }
-        boolean decide = t >= 120 && (h.plea != null && t >= 140 || t >= 120 + 20 * 20);
+        boolean decide = h.step == 3 && (h.plea != null && t >= 140 || t >= 120 + 20 * 20);
         if (!decide) return;
         if (h.plea == null) h.plea = "not guilty";
         boolean guiltyPlea = h.plea.equals("guilty");
@@ -2125,12 +2196,18 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 if (!admin) return true;
                 plugin.tell(s, units.size() + " police units, " + suspects.size() + " suspects, " + roadblocks.size() + " roadblocks, "
                         + wanted.size() + " wanted, " + held.size() + " held.");
-                for (Unit u : units) plugin.tell(s, " unit " + (u.car == null ? "-" : u.car.id) + " state " + u.state + " after "
+                for (Unit u : units) plugin.tell(s, " unit " + (u.car == null ? "-" : u.car.id + " at " + where(u.car)) + " state " + u.state + " after "
                         + (u.targetPlayer != null ? plugin.getServer().getOfflinePlayer(u.targetPlayer).getName() : u.targetSuspect != null ? u.targetSuspect.name : "-"));
+                for (Suspect x : suspects) plugin.tell(s, " suspect " + x.name + " state " + x.state + (x.car != null ? " car " + x.car.id + " at " + where(x.car)
+                        + " fleeing " + x.car.fleeing + " flats " + x.car.flats() : " at " + Math.round(x.x) + " " + Math.round(x.y) + " " + Math.round(x.z)));
             }
             default -> plugin.deny(s, "/police" + (admin ? " [backup|wanted|clear|gear|chase|call|units]" : " [backup]"));
         }
         return true;
+    }
+
+    private static String where(Car c) {
+        return String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f yaw %.1f speed %.2f", c.x, c.y, c.z, c.yaw, c.speed);
     }
 
     @Override

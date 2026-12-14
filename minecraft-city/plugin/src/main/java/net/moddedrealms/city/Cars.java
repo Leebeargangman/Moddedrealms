@@ -208,10 +208,16 @@ final class Cars implements Listener {
             World w = c.bukkitWorld(plugin);
             if (w == null) continue;
             double d = nearestPlayer(w, c.x, c.z);
-            if (!c.spawned() && d < near && w.isChunkLoaded((int) Math.floor(c.x) >> 4, (int) Math.floor(c.z) >> 4)) c.spawn(plugin);
+            if (!c.spawned() && d < near && w.isChunkLoaded((int) Math.floor(c.x) >> 4, (int) Math.floor(c.z) >> 4)) {
+                c.spawn(plugin);
+                if (c.npc) plugin.traffic.reseat(c); // its driver went when it was put away
+            }
             else if (c.spawned() && d > far && !c.occupied()) {
                 if (c.npc) remove(c);
-                else c.despawn();
+                else {
+                    c.despawn();
+                    c.flat = null; // shot-out tyres are fixed while nobody's looking
+                }
             }
         }
     }

@@ -292,7 +292,7 @@ final class Jobs implements Listener {
         Location best = null;
         double bd = 48 * 48;
         if (g != null) for (Roads.Lane ln : g.lanes()) {
-            if (ln.length < 12) continue;
+            if (ln.length < 8) continue; // hand-built roads come in short pieces (most 8 to 12 blocks)
             double t = Math.max(0.25, Math.min(0.75, ln.progress(l.getX(), l.getZ())));
             double rx = -ln.dz, rz = ln.dx; // over to the kerb on the lane's right
             double px = ln.ax + ln.dx * ln.length * t + rx * 2.0, pz = ln.az + ln.dz * ln.length * t + rz * 2.0;
@@ -732,6 +732,7 @@ final class Jobs implements Listener {
     /** Admins, for testing: puts you (and the car you sit in, with everyone in it) at your job's next stop. */
     boolean skipTo(Player p) {
         Shift s = of(p);
+        if (s != null && s.kind == Kind.POLICE) return plugin.police.skipTo(p);
         if (s == null || s.from == null) return false;
         Stop t = s.stage == 0 ? s.from : s.to;
         World w = p.getWorld();

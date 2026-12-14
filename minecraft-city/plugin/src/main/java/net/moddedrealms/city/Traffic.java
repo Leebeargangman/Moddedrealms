@@ -751,7 +751,8 @@ final class Traffic {
 
     /** A new NPC driver behind the wheel (after the car was redrawn). */
     void reseat(Car c) {
-        if (c.rider(0) == null) seatDriver(c);
+        Driver d = drivers.get(c.id);
+        if (d != null && !d.parked && c.spawned() && c.rider(0) == null) seatDriver(c);
     }
 
     /** A car that stays where it is (a roadblock): never driven, never tidied away. */

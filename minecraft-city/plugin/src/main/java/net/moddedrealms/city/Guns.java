@@ -396,7 +396,7 @@ final class Guns implements Listener {
             b.dead = true;
             return;
         }
-        RayTraceResult r = b.world.rayTrace(start.toLocation(b.world), dir, len, FluidCollisionMode.NEVER, true, 0.1, e -> hittable(b, e));
+        RayTraceResult r = b.world.rayTrace(start.toLocation(b.world), dir, len, FluidCollisionMode.NEVER, true, b.gun.taser() ? 0.35 : 0.1, e -> hittable(b, e)); // a taser fires two barbs: wider
         double hitAt = r == null ? len : r.getHitPosition().distance(start);
         // cars are display entities, not blocks or mobs: check their tyres and bodies along the same stretch
         CarHit ch = carHit(b, start, dir, hitAt);
@@ -483,11 +483,10 @@ final class Guns implements Listener {
             b.world.spawnParticle(Particle.ELECTRIC_SPARK, l, 4, 0.05, 0.05, 0.05, 0.05);
             return;
         }
-        if (h.wheel() >= 0) {
+        if (h.wheel() >= 0 && plugin.police.tyreShot(b.shooter, h.car())) {
             h.car().burst(plugin, h.wheel());
-            plugin.police.tyreShot(b.shooter, h.car());
             b.shooter.sendActionBar(Component.text("Tyre hit", NamedTextColor.GOLD));
-        } else {
+        } else if (h.wheel() < 0) {
             b.world.spawnParticle(Particle.CRIT, l, 6, 0.05, 0.05, 0.05, 0.2);
             b.world.playSound(l, Sound.BLOCK_ANVIL_LAND, SoundCategory.NEUTRAL, 0.25f, 2f);
             plugin.police.carShot(b.shooter, h.car());
