@@ -32,7 +32,16 @@ traffic:
   # half the width of a junction (blocks from its middle point): cars wait outside it and only go in when the road
   # out has room for them, so nobody stops inside a junction
   junction-half: 7.5
-  # write a line to the server log for every NPC car taken away as stuck, saying why (for finding traffic problems)
+  # an NPC car that hasn't got 3 blocks further on in this long (seconds) is stuck; next to a player (24 blocks) it
+  # gets longer. A stuck car jumps to a
+  # quiet stretch of road unstick-min..unstick-max blocks away, out of players' sight and with few cars about, and
+  # drives on (if there is nowhere like that, or it got stuck three times in two minutes, it goes)
+  stuck-seconds: 20
+  stuck-seconds-near-player: 45
+  unstick-min: 30
+  unstick-max: 120
+  # write a line to the server log for every NPC car moved or taken away as stuck, saying why (for finding traffic
+  # problems)
   log-stuck: false
   # on average one emergency car (police, ambulance or fire, siren on) every this many seconds near players, one at a
   # time; other cars pull over and let it pass. 0 = none (admins can still call one: /traffic emergency)

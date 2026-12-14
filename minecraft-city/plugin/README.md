@@ -6,7 +6,7 @@ It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); se
 to players.
 
 ```bash
-JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.7.1.jar
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.7.2.jar
 ```
 
 ## Designs (admins)
@@ -207,6 +207,14 @@ kerb, and gives up if it hasn't reached you in 2 minutes.
 Furniture is an item display showing a `realmcity:<model>` item model. Sofas, armchairs, chairs, stools, the office
 chair, benches and the bus shelter have a click box per seat: right-click to sit, sneak to stand up.
 
+Every piece belongs to a building (its number is on it). Furniture whose building no longer exists, or that stands
+outside its building, is taken away when its chunk loads (1.7.2). A building taken down while its chunk wasn't
+loaded used to leave its furniture behind: the 1.4.0 rebuild left 746 pieces of the old city's furniture standing,
+104 of them in the new streets. Each piece taken away is written to `stray-furniture.jsonl` first (where it stood,
+its model and its building), and the server log says how many went. To get rid of a generated building by hand, stand
+in it and use `/design demolish` (blocks and furniture go) or `/design remove` (only the link to its design and its
+furniture go; the blocks stay). Knocking it down with WorldEdit leaves the building on record, and its furniture stays.
+
 ## Cars
 
 `/car give <player> [colour] [engine]` or `/car spawn [colour] [engine]` (admins); colours: black, blue, green, red,
@@ -285,8 +293,17 @@ coming in waits with its nose outside until nobody on the 24 blocks of ring befo
 coming. Ring road cars go faster (about 61 km/h), boulevards and avenues a little faster than streets.
 NPC cars get a mix of engines, mostly everyday ones. `/traffic` says why any car is stopped (a junction, the car in
 front, someone in the road, turning round, or what it is touching). Leave room to turn at a dead end (the full road width with no posts or kerbs), or better, join roads into
-loops; a car that wedges itself anyway is removed after 30 s once nobody is near, or after 90 s regardless. `/traffic` lists them and how many were taken away as stuck; `/traffic on|off`,
+loops. `/traffic` lists the cars, how many were moved or taken away as stuck; `/traffic on|off`,
 `/traffic max <n>`, `/traffic spawn [n]` (ignores the max), `/traffic clear`.
+
+**Stuck cars jump to a quiet road (1.7.2):** an NPC car that hasn't got 3 blocks further on in 20 s (45 s when a
+player is within 24 blocks; `traffic.stuck-seconds`, `traffic.stuck-seconds-near-player`), or has spent a minute on
+one stretch of road without reaching its end, or has sat in a junction for 10 s, jumps to a quiet stretch of road
+30 to 120 blocks away (`traffic.unstick-min`, `traffic.unstick-max`) and drives on from there. The spot is 32 blocks
+or more from every player, so nobody sees a car appear, but close enough to one that the car isn't tidied away, with
+no car within 14 blocks and as few as possible within 40. Before 1.7.2 a stuck car was taken away (after 30 s once
+nobody was near, or 90 s regardless). A car is still taken away if there is nowhere like that, or it got stuck three
+times in two minutes. Hired taxis are never moved.
 
 **Turning right and leaving roundabouts (1.7.1):** a car turning right, or leaving a roundabout, turns at the corner
 where its lane meets the lane of the road it turns into. Before, it drove to the end of its lane and then back to the
@@ -347,6 +364,18 @@ On a local Paper 1.21.11 server with a bot (mineflayer):
   - Stopped cars near the circle went from 22% to 12%, and cars touching each other from 3 to 0.
   - Round the plaza with 26 cars, stopped cars went from 21% to 3%, cars taken away as stuck from 3 to 0, and the
     distance off the lane line from 2.5 to 0.7 blocks.
+- **1.7.2, stuck cars and leftover furniture:** the live road map and a bot over Elm Circle.
+  - Two parked cars blocked the road south of the circle (41 blocks from the bot) with 20 NPC cars for 4 minutes: 8
+    cars stuck behind the block jumped 49 to 105 blocks, to spots with no other car within 40 blocks and at least 38
+    blocks from the bot, and all 8 drove on about 4 s later. No car stood still longer than 26 s; none was taken away.
+    (The first try, with stillness counted only while a car stood fully still, let a car creeping behind the block
+    wait 48 s; now 3 blocks of progress in 20 s is what counts.)
+  - Normal traffic, 26 cars for 5 minutes: stopped cars 12% (11% on 1.7.1), no jams, nothing taken away. One car was
+    moved: two cars at the junction north of the circle were each waiting for the other.
+  - The live world's furniture (a copy of its entity files, buildings and designs): 5,935 pieces and 2,417 seats, of
+    which 746 pieces and 195 seats belonged to the 60 buildings the 1.4.0 rebuild took down. Loading every chunk with
+    furniture took away exactly those 746 (and their seats); all 5,189 pieces and 2,222 seats of today's buildings
+    stayed.
 - **1.4 streets and buildings** (a copy of the live map, `/city rebuild confirm` then `/design generate 400`):
   - The rebuild laid the new streets, roundabouts, ring road and paving; `/design generate 400` filled all 306 lots in
     about 4 s (towers, hotels, flats, houses, villas, supermarkets, bars). The server stayed at 20 TPS.
