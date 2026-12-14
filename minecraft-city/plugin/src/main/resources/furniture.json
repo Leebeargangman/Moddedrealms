@@ -839,6 +839,7 @@
   "length": 48.0,
   "width": 19.0,
   "height": 19.0,
+  "kit_shift": 2.0,
   "colours": [
    "black",
    "blue",

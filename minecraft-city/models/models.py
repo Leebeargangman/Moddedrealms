@@ -176,6 +176,114 @@ for _c in ("blue", "red", "white", "black", "silver", "yellow", "green"):
     door("car_door_rl", _c, 9.0, False, False)
     door("car_door_rr", _c, 9.0, False, True)
 
+# ------------------------------------------------------------------------------------------------ police vehicles
+# The police van: the saloon's chassis, cab and doors (so the plugin drives it like any car, prisoners in the back
+# seats), with a tall box from the B pillar back. White for the police van, black for the armed response team.
+VAN_TOP = 27.0
+
+
+def van(colour):
+    m = model(f"car_van_{colour}", CAR_SCALE, about=f"Police van, {colour}: the saloon cab with a tall box behind")
+    paint = f"car_paint_{colour}"
+    mirror = [16, 0, 0, 16]
+    # the cab: bonnet, sills, floor, windscreen, A pillars come from the doors; roof over the front seats
+    m.box((-1.5, SILL, 19), (17.5, WAIST, 31), {"east": f"car_fender_{colour}", "west": f"car_fender_{colour}",
+                                                "south": f"car_front_{colour}", "up": paint, "down": "car_trim",
+                                                "north": "car_interior"}, uv={"west": mirror})
+    for x0, x1, face in ((16, 17.5, "east"), (-1.5, 0, "west")):  # lower rear sides with the wheel arches
+        m.box((x0, SILL, -15), (x1, WAIST, -2), {face: f"car_quarter_{colour}", "up": paint, "down": "car_trim",
+                                                 "north": paint, "south": paint,
+                                                 ("west" if face == "east" else "east"): "car_interior"},
+              uv={"west": mirror} if face == "west" else None)
+    for wx, _, wz in WHEELS:
+        x = 14.4 if wx > 8 else 1.5
+        m.box((x, SILL, wz - 4), (x + 0.1, WAIST - 1, wz + 4), {"east" if wx > 8 else "west": "car_trim"})
+    m.box((-1.5, SILL, -2), (17.5, FLOOR - 0.5, 19), {"*": "car_trim", "up": "car_interior"})
+    m.box((0, FLOOR - 0.5, -15), (16, FLOOR, 19), {"up": "car_carpet"})
+    m.box((0.5, WAIST, 19.5), (15.5, WAIST + 0.4, 30.5), {"up": paint, "south": paint, "east": paint, "west": paint})
+    m.box((-1.5, 8.6, 29.6), (17.5, 10.0, 31.0), paint, rot=tilt("x", 45, (8, 9.3, 30.3)))
+    zb, zt = WS
+    ln = math.hypot(zb - zt, ROOF_IN - WAIST)
+    m.box((-0.5, WAIST, zb - 0.3), (16.5, WAIST + ln, zb), {"south": "car_windscreen", "north": "car_glass_in"},
+          rot=tilt("x", -math.degrees(math.atan2(zb - zt, ROOF_IN - WAIST)), (8, WAIST, zb)))
+    m.box((-0.5, ROOF_IN, 7), (16.5, ROOF, WS[1] + 0.3), {"*": paint, "down": "car_headliner"})
+    for x0, x1 in ((15.4, 16.0), (0.0, 0.6)):  # B pillars
+        m.box((x0, WAIST, 6.6), (x1, ROOF_IN, 7.4), "car_trim")
+    # the box: sides from the waist up behind the rear doors, and over everything from the cab roof up
+    m.box((-1.5, WAIST, -15.5), (17.5, ROOF_IN, -2), {"east": f"van_lower_{colour}", "west": f"van_lower_{colour}",
+                                                     "north": f"van_back_{colour}", "up": paint, "south": paint,
+                                                     "down": "car_interior"}, uv={"north": [0, 0, 16, 8]})
+    m.box((0, SILL, -15.5), (16, WAIST, -15), {"north": f"car_rear_{colour}", "up": paint, "down": "car_trim",
+                                               "east": paint, "west": paint})
+    m.box((-1.5, ROOF_IN, -15.5), (17.5, VAN_TOP, 7), {"east": f"van_upper_{colour}", "west": f"van_upper_{colour}",
+                                                      "north": f"van_back_{colour}", "south": paint, "up": paint,
+                                                      "down": "car_headliner"}, uv={"north": [0, 8, 16, 16]})
+    # inside the box (faces turned in, so it looks closed from the back seats): walls, roof, the cage behind the cab
+    m.box((0, FLOOR, -15.4), (0.1, VAN_TOP - 0.1, 6.6), {"east": "car_interior"})
+    m.box((15.9, FLOOR, -15.4), (16, VAN_TOP - 0.1, 6.6), {"west": "car_interior"})
+    m.box((0, VAN_TOP - 0.2, -15.4), (16, VAN_TOP - 0.1, 6.6), {"down": "car_headliner"})
+    m.box((0, FLOOR, -15.4), (16, VAN_TOP - 0.1, -15.3), {"south": "car_interior"})
+    m.box((0.6, WAIST, 6.0), (15.4, ROOF_IN, 6.3), {"north": "van_cage", "south": "van_cage"})
+    # bumpers, lights, mirrors, dashboard, seats (the saloon's)
+    m.box((-1.3, 2.2, 31), (17.3, 5.6, 32), {"*": paint, "down": "car_trim", "south": f"car_front_{colour}"},
+          uv={"south": [0, 11, 16, 16]})
+    m.box((-1.3, 2.2, -16), (17.3, 5.6, -15.5), "car_trim")
+    m.box((0.2, 6.9, 31), (4.6, 8.7, 31.4), {"south": "car_headlight", "east": "car_chrome", "west": "car_chrome", "up": "car_chrome"}, emit=11)
+    m.box((11.4, 6.9, 31), (15.8, 8.7, 31.4), {"south": "car_headlight", "east": "car_chrome", "west": "car_chrome", "up": "car_chrome"}, emit=11)
+    m.box((-1.2, 6.7, -15.9), (2.0, 10.5, -15.5), {"north": "car_taillight", "east": "car_trim", "west": "car_trim"}, emit=9)
+    m.box((14.0, 6.7, -15.9), (17.2, 10.5, -15.5), {"north": "car_taillight", "east": "car_trim", "west": "car_trim"}, emit=9)
+    m.box((-2.6, 10.6, 17.2), (-0.5, 12.0, 18.6), paint)
+    m.box((16.5, 10.6, 17.2), (18.6, 12.0, 18.6), paint)
+    m.box((0, 7.6, 16.2), (16, 10.8, 19), {"*": "car_dash", "up": "car_dash_top"})
+    m.box((9.0, 10.8, 17.0), (15.0, 11.6, 18.4), {"*": "car_dash", "south": "car_dash", "north": "car_dials"}, emit=6)
+    m.box((6.6, 6.8, 16.0), (9.4, 10.2, 16.3), {"north": "car_radio"}, emit=5)
+    m.box((6.8, FLOOR, 7.0), (9.2, 6.6, 16.2), {"*": "car_dash", "up": "car_interior"})
+    for cx in (12.0, 4.0):
+        m.box((cx - 3.2, FLOOR, 7.4), (cx + 3.2, SEAT_TOP, 12.6), {"*": "car_seat", "up": "car_seat_top"})
+        m.box((cx - 3.2, SEAT_TOP, 7.0), (cx + 3.2, 15.2, 8.6), {"*": "car_seat", "south": "car_seat_top"},
+              rot=tilt("x", -6, (8, SEAT_TOP, 7.8)))
+    for x0, x1 in ((0.6, 15.4),):  # benches along the back for prisoners (or the team)
+        m.box((x0, FLOOR, -4.4), (x1, SEAT_TOP, 1.8), {"*": "car_seat", "up": "car_seat_top"})
+        m.box((x0, SEAT_TOP, -6.2), (x1, 14.6, -4.6), {"*": "car_seat", "south": "car_seat_top"})
+    light_bar(m, VAN_TOP, 5.0)  # on the box roof
+    return m
+
+
+def light_bar(m, y, z):
+    m.box((2.5, y, z - 1.2), (13.5, y + 0.5, z + 1.2), "car_trim")
+    m.box((8.2, y + 0.5, z - 1), (13.3, y + 1.6, z + 1), {"*": "light_blue", "down": "car_trim"}, emit=15)
+    m.box((2.7, y + 0.5, z - 1), (7.8, y + 1.6, z + 1), {"*": "light_red", "down": "car_trim"}, emit=15)
+    m.box((7.8, y + 0.5, z - 1), (8.2, y + 1.6, z + 1), "car_trim")
+
+
+def push_bar(m, dz):
+    """The bar on a police car's nose: what it pushes and PITs with (dz: the kit model sits this far forward)."""
+    for x in (3.0, 12.0):
+        m.box((x, 1.8, 31.6 - dz), (x + 1, 9.4, 33.0 - dz), "metal_black")
+    for y0, y1 in ((7.6, 8.6), (3.4, 4.4)):
+        m.box((2.2, y0, 32.8 - dz), (13.8, y1, 33.8 - dz), "metal_black")
+    m.box((2.2, 3.4, 32.8 - dz), (3.2, 8.6, 33.8 - dz), "metal_black")
+    m.box((12.8, 3.4, 32.8 - dz), (13.8, 8.6, 33.8 - dz), "metal_black")
+
+
+for _c in ("white", "black"):
+    van(_c)
+
+# a patrol car's extras, shown over the saloon body: the push bar and a light bar; the interceptor adds a spoiler.
+# The plugin places these KIT_SHIFT car units further forward than the body (the push bar is past the bumper, beyond
+# the -16..32 a model may use), so every z here is the car's z less KIT_SHIFT.
+KIT_SHIFT = 2.0
+CAR["kit_shift"] = KIT_SHIFT
+m = model("car_kit_police", CAR_SCALE, about="Police car extras: push bar and light bar (over the saloon body)")
+push_bar(m, KIT_SHIFT)
+light_bar(m, ROOF, 4.5 - KIT_SHIFT)
+m = model("car_kit_interceptor", CAR_SCALE, about="Interceptor extras: push bar, light bar, rear spoiler")
+push_bar(m, KIT_SHIFT)
+light_bar(m, ROOF, 4.5 - KIT_SHIFT)
+for x in (2.0, 13.0):  # spoiler over the boot lid (car z -14..-11.6)
+    m.box((x, WAIST + 0.4, -13.4 - KIT_SHIFT), (x + 1, 12.2, -12.4 - KIT_SHIFT), "metal_black")
+m.box((-0.5, 12.2, -14.0 - KIT_SHIFT), (16.5, 12.8, -11.6 - KIT_SHIFT), {"*": "metal_black", "up": "car_trim"})
+
 w = model("car_wheel", CAR_SCALE, base=8 - WHEEL_R, about="Saloon wheel: axle along x, centre at (8, 8, 8)")
 _a = WHEEL_R
 _t = _a * math.tan(math.radians(22.5))

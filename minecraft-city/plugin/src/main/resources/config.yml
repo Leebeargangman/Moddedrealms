@@ -106,12 +106,22 @@ hospital:
 # and prison with /city service jail|court|prison here (without them an arrest is a fine).
 police:
   enabled: true
-  # NPC police cars in a world at once, and at most this many on one wanted player
-  max-units: 6
-  max-units-per-player: 3
+  # NPC police vehicles in a world at once, and at most this many on one wanted player (one a star)
+  max-units: 10
+  max-units-per-player: 5
   # from 3 stars: a roadblock ahead every this many seconds, standing this long
-  roadblock-every: 45
+  roadblock-every: 35
   roadblock-seconds: 75
+  # from these wanted levels: fast interceptors join the chase and police shoot at the tyres from their cars; the
+  # armed response van (three officers with carbines and one to make the arrest) comes, and roadblocks get a spike strip
+  interceptor-from-level: 3
+  tyre-shots-from-level: 3
+  swat-from-level: 4
+  spikes-from-level: 4
+  # the armed response team's shots: this much damage (half hearts) a hit, and they hold fire on someone on foot
+  # once they are down to this much health (then the cuffs)
+  swat-damage: 3.0
+  swat-stop-health: 6
   # on average an NPC police chase (a stolen car, police behind it) near players every this many seconds; 0 = none
   ambient-chase-every: 300
   # top speed of a fleeing NPC car (blocks a tick; 0.95 is about 68 km/h)

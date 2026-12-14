@@ -56,7 +56,8 @@ final class Traffic {
         Car chaseCar;
         java.util.UUID chasePlayer;
         double[] chaseSpot; // after someone on foot: where they are
-        int rerouteAt;
+        int rerouteAt, uturnAt;
+        boolean targetOffRoad;
         int moves, lastMove; // jumps to a quiet road after getting stuck, and when the last one was
         double anchorX, anchorZ; // where the car was when it last got 3 blocks anywhere, and when (stuck check)
         int anchorTick;
@@ -431,12 +432,19 @@ final class Traffic {
     }
 
     Car spawnOn(World w, Roads.Graph g, Roads.Lane lane, double t, String colour, String engine, String service) {
+        return spawnOn(w, g, lane, t, colour, engine, service, null);
+    }
+
+    Car spawnOn(World w, Roads.Graph g, Roads.Lane lane, double t, String colour, String engine, String service, String kind) {
         double x = lane.ax + (lane.bx - lane.ax) * t, z = lane.az + (lane.bz - lane.az) * t;
         double y = Car.groundAt(w, x, z, lane.y(t) + 1);
         if (Math.abs(y - lane.y(t)) > 2) return null;
         Car c = plugin.cars.add(null, colour, new Location(w, x, y, z, (float) lane.yaw(), 0), true);
         c.locked = true;
         c.service = service;
+        c.kind = kind;
+        c.swat = "swat".equals(kind);
+        if (c.swat) c.kind = "van";
         c.siren = service != null;
         c.spawn(plugin);
         c.engineOn = true;
@@ -506,9 +514,20 @@ final class Traffic {
         if (g.out == null) g.rebuild();
         d.laneTicks++;
         double[] chaseAt = chaseTarget(d);
-        if (chaseAt != null && now >= d.rerouteAt) {
-            d.rerouteAt = now + 30;
-            routeToward(c, d, g, chaseAt[0], chaseAt[1], chaseAt[2]);
+        if (chaseAt != null && !d.turning) {
+            double cd = Math.hypot(chaseAt[0] - c.x, chaseAt[1] - c.z);
+            double[] cf = c.forward();
+            double behind = (chaseAt[0] - c.x) * cf[0] + (chaseAt[1] - c.z) * cf[1];
+            if (behind < -6 && cd < 70 && now >= d.uturnAt && uTurn(c, d, g)) {
+                // gone past them (or they came the other way): spin round here, not round the block
+                d.uturnAt = now + 100;
+                d.rerouteAt = now + 20;
+            } else if (now >= d.rerouteAt) {
+                d.rerouteAt = now + (cd < 80 ? 10 : 30);
+                // where they will be in a second or so, on the lane that runs the way they're heading
+                double ty = Math.toRadians(chaseAt[3]), lead = Math.min(25, chaseAt[2] * 25);
+                routeToward(c, d, g, chaseAt[0] - Math.sin(ty) * lead, chaseAt[1] + Math.cos(ty) * lead, chaseAt[3]);
+            }
         }
         if (d.reverseTicks > 0) { // backing up to get round something
             d.reverseTicks--;
@@ -579,27 +598,28 @@ final class Traffic {
         k.steer = Math.max(-1, Math.min(1, delta / c.maxSteer(cat)));
         if (along < 0) k.steer = Math.signum(-side + 0.001); // facing away: full lock round
 
-        // speed: the road's limit, less for bends, stops for what is ahead
+        // speed: the road's limit, less for bends, stops for what is ahead. A police car on a chase drives as fast as
+        // it can, still slowing for the bends (a little less than everyone else, with the handbrake for the sharp
+        // ones): flat out into a corner it would miss the turn and have to find another way round
         double want = d.lane.edge.speed > 0 ? d.lane.edge.speed : plugin.getConfig().getDouble("traffic.speed", 0.5);
+        if (chaseAt != null) want = chaseTop(c);
+        double tk = chaseAt != null ? ("van".equals(c.kind) ? 1.3 : 1.55) : 1;
         double toNode = Math.hypot(d.lane.to.x - c.x, d.lane.to.z - c.z);
+        double sharp = 0;
         if (d.next != null) {
             double turn = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, d.lane.dx * d.next.dx + d.lane.dz * d.next.dz))));
             if (toNode < 6 + v * 16) {
-                if (turn > 120) want = Math.min(want, 0.15);
-                else if (turn > 70) want = Math.min(want, 0.17);
-                else if (turn > 60) want = Math.min(want, 0.24);
-                else if (turn > 25) want = Math.min(want, 0.34);
+                want = Math.min(want, turnCap(turn) * tk);
+                sharp = turn;
             }
         }
         Ahead J = ahead(g, d, toNode, 60);
         if (J != null && J.in() != d.lane && J.dist() < 6 + v * 16) {
             double turn = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, J.in().dx * J.out().dx + J.in().dz * J.out().dz))));
-            if (turn > 120) want = Math.min(want, 0.15);
-            else if (turn > 70) want = Math.min(want, 0.17);
-            else if (turn > 60) want = Math.min(want, 0.24);
-            else if (turn > 25) want = Math.min(want, 0.34);
+            want = Math.min(want, turnCap(turn) * tk);
         }
-        if (Math.abs(alpha) > 0.6) want = Math.min(want, 0.2);
+        if (Math.abs(alpha) > 0.6) want = Math.min(want, 0.2 * tk);
+        if (chaseAt != null && sharp > 60 && v > 0.3 && Math.abs(alpha) > 0.35) k.handbrake = true;
         // junctions. Wait with the nose out of the junction and go in only when (1) no car already in it is on a
         // path that crosses or merges with ours (two cars going straight from opposite sides, or a right turn beside
         // oncoming traffic, can share it) and (2) the road out has room for the whole car, so nobody stops inside a
@@ -841,6 +861,15 @@ final class Traffic {
 
     // ---------------------------------------------------------------------------------------------- police
 
+    private static double turnCap(double turn) {
+        return turn > 120 ? 0.15 : turn > 70 ? 0.17 : turn > 60 ? 0.24 : turn > 25 ? 0.34 : 9;
+    }
+
+    /** How fast a police car on a chase goes on the straight: an interceptor faster than anything else in town. */
+    static double chaseTop(Car c) {
+        return "interceptor".equals(c.kind) ? 1.45 : "van".equals(c.kind) ? 1.0 : 1.15;
+    }
+
     /** Where a chasing police car is going: x, z and the target's speed, or null. */
     private double[] chaseTarget(Driver d) {
         if (d.chaseCar != null) {
@@ -885,6 +914,10 @@ final class Traffic {
     /** Plans the lanes from here to the lane nearest (x, z) (facing roughly `yaw`), unless already on it. */
     private void routeToward(Car c, Driver d, Roads.Graph g, double x, double z, double yaw) {
         Roads.Lane goal = laneNear(g, x, z, yaw, 40);
+        if (goal != null) { // someone well off the roads (a plaza, a park): driven at across the open ground when close
+            double t = Math.max(0, Math.min(1, goal.progress(x, z)));
+            d.targetOffRoad = Math.hypot(x - (goal.ax + goal.dx * goal.length * t), z - (goal.az + goal.dz * goal.length * t)) > 6;
+        } else d.targetOffRoad = true;
         if (goal == null || goal == d.lane) return;
         List<Roads.Lane> way = g.route(d.lane, goal);
         if (way == null) return;
@@ -893,6 +926,28 @@ final class Traffic {
         d.later.clear();
         d.next = d.route.isEmpty() ? choose(g, d.lane) : d.route.poll();
         plan(g, d);
+    }
+
+    /** A police car turns round where it is, onto the other side of a two-way road (a handbrake turn at speed, a
+     *  three-point turn if it has to). False on a one-way road or a roundabout. */
+    private boolean uTurn(Car c, Driver d, Roads.Graph g) {
+        if (d.lane.edge.oneway || d.lane.edge.ring > 0) return false;
+        Roads.Lane back = null;
+        for (Roads.Lane l : g.from(d.lane.to.id)) if (l.edge == d.lane.edge && l.to == d.lane.from) back = l;
+        if (back == null) return false;
+        release(c, d);
+        d.lane = back;
+        d.route = null;
+        d.stopLane = null;
+        d.later.clear();
+        d.next = choose(g, back);
+        plan(g, d);
+        d.passing = null;
+        d.shiftTarget = 0;
+        d.turning = true;
+        d.leg = 1;
+        d.legTicks = d.legs = d.stuckTicks = 0;
+        return true;
     }
 
     /** The lane nearest a point, preferring ones that run the way `yaw` faces. */
@@ -912,32 +967,64 @@ final class Traffic {
         return best;
     }
 
-    /** Close pursuit: steer straight for the target (a car's back corner, a person's side) and match its speed. */
+    /**
+     * Close pursuit. Someone on foot, or a car that has stopped: pull up beside them. A car on the move gets a PIT:
+     * come up beside it with our front bumper level with its back wheel, match its speed, then turn in on its back
+     * corner, which pushes its tail out and spins it (Car.impact, Police.collision). Someone who has left the roads
+     * (a plaza, a park) is driven at straight across the open ground.
+     */
     private double pursue(Car c, Driver d, Car.Controls k, double want, double[] at, Catalog cat, double wheelbase, double[] f, double[] l) {
         double tx = at[0], tz = at[1], dist = Math.hypot(tx - c.x, tz - c.z);
         boolean onFoot = d.chaseCar == null && (d.chaseSpot != null || !(d.chasePlayer != null && plugin.getServer().getPlayer(d.chasePlayer) != null
                 && plugin.getServer().getPlayer(d.chasePlayer).getVehicle() != null));
         c.pursuit = true;
-        if (dist > 28) return Math.min(Math.max(want, 0.9), 1.15);
+        if (d.targetOffRoad && !onFoot && at[2] >= 0.05 && dist < 45 && dist > 7) { // a car across the open ground: straight at it
+            steerAt(c, k, tx, tz, cat, wheelbase, f, l);
+            return Math.min(chaseTop(c) * 0.6, Math.max(0.2, dist * 0.03));
+        }
+        if (dist > 26) return want; // on the roads, as fast as the bends allow
         double ahead = (tx - c.x) * f[0] + (tz - c.z) * f[1];
-        if (ahead < -2) return Math.min(want, 0.5); // gone past: the route turns us round
+        if (ahead < -2) return Math.min(want, 0.5); // gone past: turning round
         if (onFoot || at[2] < 0.05) { // pull up beside them
             return Math.max(0, Math.min(want, (dist - 6) * 0.06));
         }
-        // aim at the target's back corner on our side
         double tyaw = Math.toRadians(at[3]);
         double[] tf = {-Math.sin(tyaw), Math.cos(tyaw)}, tl = {Math.cos(tyaw), Math.sin(tyaw)};
-        double side = (c.x - tx) * tl[0] + (c.z - tz) * tl[1] >= 0 ? 1 : -1;
+        double rx = c.x - tx, rz = c.z - tz;
+        double rel = rx * tf[0] + rz * tf[1], lat = rx * tl[0] + rz * tl[1];
+        double side = lat >= 0 ? 1 : -1;
         double hl = c.halfLength(cat), hw = c.halfWidth(cat);
-        double ax = tx - tf[0] * hl * 0.9 + tl[0] * side * hw * 0.8, az = tz - tf[1] * hl * 0.9 + tl[1] * side * hw * 0.8;
-        if (dist < 14) {
-            double rx = ax - c.x, rz = az - c.z;
-            double along = rx * f[0] + rz * f[1], sd = rx * l[0] + rz * l[1];
-            double alpha = Math.atan2(-sd, Math.max(0.1, along));
-            double delta = Math.toDegrees(Math.atan(2 * wheelbase * Math.sin(alpha) / Math.max(2, Math.hypot(rx, rz))));
-            k.steer = Math.max(-1, Math.min(1, delta / c.maxSteer(cat)));
+        // where our middle should be: nose level with their back wheel, a little out from their side
+        double wantRel = -hl * 0.55 - hl, wantLat = side * (hw * 2 + 0.5);
+        double eRel = wantRel - rel, eLat = wantLat - lat;
+        boolean sameWay = f[0] * tf[0] + f[1] * tf[1] > 0.7;
+        double ax, az, sp;
+        if (sameWay && Math.abs(eRel) < 1.4 && Math.abs(eLat) < 1.6 && at[2] > 0.2) {
+            // level with them: turn in hard on their back corner
+            ax = tx - tf[0] * hl * 0.5 - tl[0] * side * hw * 2;
+            az = tz - tf[1] * hl * 0.5 - tl[1] * side * hw * 2;
+            sp = at[2] + 0.1;
+            d.why = "PIT: turning in";
+        } else {
+            // lining up: aim a little ahead of the spot beside them, speed up or ease off to get level
+            double look = 5 + at[2] * 6;
+            ax = tx + tf[0] * (wantRel + look) + tl[0] * wantLat;
+            az = tz + tf[1] * (wantRel + look) + tl[1] * wantLat;
+            sp = at[2] + Math.max(-0.15, Math.min(0.3, -eRel * 0.06 + (dist > 10 ? 0.1 : 0)));
+            d.why = "PIT: lining up";
         }
-        return Math.min(1.2, at[2] + (dist > 8 ? 0.25 : 0.12));
+        if (dist < 20) steerAt(c, k, ax, az, cat, wheelbase, f, l);
+        return Math.max(0, Math.min(chaseTop(c) + 0.1, sp));
+    }
+
+    /** Pure pursuit straight at a point. */
+    private void steerAt(Car c, Car.Controls k, double ax, double az, Catalog cat, double wheelbase, double[] f, double[] l) {
+        double rx = ax - c.x, rz = az - c.z;
+        double along = rx * f[0] + rz * f[1], sd = rx * l[0] + rz * l[1];
+        double alpha = Math.atan2(-sd, Math.max(0.1, along));
+        double delta = Math.toDegrees(Math.atan(2 * wheelbase * Math.sin(alpha) / Math.max(2, Math.hypot(rx, rz))));
+        k.steer = Math.max(-1, Math.min(1, delta / c.maxSteer(cat)));
+        if (along < 0) k.steer = Math.signum(-sd + 0.001);
     }
 
     /** Police business that stays where it is (a roadblock, a parked police car, a car on the run): never moved or
@@ -975,15 +1062,35 @@ final class Traffic {
 
     /** A police car on a road `min` to `max` blocks from a spot, siren on. */
     Car spawnPolice(World w, Roads.Graph g, Location near, double min, double max) {
-        return spawnAt(w, g, near, min, max, "black", "v8", "police");
+        return spawnPolice(w, g, near, min, max, null, null, 0);
+    }
+
+    /** A police vehicle of a kind: null (a black patrol car), "interceptor" (blue, fast), "van" (white), "swat" (the
+     *  black armed response van). */
+    Car spawnPolice(World w, Roads.Graph g, Location near, double min, double max, String kind, Location avoid, double avoidR) {
+        String colour = kind == null ? "black" : switch (kind) {
+            case "interceptor" -> "blue";
+            case "van" -> "white";
+            case "swat" -> "black";
+            default -> "black";
+        };
+        return spawnAt(w, g, near, min, max, colour, "v8", "police", kind, avoid, avoidR);
     }
 
     /** An NPC car of a colour (random if null) on a road `min` to `max` blocks from a spot; kept until let go. */
     Car spawnAt(World w, Roads.Graph g, Location near, double min, double max, String colour, String engine, String service) {
+        return spawnAt(w, g, near, min, max, colour, engine, service, null, null, 0);
+    }
+
+    /** ...of a kind (police: Car.kind), never within `avoidR` of `avoid` (so it doesn't appear in front of someone). */
+    Car spawnAt(World w, Roads.Graph g, Location near, double min, double max, String colour, String engine, String service, String kind,
+                Location avoid, double avoidR) {
         List<Roads.Lane> lanes = new ArrayList<>();
         for (Roads.Lane lane : g.lanes()) {
             if (lane.length < 8 || lane.edge.ring > 0) continue; // hand-built roads come in short pieces
-            double dd = Math.hypot(near.getX() - (lane.ax + lane.bx) / 2, near.getZ() - (lane.az + lane.bz) / 2);
+            double mx = (lane.ax + lane.bx) / 2, mz = (lane.az + lane.bz) / 2;
+            double dd = Math.hypot(near.getX() - mx, near.getZ() - mz);
+            if (avoid != null && Math.hypot(avoid.getX() - mx, avoid.getZ() - mz) < avoidR) continue;
             if (dd >= min && dd <= max) lanes.add(lane);
         }
         for (int attempt = 0; attempt < 30 && !lanes.isEmpty(); attempt++) {
@@ -992,7 +1099,7 @@ final class Traffic {
             if (!w.isChunkLoaded((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)) continue;
             if (plugin.cars.nearest(new Location(w, x, lane.y(0.5), z), 8) != null) continue;
             String col = colour != null ? colour : plugin.catalog.colours.get(random.nextInt(plugin.catalog.colours.size()));
-            Car c = spawnOn(w, g, lane, 0.5, col, engine, service);
+            Car c = spawnOn(w, g, lane, 0.5, col, engine, service, kind);
             if (c != null) {
                 drivers.get(c.id).keep = true;
                 return c;
@@ -1033,6 +1140,14 @@ final class Traffic {
             if (e instanceof LivingEntity && !(e instanceof Mannequin) && !(e instanceof org.bukkit.entity.ArmorStand) && e.getVehicle() == null
                     && !(e instanceof Player pl && pl.getGameMode() == org.bukkit.GameMode.SPECTATOR)) someone = true;
         double v = Math.abs(c.speed);
+        if (d.legs == 0 && d.leg > 0 && c.speed > 0.3 && (d.chaseCar != null || d.chasePlayer != null || d.chaseSpot != null)) {
+            // a police car at speed: a handbrake turn, the tail swinging round
+            d.why = "handbrake turn";
+            k.steer = -1;
+            k.handbrake = true;
+            k.brake = 0.3;
+            return;
+        }
         d.why = "turning round (" + (d.legs + 1) + (d.leg > 0 ? ", forward)" : ", back)");
         d.legTicks++;
         if (d.legTicks > 8 && v < 0.01) d.stuckTicks++;

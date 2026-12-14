@@ -90,6 +90,7 @@ final class Catalog {
     final List<double[]> wheels = new ArrayList<>(), seats = new ArrayList<>();
     final List<Door> doors = new ArrayList<>();
     double[] steering, exhaust;
+    double kitShift = 2; // a police car's extras (push bar, light bar) sit this many car units forward of the body
     final List<String> colours = new ArrayList<>();
 
     Catalog(CityPlugin plugin) {
@@ -115,6 +116,7 @@ final class Catalog {
             steering = nums(st.getAsJsonArray("centre"));
             steeringTilt = st.get("tilt").getAsDouble();
             exhaust = nums(car.getAsJsonArray("exhaust"));
+            if (car.has("kit_shift")) kitShift = car.get("kit_shift").getAsDouble();
             for (JsonElement e : car.getAsJsonArray("colours")) colours.add(e.getAsString());
             for (Map.Entry<String, JsonElement> e : car.getAsJsonObject("engines").entrySet())
                 engines.put(e.getKey(), new Engine(e.getKey(), e.getValue().getAsJsonObject()));

@@ -65,11 +65,14 @@ import org.bukkit.profile.PlayerTextures;
  * police become wanted (level 1 to 5, a red bar at the top). Some offences are serious. The police lose interest if
  * they don't see you for a while.
  *
- * NPC police: for each wanted player, police cars (up to one per level, three at most) drive to them with the siren
- * on. A car being chased gets a PIT: a police car that hits its back corner spins it round and stalls it. From level
- * 3, police set up roadblocks ahead. When the player stops or is on foot, an officer gets out (in a rush: the door
- * stays open), runs over, tases them if they're close and moving, and cuffs them. Cuffed, they sit in the back of
- * the police car (the doors are locked) and are taken in.
+ * NPC police: for each wanted player, police vehicles (one per level, five at most; sent ahead of someone driving
+ * away) come with the siren on: patrol cars, from level 3 fast interceptors, from level 4 the armed response van. A
+ * car being chased gets a PIT (a police car lines up beside its back wheel and turns in; Car.impact does the rest:
+ * the tail swings out and it spins), and from level 3 its tyres are shot at from the police cars and roadblocks go up
+ * ahead (with a spike strip from level 4). When the player stops or is on foot, an officer gets out (in a rush: the
+ * door stays open), runs over, tases them if they're close and moving, and cuffs them; the armed team covers them
+ * with carbines (tyres if in a car; on foot, until they're down to a few hearts). Cuffed, they sit in the back of the
+ * police car (the doors are locked) and are taken in.
  *
  * Player police (the police job, car licence): a police car, a pistol, a carbine, a taser and handcuffs. Calls:
  * shoplifters who run, stolen cars that flee (shoot the tyres, PIT them, NPC backup sets a roadblock ahead), and
@@ -139,6 +142,10 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         int stateAt, taseAt;
         UUID prisoner;
         Suspect prisonerSuspect;
+        String kind;    // null (a patrol car), "interceptor" or "swat" (the armed response van)
+        final List<Mannequin> squad = new ArrayList<>(); // the armed response team, out of the back of the van
+        final List<double[]> squadAt = new ArrayList<>(); // where each of them stands (x, y, z, next shot)
+        int tyreAt;     // when the officer may next shoot at the car they chase
     }
 
     static final int CHASE = 0, OUT = 1, BACK = 2, TAKE = 3, LEAVE = 4;
@@ -156,6 +163,11 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         final List<Car> cars = new ArrayList<>();
         final List<Mannequin> men = new ArrayList<>();
         int until;
+        // a spike strip across the road before it (from wanted level 4): where, which way the road runs, and how far
+        // along it each car near it was last tick (a car that crosses it loses its tyres)
+        double sx, sz, sdx, sdz;
+        org.bukkit.entity.BlockDisplay strip;
+        final Map<String, Double> crossing = new HashMap<>();
     }
 
     private final CityPlugin plugin;
@@ -174,6 +186,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     private final Map<UUID, UUID> escorting = new HashMap<>(); // officer -> cuffed player walking behind
     private final Map<UUID, Integer> knocked = new HashMap<>();
     private final Set<UUID> arrestOnRespawn = new java.util.HashSet<>();
+    private final Map<UUID, Integer> shotByPolice = new HashMap<>(); // when the armed police last hit someone
     private int ambientAt;
     private boolean dirty;
     final NamespacedKey kCuffs;
@@ -361,6 +374,11 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                     plugin.jobs.paid(killer, plugin.jobs.of(killer), pay, victim.getName() + " was taken down and will be booked.", "no arrest bonus");
                 }
             } else offence(killer, "knocking someone out", 2, true);
+        }
+        Integer shot = shotByPolice.remove(victim.getUniqueId());
+        if (killer == null && shot != null && plugin.ticks() - shot < 200 && level(victim) > 0) {
+            arrestOnRespawn.add(victim.getUniqueId()); // brought down by armed police: booked when they come round
+            plugin.getLogger().info("Brought down by armed police: " + victim.getName());
         }
         Held h = held.get(victim.getUniqueId());
         if (h != null && (h.stage.equals("cuffed") || h.stage.equals("car"))) h.stage = "book";
@@ -727,7 +745,11 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         if (!enabled()) return;
         // walking: suspects, officers, prisoners behind their officer
         for (Suspect s : new ArrayList<>(suspects)) moveSuspect(s, now);
-        for (Unit u : new ArrayList<>(units)) moveOfficer(u, now);
+        for (Unit u : new ArrayList<>(units)) {
+            moveOfficer(u, now);
+            if (!u.squad.isEmpty()) moveSquad(u, now);
+        }
+        for (Roadblock r : roadblocks) if (r.strip != null) spikes(r);
         for (var e : new ArrayList<>(escorting.entrySet())) {
             Player o = plugin.getServer().getPlayer(e.getKey()), v = plugin.getServer().getPlayer(e.getValue());
             if (o == null || v == null) continue;
@@ -788,7 +810,10 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     private boolean policeNear(Location l, double r) {
         for (Car c : plugin.cars.cars.values())
             if ("police".equals(c.service) && c.spawned() && c.world.equals(l.getWorld().getName()) && Math.hypot(c.x - l.getX(), c.z - l.getZ()) < r) return true;
-        for (Unit u : units) if (u.officer != null && u.state == OUT && Math.hypot(u.ox - l.getX(), u.oz - l.getZ()) < r) return true;
+        for (Unit u : units) {
+            if (u.officer != null && u.state == OUT && Math.hypot(u.ox - l.getX(), u.oz - l.getZ()) < r) return true;
+            for (double[] a : u.squadAt) if (Math.hypot(a[0] - l.getX(), a[2] - l.getZ()) < r) return true;
+        }
         for (Jobs.Shift s : plugin.jobs.shifts.values()) if (s.kind == Jobs.Kind.POLICE) {
             Player o = plugin.getServer().getPlayer(s.player);
             if (o != null && o.getWorld() == l.getWorld() && o.getLocation().distance(l) < r) return true;
@@ -805,10 +830,10 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             w.bar = null;
             return;
         }
-        boolean seen = policeNear(p.getLocation(), 50);
+        boolean seen = policeNear(p.getLocation(), 70);
         if (seen) w.seenAt = now;
-        // lost them: the level drops a step at a time
-        if (now - w.seenAt > (25 + 10 * w.level) * 20) {
+        // lost them: the level drops a step at a time (the police look harder for someone wanted more)
+        if (now - w.seenAt > (40 + 15 * w.level) * 20) {
             w.level--;
             w.seenAt = now;
             dirty = true;
@@ -830,23 +855,38 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 offence(p, "evading the police", 1, w.level >= 2);
             }
         } else w.evadeTicks = Math.max(0, w.evadeTicks - 5);
-        // NPC police respond: a car per level, three at most
-        int want = Math.min(Math.min(3, w.level), cfg("max-units-per-player", 3));
+        // NPC police respond: a car per level (five at most), interceptors from level 3, the armed response van
+        // from level 4. Someone driving away gets cars sent to the roads ahead of them, not only behind.
+        int want = Math.min(w.level, cfg("max-units-per-player", 5));
         int have = 0;
-        for (Unit u : units) if (p.getUniqueId().equals(u.targetPlayer) && u.state != LEAVE) have++;
-        if (have < want && now >= w.responseAt && units.size() < cfg("max-units", 6) && !calledByPlayerPolice(p)) {
-            w.responseAt = now + 200;
-            Unit u = dispatch(p.getLocation(), 45, 95);
+        boolean swat = false;
+        for (Unit u : units) if (p.getUniqueId().equals(u.targetPlayer) && u.state != LEAVE) {
+            have++;
+            swat |= "swat".equals(u.kind);
+        }
+        if (have < want && now >= w.responseAt && units.size() < cfg("max-units", 10) && !calledByPlayerPolice(p)) {
+            w.responseAt = now + (w.level >= 3 ? 100 : 200);
+            String kind = null;
+            if (w.level >= cfg("swat-from-level", 4) && !swat) kind = "swat";
+            else if (w.level >= cfg("interceptor-from-level", 3) && (w.level >= 5 || random.nextBoolean())) kind = "interceptor";
+            Location near = p.getLocation();
+            if (car != null && Math.abs(car.speed) > 0.3) {
+                double[] f = car.forward();
+                near = near.clone().add(f[0] * 45, 0, f[1] * 45);
+            }
+            Unit u = dispatch(near, 20, 80, kind, p.getLocation(), 32);
+            if (u == null && near != p.getLocation()) u = dispatch(p.getLocation(), 40, 95, kind, p.getLocation(), 32);
             if (u != null) {
                 u.targetPlayer = p.getUniqueId();
                 plugin.traffic.driver(u.car).chasePlayer = p.getUniqueId();
                 if (have == 0) p.sendActionBar(Component.text("Sirens: the police are coming for you", NamedTextColor.RED));
+                else if ("swat".equals(kind)) p.sendActionBar(Component.text("Armed police are on their way", NamedTextColor.DARK_RED));
             }
         }
-        // roadblocks ahead from level 3, when they're driving
+        // roadblocks ahead from level 3, when they're driving (with a spike strip from level 4)
         if (w.level >= 3 && car != null && Math.abs(car.speed) > 0.3 && now >= w.roadblockAt && have > 0) {
-            w.roadblockAt = now + cfg("roadblock-every", 45) * 20;
-            roadblockAhead(car, null);
+            w.roadblockAt = now + cfg("roadblock-every", 35) * 20;
+            roadblockAhead(car, null, w.level >= cfg("spikes-from-level", 4));
         }
         // the bar
         StringBuilder stars = new StringBuilder();
@@ -874,20 +914,40 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
 
     /** A police car (and its officer) on a road `min` to `max` blocks from a spot, siren on. */
     private Unit dispatch(Location near, double min, double max) {
+        return dispatch(near, min, max, null, null, 0);
+    }
+
+    /** A police vehicle of a kind (null: a patrol car, "interceptor", "swat": the armed response van), not within
+     *  `avoidR` of `avoid` (where the player is: it shouldn't appear in front of them). */
+    private Unit dispatch(Location near, double min, double max, String kind, Location avoid, double avoidR) {
         World w = near.getWorld();
         Roads.Graph g = plugin.roads.graphIfAny(w);
         if (g == null) return null;
-        Car c = plugin.traffic.spawnPolice(w, g, near, min, max);
+        Car c = plugin.traffic.spawnPolice(w, g, near, min, max, kind, avoid, avoidR);
         if (c == null) return null;
         Unit u = new Unit();
         u.car = c;
         u.officer = (Mannequin) c.npcDriver;
         uniform(u.officer);
+        u.kind = kind;
+        if ("swat".equals(kind)) armour(u.officer);
         u.state = CHASE;
         u.stateAt = plugin.ticks();
         c.siren = true;
         units.add(u);
+        if (kind != null) plugin.getLogger().info("Police " + kind + " " + c.id + " sent near " + (int) near.getX() + " " + (int) near.getZ());
         return u;
+    }
+
+    /** The armed response team's kit: black body armour and helmet, a carbine. */
+    void armour(LivingEntity m) {
+        if (m == null || m.getEquipment() == null) return;
+        m.getEquipment().setHelmet(new ItemStack(Material.NETHERITE_HELMET));
+        m.getEquipment().setChestplate(leather(Material.LEATHER_CHESTPLATE, Color.fromRGB(18, 18, 22)));
+        m.getEquipment().setLeggings(leather(Material.LEATHER_LEGGINGS, Color.fromRGB(18, 18, 22)));
+        m.getEquipment().setBoots(leather(Material.LEATHER_BOOTS, Color.fromRGB(10, 10, 10)));
+        m.getEquipment().setItemInMainHand(plugin.guns.item("carbine"));
+        if (m instanceof Mannequin mm) mm.setDescription(Component.text("Armed police", NamedTextColor.DARK_RED));
     }
 
     void uniform(LivingEntity m) {
@@ -918,6 +978,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         Traffic.Driver d = plugin.traffic.driver(c);
         if (d == null || !c.spawned()) {
             if (u.officer != null && u.officer.isValid() && u.officer.getVehicle() == null) u.officer.remove();
+            clearSquad(u);
             if (u.prisoner != null) {
                 Player p = plugin.getServer().getPlayer(u.prisoner);
                 Held h = held.get(u.prisoner);
@@ -971,6 +1032,21 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                     plugin.traffic.chaseSpot(c, tx, tz);
                 }
                 double dist = Math.hypot(tx - c.x, tz - c.z);
+                // shots at the tyres of the car they chase, out of the window: from wanted level 3, an NPC car thief
+                // too, the armed response team always
+                Car quarryCar = p != null ? plugin.jobs.riding(p) : s != null && s.state == DRIVING ? s.car : null;
+                if (quarryCar != null && now >= u.tyreAt && dist < 30 && Math.abs(quarryCar.speed) > 0.1
+                        && (p == null || level(p) >= cfg("tyre-shots-from-level", 3) || "swat".equals(u.kind))) {
+                    u.tyreAt = now + 30 + random.nextInt(30);
+                    shootTyres(u, quarryCar, p, dist);
+                }
+                // the armed response van stops short of them and the team piles out of the back
+                if ("swat".equals(u.kind) && p != null && c.spawned() && dist < 30
+                        && (stopped || quarryCar != null && Math.abs(quarryCar.speed) < 0.3)) {
+                    d.parked = true;
+                    if (Math.abs(c.speed) < 0.2) deploy(u, now);
+                    break;
+                }
                 if (stopped && c.spawned()) {
                     // as close as the roads go (someone in a plaza or a park): pull up and go on foot
                     Roads.Graph g = plugin.roads.graphIfAny(c.bukkitWorld(plugin));
@@ -1110,7 +1186,8 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             stun(t, 70);
         }
         if (dist < 1.8) {
-            if (t != null && (isStunned(t) || moved.getOrDefault(t.getUniqueId(), 0.0) < 0.06 || t.isSneaking())) {
+            if (t != null && (isStunned(t) || moved.getOrDefault(t.getUniqueId(), 0.0) < 0.06 || t.isSneaking()
+                    || !u.squad.isEmpty() && t.getHealth() <= cfgD("swat-stop-health", 6))) {
                 arrestByUnit(u, t, now);
                 return;
             }
@@ -1171,6 +1248,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             return;
         }
         m.getPersistentDataContainer().set(plugin.kKind, PersistentDataType.STRING, "driver");
+        clearSquad(u); // the team climbs in the back
         if (c.rider(0) == null) c.seat(plugin, 0).addPassenger(m);
         c.npcDriver = m;
         int door = plugin.cars.doorOf(0);
@@ -1210,10 +1288,151 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
 
     private void dropUnit(Unit u) {
         units.remove(u);
+        clearSquad(u);
         if (u.car != null) {
             Traffic.Driver d = plugin.traffic.driver(u.car);
             if (d != null) d.keep = false;
         }
+    }
+
+    // ---------------------------------------------------------------------------------------------- armed police
+
+    /** A shot out of a police car's window at the tyres of the car it chases (if it can see them). */
+    private void shootTyres(Unit u, Car target, Player p, double dist) {
+        Car c = u.car;
+        World w = c.bukkitWorld(plugin);
+        if (w == null || !target.spawned()) return;
+        Catalog cat = plugin.catalog;
+        java.util.List<Integer> whole = new ArrayList<>();
+        for (int i = 0; i < cat.wheels.size(); i++) if (target.flat == null || !target.flat[i]) whole.add(i);
+        if (whole.isEmpty()) return;
+        int wheel = whole.get(random.nextInt(whole.size()));
+        double[] from = c.at(cat, 12, 13, 12), wc = cat.wheels.get(wheel), to = target.at(cat, wc[0], wc[1], wc[2]);
+        if (!clearShot(w, from, to)) return;
+        boolean swat = "swat".equals(u.kind);
+        w.playSound(new Location(w, from[0], from[1], from[2]), swat ? "realmcity:gun.carbine" : "realmcity:gun.pistol", SoundCategory.PLAYERS, 1.8f, 1f);
+        tracer(w, from, to);
+        if (random.nextDouble() < (swat ? 0.45 : 0.32) - dist * 0.005) {
+            target.burst(plugin, wheel);
+            if (p != null && target.flats() == 1) p.sendActionBar(Component.text("The police shot out a tyre!", NamedTextColor.RED));
+        }
+    }
+
+    private boolean clearShot(World w, double[] from, double[] to) {
+        org.bukkit.util.Vector dir = new org.bukkit.util.Vector(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+        double len = dir.length();
+        if (len < 0.5) return true;
+        return w.rayTraceBlocks(new Location(w, from[0], from[1], from[2]), dir.normalize(), len - 0.3, org.bukkit.FluidCollisionMode.NEVER, true) == null;
+    }
+
+    private void tracer(World w, double[] from, double[] to) {
+        double len = Math.sqrt(Math.pow(to[0] - from[0], 2) + Math.pow(to[1] - from[1], 2) + Math.pow(to[2] - from[2], 2));
+        for (double t = 0.8; t < len; t += 0.7) {
+            double k = t / len;
+            w.spawnParticle(Particle.CRIT, from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, from[2] + (to[2] - from[2]) * k, 1, 0, 0, 0, 0);
+        }
+    }
+
+    /** The armed response team gets out: the driver goes for the arrest, three more come out of the back with
+     *  carbines and cover them. */
+    private void deploy(Unit u, int now) {
+        Car c = u.car;
+        getOut(u, now);
+        if (u.state != OUT) return;
+        World w = c.bukkitWorld(plugin);
+        if (u.squad.isEmpty()) for (int i = 0; i < 3; i++) {
+            double[] at = c.at(plugin.catalog, 8 + (i - 1) * 8, 0, -22);
+            double gy = Car.groundAt(w, at[0], at[2], c.y + 1);
+            Mannequin m = person(w, new Location(w, at[0], gy, at[2], c.yaw + 180, 0), OFFICER);
+            armour(m);
+            u.squad.add(m);
+            u.squadAt.add(new double[]{at[0], gy, at[2], now + 10 + random.nextInt(20)});
+        }
+        int door = plugin.cars.doorOf(1);
+        c.swing(plugin, door, true);
+        c.doorCloseAt[door] = 0;
+        Player t = targetPlayer(u);
+        if (t != null) t.sendMessage(Component.text("Armed police: ", NamedTextColor.DARK_RED).append(Component.text("Armed police! Get on the ground!", NamedTextColor.WHITE)));
+        plugin.getLogger().info("Armed police out of van " + c.id);
+    }
+
+    /** Every tick: the armed team spreads out round the person they're after, keeps about 7 blocks off and fires
+     *  (at the tyres if they're in a car; at them, until they're down to swat-stop-health, if they're on foot); once
+     *  the arrest is made or the chase moves on they climb back into the van. */
+    private void moveSquad(Unit u, int now) {
+        Player t = targetPlayer(u);
+        World w = u.car.bukkitWorld(plugin);
+        boolean done = u.state != OUT || t == null || t.getWorld() != w || isHeld(t) || level(t) <= 0;
+        for (int i = u.squad.size() - 1; i >= 0; i--) {
+            Mannequin m = u.squad.get(i);
+            double[] at = u.squadAt.get(i);
+            if (!m.isValid()) {
+                u.squad.remove(i);
+                u.squadAt.remove(i);
+                continue;
+            }
+            if (done) {
+                double[] door = u.car.at(plugin.catalog, 8, 0, -22);
+                if (Math.hypot(door[0] - at[0], door[2] - at[2]) < 1.5) {
+                    m.remove();
+                    u.squad.remove(i);
+                    u.squadAt.remove(i);
+                } else step(m, at, door[0] - at[0], door[2] - at[2], 0.24, true);
+                continue;
+            }
+            // each takes their own angle round them, so they come from different sides
+            double ang = Math.toRadians(t.getYaw() + 90 + i * 120);
+            double gx = t.getX() + Math.cos(ang) * 7, gz = t.getZ() + Math.sin(ang) * 7;
+            double dist = Math.hypot(t.getX() - at[0], t.getZ() - at[2]);
+            if (Math.hypot(gx - at[0], gz - at[2]) > 1.5) step(m, at, gx - at[0], gz - at[2], dist > 14 ? 0.27 : 0.17, true);
+            else face(m, at, t);
+            if (now >= at[3] && dist < 26) {
+                at[3] = now + 12 + random.nextInt(14);
+                squadFire(m, at, t, dist, now);
+            }
+        }
+    }
+
+    private void face(Mannequin m, double[] at, Player t) {
+        float yaw = (float) Math.toDegrees(Math.atan2(-(t.getX() - at[0]), t.getZ() - at[2]));
+        m.teleport(new Location(m.getWorld(), at[0], at[1], at[2], yaw, 0));
+        m.setBodyYaw(yaw);
+    }
+
+    private void squadFire(Mannequin m, double[] at, Player t, double dist, int now) {
+        World w = m.getWorld();
+        Car in = plugin.jobs.riding(t);
+        double[] from = {at[0], at[1] + 1.45, at[2]};
+        double[] to = in != null ? in.at(plugin.catalog, 8, 6, 8) : new double[]{t.getX(), t.getY() + 1.1, t.getZ()};
+        if (!clearShot(w, from, to)) return;
+        face(m, at, t);
+        w.playSound(new Location(w, from[0], from[1], from[2]), "realmcity:gun.carbine", SoundCategory.PLAYERS, 1.8f, 0.95f + random.nextFloat() * 0.1f);
+        tracer(w, from, to);
+        if (in != null) { // at the car: the tyres, now and then the driver
+            if (random.nextDouble() < 0.35) {
+                int wheel = random.nextInt(plugin.catalog.wheels.size());
+                in.burst(plugin, wheel);
+            }
+            if (random.nextDouble() < 0.1) hurt(t, m, now);
+            return;
+        }
+        if (t.getHealth() <= cfgD("swat-stop-health", 6)) return; // down: hold fire, the cuffs are coming
+        double chance = 0.5 - dist * 0.018 - (moved.getOrDefault(t.getUniqueId(), 0.0) > 0.15 ? 0.15 : 0);
+        if (random.nextDouble() < chance) hurt(t, m, now);
+    }
+
+    private void hurt(Player t, Mannequin by, int now) {
+        shotByPolice.put(t.getUniqueId(), now);
+        double dmg = cfgD("swat-damage", 3.0);
+        if (plugin.jobs.riding(t) == null && t.getHealth() - dmg < cfgD("swat-stop-health", 6) && t.getHealth() > cfgD("swat-stop-health", 6))
+            dmg = Math.max(0.5, t.getHealth() - cfgD("swat-stop-health", 6) + 0.5); // they aim to stop, not to kill
+        t.damage(dmg, by);
+    }
+
+    private void clearSquad(Unit u) {
+        for (Mannequin m : u.squad) if (m.isValid()) m.remove();
+        u.squad.clear();
+        u.squadAt.clear();
     }
 
     // ---------------------------------------------------------------------------------------------- walking
@@ -1507,7 +1726,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         Car car = plugin.traffic.spawnAt(w, g, near, 50, 85, null, "flat6", null);
         if (car == null) return;
         Suspect s = stolenCar(car, null);
-        Unit u = dispatch(new Location(w, car.x, car.y, car.z), 18, 40);
+        Unit u = dispatch(new Location(w, car.x, car.y, car.z), 18, 40, random.nextDouble() < 0.4 ? "interceptor" : null, null, 0);
         if (u == null) {
             removeSuspect(s);
             plugin.traffic.remove(car);
@@ -1547,6 +1766,10 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     /** Two police cars across the road 45 to 130 blocks ahead of a car, lights on, officers beside them. An NPC
      *  driver's planned lanes come first, then straight on at each junction (and the NPC is sent that way too). */
     boolean roadblockAhead(Car target, Player tell) {
+        return roadblockAhead(target, tell, false);
+    }
+
+    boolean roadblockAhead(Car target, Player tell, boolean spikes) {
         World w = target.bukkitWorld(plugin);
         Roads.Graph g = w == null ? null : plugin.roads.graphIfAny(w);
         if (g == null) return false;
@@ -1577,7 +1800,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         for (int i = 0; i < ahead.size(); i++) {
             Roads.Lane l = ahead.get(i);
             double part = i == 0 ? (1 - Math.max(0, Math.min(1, l.progress(target.x, target.z)))) * l.length : l.length;
-            if (i > 0 && run + part / 2 >= 45 && l.length >= 6 && l.edge.ring == 0 && !nearJunction(g, l) && block(w, l, 0.5)) {
+            if (i > 0 && run + part / 2 >= 45 && l.length >= 6 && l.edge.ring == 0 && !nearJunction(g, l) && block(w, l, 0.5, spikes)) {
                 if (planned > 0 && i >= planned) plugin.traffic.extendRoute(target, ahead.subList(planned, Math.min(ahead.size(), i + 3)));
                 if (tell != null) plugin.tell(tell, "Backup: a roadblock is going up ahead of them.");
                 return true;
@@ -1607,7 +1830,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         return false;
     }
 
-    private boolean block(World w, Roads.Lane l, double t) {
+    private boolean block(World w, Roads.Lane l, double t, boolean spikes) {
         double off = l.edge.lane > 0 ? l.edge.lane : Roads.LANE_OFFSET;
         double rx = -l.dz, rz = l.dx;
         double cx = l.ax + l.dx * l.length * t - rx * off, cz = l.az + l.dz * l.length * t - rz * off; // the middle of the road
@@ -1632,13 +1855,50 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             uniform(m);
             r.men.add(m);
         }
+        if (spikes) { // a spike strip across the road 14 blocks before it
+            double sx = cx - l.dx * 14, sz = cz - l.dz * 14;
+            if (w.isChunkLoaded((int) Math.floor(sx) >> 4, (int) Math.floor(sz) >> 4)) {
+                double sy = Car.groundAt(w, sx, sz, l.y(t) + 1.5);
+                r.sx = sx;
+                r.sz = sz;
+                r.sdx = l.dx;
+                r.sdz = l.dz;
+                r.strip = w.spawn(new Location(w, sx, sy + 0.01, sz, (float) l.yaw(), 0), org.bukkit.entity.BlockDisplay.class, b -> {
+                    b.setBlock(Material.IRON_BARS.createBlockData());
+                    b.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(-3.8f, 0, -0.35f), new org.joml.Quaternionf(), new org.joml.Vector3f(7.6f, 0.16f, 0.7f), new org.joml.Quaternionf()));
+                    b.setPersistent(false);
+                    b.getPersistentDataContainer().set(plugin.kKind, PersistentDataType.STRING, "spikes");
+                });
+            }
+        }
         roadblocks.add(r);
-        plugin.getLogger().info("Roadblock at " + (int) cx + " " + (int) cz);
+        plugin.getLogger().info("Roadblock at " + (int) cx + " " + (int) cz + (r.strip != null ? " with a spike strip" : ""));
         return true;
+    }
+
+    /** A car that drives over a spike strip loses its tyres (police cars know where it is and go round). */
+    private void spikes(Roadblock r) {
+        World w = r.strip.getWorld();
+        for (Car c : plugin.cars.cars.values()) {
+            if (!c.spawned() || !c.world.equals(w.getName()) || "police".equals(c.service) || c.npc && !c.fleeing) continue;
+            double rx = c.x - r.sx, rz = c.z - r.sz;
+            if (Math.abs(rx) > 10 || Math.abs(rz) > 10) {
+                r.crossing.remove(c.id);
+                continue;
+            }
+            double along = rx * r.sdx + rz * r.sdz, across = Math.abs(rx * -r.sdz + rz * r.sdx);
+            Double was = r.crossing.put(c.id, along);
+            if (was != null && Math.signum(was) != Math.signum(along) && across < 4.0) {
+                for (int i = 0; i < plugin.catalog.wheels.size(); i++) c.burst(plugin, i);
+                plugin.getLogger().info("Spike strip: car " + c.id + " lost its tyres");
+                if (c.rider(0) instanceof Player pl) pl.sendActionBar(Component.text("Spike strip! Your tyres are shredded", NamedTextColor.RED));
+            }
+        }
     }
 
     private void removeRoadblock(Roadblock r) {
         roadblocks.remove(r);
+        if (r.strip != null) r.strip.remove();
         for (Car c : r.cars) if (plugin.cars.cars.containsKey(c.id)) plugin.traffic.remove(c);
         for (Mannequin m : r.men) if (m.isValid()) m.remove();
     }
@@ -2207,6 +2467,30 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 dirty = true;
                 plugin.tell(s, t.getName() + " is wanted at level " + lvl + ".");
             }
+            case "send" -> { // staff: one police vehicle of a kind after a wanted player (tests, demos)
+                if (!admin || a.length < 3) {
+                    plugin.deny(s, "/police send <player> patrol|interceptor|swat (admins)");
+                    return true;
+                }
+                Player t = plugin.getServer().getPlayer(a[1]);
+                if (t == null || level(t) <= 0) {
+                    plugin.deny(s, "Not online or not wanted: " + a[1]);
+                    return true;
+                }
+                String kind = switch (a[2].toLowerCase()) {
+                    case "interceptor" -> "interceptor";
+                    case "swat", "armed" -> "swat";
+                    default -> null;
+                };
+                Unit u = dispatch(t.getLocation(), 35, 90, kind, t.getLocation(), 30);
+                if (u == null) {
+                    plugin.deny(s, "No road for it near " + t.getName() + ".");
+                    return true;
+                }
+                u.targetPlayer = t.getUniqueId();
+                plugin.traffic.driver(u.car).chasePlayer = t.getUniqueId();
+                plugin.tell(s, "Sent " + (kind == null ? "a patrol car" : kind.equals("swat") ? "the armed response van" : "an interceptor") + " (" + u.car.id + ") after " + t.getName() + ".");
+            }
             case "clear", "free" -> {
                 if (!admin || a.length < 2) {
                     plugin.deny(s, "/police clear <player> (admins)");
@@ -2275,10 +2559,11 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             if (a.length == 1) out.addAll(List.of("guilty", "not-guilty"));
         } else if (a.length == 1) {
             out.add("backup");
-            if (s.hasPermission("realmcity.admin")) out.addAll(List.of("wanted", "clear", "gear", "chase", "call", "units"));
-        } else if (a.length == 2 && List.of("wanted", "clear", "free").contains(a[0].toLowerCase())) {
+            if (s.hasPermission("realmcity.admin")) out.addAll(List.of("wanted", "clear", "gear", "chase", "call", "units", "send"));
+        } else if (a.length == 2 && List.of("wanted", "clear", "free", "send").contains(a[0].toLowerCase())) {
             for (Player p : plugin.getServer().getOnlinePlayers()) out.add(p.getName());
         } else if (a.length == 2 && a[0].equalsIgnoreCase("call")) out.addAll(List.of("theft", "chase"));
+        else if (a.length == 3 && a[0].equalsIgnoreCase("send")) out.addAll(List.of("patrol", "interceptor", "swat"));
         String last = a.length == 0 ? "" : a[a.length - 1].toLowerCase();
         out.removeIf(o -> !o.toLowerCase().startsWith(last));
         return out;
