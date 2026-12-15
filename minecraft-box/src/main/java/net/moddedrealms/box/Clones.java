@@ -1097,6 +1097,10 @@ final class Clones {
                     return;
                 }
                 c.body.swingMainHand();
+                if (!plugin.toughness.hit(c.mining, m, Toughness.power(pr.rank) * 1.5)) { // high-rank blocks take a few swings
+                    plugin.world.playSound(c.mining.getLocation(), Sound.BLOCK_STONE_HIT, 0.5f, 0.9f);
+                    return;
+                }
                 plugin.world.spawnParticle(Particle.BLOCK, c.mining.getLocation().add(0.5, 0.9, 0.5), 15, 0.3, 0.1, 0.3, type.createBlockData());
                 plugin.world.playSound(c.mining.getLocation(), Sound.BLOCK_STONE_BREAK, 0.5f, 1.1f);
                 c.mining.setType(Material.AIR, false);

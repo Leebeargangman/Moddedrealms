@@ -338,8 +338,8 @@ final class Vehicles {
             }
         }
         if (DEBUG && plugin.ticks() % 10 == 0)
-            plugin.getLogger().info(String.format("vehicle %s %s at %.2f %.2f %.2f speed %.2f inBlocks=%s dig=%d", p.getName(), t, next.getX(), next.getY(), next.getZ(), r.speed,
-                    collides(w, next, yaw, r.hw, r.hl, r.h), r.digCooldown));
+            plugin.getLogger().info(String.format("vehicle %s %s at %.2f %.2f %.2f speed %.2f inBlocks=%s dig=%d pitch=%.0f", p.getName(), t, next.getX(), next.getY(), next.getZ(), r.speed,
+                    collides(w, next, yaw, r.hw, r.hl, r.h), r.digCooldown, pitch));
         r.seat.teleport(next.clone().add(0, SEAT, 0), TeleportFlag.EntityState.RETAIN_PASSENGERS);
         plugin.models.move(r.model, next);
         boolean moving = next.distanceSquared(cur) > 1e-4;
@@ -436,12 +436,22 @@ final class Vehicles {
         int hits = 0;
         double total = 0;
         boolean locked = false;
+        int cracked = 0, toughRank = 0;
+        double crackedMost = 0;
+        double strength = Toughness.power(t.rank);
         for (Block b : blocks) {
-            if (hits >= cap) break;
+            if (hits + cracked >= cap) break;
             Mines.Mine m = plugin.mines.at(b.getX(), b.getY(), b.getZ());
             if (m == null || !m.isMineBlock(b.getType())) continue;
             if (Mines.rankFor(m.n) > pr.rank) {
                 locked = true;
+                continue;
+            }
+            // blocks of higher-rank mines take a few passes of the drill
+            if (!plugin.toughness.hit(b, m, strength)) {
+                if (cracked++ % 6 == 0) plugin.toughness.dust(b);
+                crackedMost = Math.max(crackedMost, plugin.toughness.damage(b));
+                toughRank = Math.max(toughRank, Mines.rankFor(m.n));
                 continue;
             }
             Material type = b.getType();
@@ -454,11 +464,14 @@ final class Vehicles {
             b.setType(Material.AIR, false);
             hits++;
         }
-        if (hits == 0) {
+        if (hits == 0 && cracked == 0) {
             if (locked) p.sendActionBar(Component.text("That mine is locked for you - rank up to dig it", NamedTextColor.RED));
             return false;
         }
-        p.sendActionBar(Component.text("+" + Econ.money(total) + (hits > 1 ? " (" + hits + " blocks)" : ""), NamedTextColor.GREEN));
+        if (hits == 0)
+            p.sendActionBar(Component.text("Grinding through Rank " + toughRank + " blocks... " + (int) Math.round(crackedMost * 100) + "%", NamedTextColor.YELLOW)
+                    .append(Component.text("  (higher-rank vehicles dig them faster)", NamedTextColor.GRAY)));
+        else p.sendActionBar(Component.text("+" + Econ.money(total) + (hits > 1 ? " (" + hits + " blocks)" : ""), NamedTextColor.GREEN));
         World w = at.getWorld();
         float pitch = t.digW >= 5 ? 0.6f : 0.8f;
         if (t == Type.LASER_ROVER) {
