@@ -239,7 +239,11 @@ final class Phone implements Listener, TabExecutor {
         });
         set(s, 19, icon(Material.GOLD_INGOT, "Bank", NamedTextColor.YELLOW,
                 "Cash: " + Money.fmt(a.cash), "Earned from jobs: " + Money.fmt(a.earned), "Jobs done: " + a.jobs,
-                "Send money: /pay <player> <amount>"), null);
+                "Send money: /pay <player> <amount>", "Cash you carry: " + Money.fmt(plugin.crime.carried(p)),
+                "Click at the bank to pay your cash in."), () -> {
+            p.closeInventory();
+            plugin.crime.payIn(p);
+        });
         set(s, 20, icon(Material.COMPASS, "GPS", NamedTextColor.AQUA,
                 "Point the bar at the top", "at a place in the city.", shift != null ? "On a shift it follows your job." : ""), () -> gps(p));
         List<Car> mine = new ArrayList<>();
@@ -408,10 +412,31 @@ final class Phone implements Listener, TabExecutor {
             Guns.Def d = Guns.DEFS.get(id);
             set(s, slot, icon(d.material(), d.name(), licence ? NamedTextColor.GOLD : NamedTextColor.GRAY, "Price: " + Money.fmt(gunPrice(id)),
                     licence ? "Click to buy (at the gun dealer)." : "Needs a gun licence (phone, Licences)."), () -> buyGun(p, id));
+            set(s, slot + 9, icon(Material.IRON_NUGGET, d.name() + " magazine", licence ? NamedTextColor.GOLD : NamedTextColor.GRAY,
+                    d.capacity() + " rounds: " + Money.fmt(magPrice(id)), "Reloading uses one up."), () -> buyMag(p, id));
             slot += 4;
         }
         set(s, 26, icon(Material.ARROW, "Back", NamedTextColor.WHITE), () -> open(p));
         p.openInventory(s.inv);
+    }
+
+    private long magPrice(String id) {
+        return plugin.getConfig().getLong("guns.magazine-price." + id, id.equals("carbine") ? 90 : 40);
+    }
+
+    private void buyMag(Player p, String id) {
+        p.closeInventory();
+        Location shop = plugin.services.get("guns");
+        if (!plugin.licences.has(p, "GUN") || shop == null || shop.getWorld() != p.getWorld() || shop.distance(p.getLocation()) > 12) {
+            plugin.deny(p, "Magazines are sold in person at the gun dealer, to gun licence holders.");
+            return;
+        }
+        if (!plugin.money.take(p, magPrice(id))) {
+            plugin.deny(p, "That costs " + Money.fmt(magPrice(id)) + ".");
+            return;
+        }
+        p.getInventory().addItem(plugin.guns.magazine(id));
+        plugin.tell(p, "Bought a magazine for " + Money.fmt(magPrice(id)) + ".");
     }
 
     private void buyGun(Player p, String id) {

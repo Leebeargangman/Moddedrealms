@@ -193,31 +193,31 @@ final class Jobs implements Listener {
         switch (kind) {
             case TAXI -> {
                 s.car = lendCar(p, kind);
-                plugin.tell(p, "You're a taxi driver. Your yellow taxi is parked at the kerb nearby: right-click its driver's door. "
+                plugin.tell(p, "You're a taxi driver. Your yellow taxi is waiting for you: walk to it (the bar leads you there) and right-click its driver's door. "
                         + "The bar at the top leads you to your fare; stop right next to them and they get in.");
             }
             case DELIVERY -> {
                 s.car = lendCar(p, kind);
-                plugin.tell(p, "You're a delivery driver. Your white van is parked at the kerb nearby: right-click its driver's door. "
+                plugin.tell(p, "You're a delivery driver. Your white van is waiting for you: walk to it (the bar leads you there) and right-click its driver's door. "
                         + "The bar at the top leads you to each pick-up and drop-off; pull up and stop there.");
             }
             case COURIER -> plugin.tell(p, "You're a courier. The bar at the top leads you to each pick-up and drop-off: walk or run there.");
             case PARAMEDIC -> {
                 s.car = lendCar(p, kind);
-                plugin.tell(p, "You're a paramedic. Your ambulance is parked at the kerb nearby: right-click its driver's door. The bar at the top "
+                plugin.tell(p, "You're a paramedic. Your ambulance is waiting for you: walk to it (the bar leads you there) and right-click its driver's door. The bar at the top "
                         + "leads you to each patient, siren on (other cars pull over); stop right next to them and they get in, then take them to "
                         + plugin.services.hospitalName() + ".");
             }
             case FIREFIGHTER -> {
                 s.car = lendCar(p, kind);
                 giveHose(p);
-                plugin.tell(p, "You're a firefighter. Your fire car is parked at the kerb nearby, and the fire hose is in your inventory. "
+                plugin.tell(p, "You're a firefighter. Your fire car is waiting at the fire station (the bar leads you there), and the fire hose is in your inventory. "
                         + "Drive to each fire (siren on), get out and hold right-click with the hose at the flames until they're out.");
             }
             case POLICE -> {
                 s.car = lendCar(p, kind);
                 plugin.police.giveGear(p);
-                plugin.tell(p, "You're a police officer. Your police car is parked at the kerb nearby; your pistol, carbine, taser and "
+                plugin.tell(p, "You're a police officer. Your police car is waiting at the police station (the bar leads you there); your pistol, carbine, taser and "
                         + "handcuffs are in your inventory. Calls come over the radio and the bar at the top leads you there. Shoot only "
                         + "at tyres and at people who are wanted: hitting a bystander is a warning, three and you're suspended.");
             }
@@ -274,7 +274,15 @@ final class Jobs implements Listener {
 
     /** A car of the job's colour and engine, parked at the kerb of the nearest road and facing along it. */
     private Car lendCar(Player p, Kind kind) {
-        Location at = kerbNear(p.getLocation());
+        // the car waits where the job keeps them (police station, hospital, fire station, vehicle depot); only with no
+        // such place marked yet is it left by the player
+        Location depot = plugin.services.get(switch (kind) {
+            case POLICE -> "police";
+            case PARAMEDIC -> "hospital";
+            case FIREFIGHTER -> "fire";
+            default -> "depot";
+        });
+        Location at = kerbNear(depot != null && depot.getWorld() == p.getWorld() ? depot : p.getLocation());
         Car c = plugin.cars.add(p.getUniqueId().toString(), kind.colour, at, false);
         c.engine = plugin.catalog.engines.containsKey(kind.engine) ? kind.engine : null;
         c.work = true;
@@ -442,7 +450,13 @@ final class Jobs implements Listener {
         return Math.round(Math.hypot(t.x() - p.getX(), t.z() - p.getZ()));
     }
 
+    static final String WORK_CAR = "Walk to your work car";
+
     private void guide(Player p, Shift s) {
+        if (s.car != null && !s.ownCar && s.stage == 0 && riding(p) != s.car && Math.hypot(s.car.x - p.getX(), s.car.z - p.getZ()) > 6) {
+            plugin.city.gps.put(p.getUniqueId(), new CityPlan.Target(WORK_CAR, s.car.x, s.car.y, s.car.z));
+            return;
+        }
         String label;
         Stop t = s.stage == 0 ? s.from : s.to;
         if (s.kind == Kind.PARAMEDIC) label = s.stage == 0 ? "Patient: " + s.passengerName + ", " + s.from.address() : "Hospital: " + s.to.place();
@@ -467,6 +481,8 @@ final class Jobs implements Listener {
                 continue;
             }
             if (s.car != null && !plugin.cars.cars.containsKey(s.car.id)) s.car = null; // removed by an admin
+            CityPlan.Target gt = plugin.city.gps.get(p.getUniqueId());
+            if (gt != null && WORK_CAR.equals(gt.label()) && (s.car == null || riding(p) == s.car || s.stage != 0)) guide(p, s); // got to the car
             if (s.car != null && !s.car.spawned() && Math.hypot(s.car.x - p.getX(), s.car.z - p.getZ()) < 48
                     && p.getWorld().isChunkLoaded((int) Math.floor(s.car.x) >> 4, (int) Math.floor(s.car.z) >> 4)) s.car.spawn(plugin);
             if (s.nextAt > 0) {

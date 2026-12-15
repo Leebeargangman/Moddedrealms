@@ -48,6 +48,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     Services services;
     Guns guns;
     Police police;
+    Crime crime;
     private int ticks;
 
     @Override
@@ -81,6 +82,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         services = new Services(this);
         guns = new Guns(this);
         police = new Police(this);
+        crime = new Crime(this);
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
         pm.registerEvents(editor, this);
@@ -93,6 +95,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         pm.registerEvents(pedestrians, this);
         pm.registerEvents(services, this);
         pm.registerEvents(guns, this);
+        pm.registerEvents(crime, this);
         pm.registerEvents(police, this);
         for (String c : new String[]{"police", "plead"}) {
             var pc = getCommand(c);
@@ -131,6 +134,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         if (police != null) police.shutdown();
+        if (crime != null) crime.shutdown();
         if (guns != null) guns.clear();
         if (jobs != null) jobs.shutdown();
         if (licences != null) licences.shutdown();
@@ -163,6 +167,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         pedestrians.tick(ticks);
         guns.tick();
         police.tick(ticks);
+        if (ticks % 10 == 0) crime.tick(ticks);
         if (ticks % 10 == 0) roads.show();
         if (ticks % 10 == 5) city.tick();
         if (ticks % 10 == 0) jobs.tick();

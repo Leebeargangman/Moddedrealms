@@ -168,7 +168,12 @@ final class Pedestrians implements Listener {
         });
     }
 
-    private void remove(Walker k) {
+    /** Stops walking this one about (they were hurt badly): the entity is left where it is. */
+    void forget(Mannequin m) {
+        walkers.removeIf(k -> k.m == m);
+    }
+
+        private void remove(Walker k) {
         walkers.remove(k);
         if (k.m != null) k.m.remove();
     }

@@ -32,6 +32,8 @@ final class Services implements Listener {
         NAMES.put("prison", "Prison");
         NAMES.put("impound", "Impound lot");
         NAMES.put("guns", "Gun dealer");
+        NAMES.put("depot", "Vehicle depot (vans and taxis)");
+        NAMES.put("bank", "Bank");
     }
 
     private final CityPlugin plugin;
