@@ -41,6 +41,9 @@ import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.player.PlayerInteractEvent;
+import com.destroystokyo.paper.event.player.PlayerJumpEvent;
+import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -104,6 +107,13 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         List<String> crimes = new ArrayList<>();
         int left;      // ticks left in jail or prison
         String plea;
+        String cell;   // the cell they're in ("world,x,y,z,yaw" from police.cells.<stage>)
+        int full, cut; // the sentence when it began, and how much work has taken off it (ticks)
+        transient Car bus;          // the prison bus taking them from court to prison
+        transient int escapeUntil, dig, guardAt; // a tunnel dug out: until when they can get away; spoon progress
+        transient String task;      // jail work: clean, gym, read
+        transient List<double[]> mess;
+        transient int jumps, answer;
         transient int stageAt;
         transient int step;      // how far the court hearing has got
         transient UUID officer;  // the player officer taking them in
@@ -697,7 +707,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     boolean lockedIn(Entity e) {
         if (e instanceof Player p) {
             Held h = held.get(p.getUniqueId());
-            return h != null && h.stage.equals("car");
+            return h != null && (h.stage.equals("car") || h.stage.equals("bus"));
         }
         if (e instanceof Mannequin m) {
             Suspect s = suspectOf(m);
@@ -2343,12 +2353,21 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     }
 
     private void release(UUID id, String msg) {
+        release(id, msg, true);
+    }
+
+    /** Lets them go; from the cells, court or prison they walk out onto the street (not when they escaped). */
+    private void release(UUID id, String msg, boolean walkOut) {
         Held h = held.remove(id);
         dirty = true;
         Player p = plugin.getServer().getPlayer(id);
         if (p == null) return;
         if (h != null && h.bar != null) p.hideBossBar(h.bar);
         if (p.isInsideVehicle()) p.leaveVehicle();
+        if (walkOut && h != null && List.of("jail", "prison", "court", "bus").contains(h.stage)) {
+            Location out = outside(h.stage.equals("bus") ? "court" : h.stage);
+            if (out != null) p.teleport(out);
+        }
         plugin.tell(p, msg);
     }
 
@@ -2389,8 +2408,11 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         h.stage = "jail";
         h.stageAt = plugin.ticks();
         h.left = 20 * (h.serious ? cfg("jail-before-court", 20) : cfg("jail-per-level", 20) * h.level);
+        h.full = h.left;
+        h.cut = 0;
         dirty = true;
-        p.teleport(jail);
+        p.teleport(cell(p, "jail"));
+        inside(p, h);
         plugin.tell(p, "Booked for " + String.join(", ", h.crimes) + (fine > 0 ? ". Fine: " + Money.fmt(fine) : "") + ". "
                 + (h.serious ? "You wait in the cells for your court hearing." : "You're in the cells for " + (h.left / 20) + " seconds."));
         plugin.getLogger().info("Booked: " + p.getName() + " level " + h.level + (h.serious ? " (court)" : "") + " fine " + fine);
@@ -2407,8 +2429,12 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 Location l = place("court");
                 if (l != null) p.teleport(l);
             }
+            case "bus" -> {
+                h.stage = "prison";
+                p.teleport(cell(p, "prison"));
+            }
             default -> {
-                Location l = place(h.stage);
+                Location l = h.stage.equals("jail") || h.stage.equals("prison") ? cell(p, h.stage) : place(h.stage);
                 if (l != null) p.teleport(l);
                 else if (h.stage.equals("jail") || h.stage.equals("prison")) release(p.getUniqueId(), "The " + h.stage + " has gone: you're free.");
             }
@@ -2442,9 +2468,32 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 book(p, h);
                 return;
             }
+            case "bus" -> {
+                text = "ON THE PRISON BUS";
+                col = BossBar.Color.RED;
+                busTick(p, h, now);
+            }
             case "jail", "prison" -> {
                 h.left -= 10;
-                confine(p, h.stage, h.stage.equals("jail") ? cfgD("jail-radius", 8) : cfgD("prison-radius", 30));
+                double radius = h.stage.equals("jail") ? cfgD(cellsOf("jail").isEmpty() ? "jail-radius" : "cell-radius", cellsOf("jail").isEmpty() ? 8 : 4) : cfgD("prison-radius", 30);
+                Location centre = h.stage.equals("jail") && !cellsOf("jail").isEmpty() ? cell(p, "jail") : place(h.stage);
+                if (h.escapeUntil > now) { // through the tunnel: far enough away and they're out
+                    if (centre != null && p.getWorld() == centre.getWorld() && p.getLocation().distance(centre) > radius + cfgD("escape-distance", 25)) {
+                        escaped(p, h);
+                        return;
+                    }
+                } else if (h.escapeUntil != 0) {
+                    h.escapeUntil = 0;
+                    if (centre != null && p.getLocation().distance(centre) > radius) {
+                        h.left += 20 * cfg("caught-escaping-seconds", 60);
+                        say(p, "Guard", "Nice try. Back in your cell, and that's another minute on your time.");
+                        p.teleport(cell(p, h.stage));
+                    }
+                } else if (centre != null && p.getWorld() == centre.getWorld() && p.getLocation().distance(centre) > radius) {
+                    p.teleport(cell(p, h.stage));
+                    plugin.deny(p, "You can't leave yet.");
+                }
+                workTick(p, h, now);
                 text = (h.stage.equals("jail") ? "IN THE CELLS" : "IN PRISON") + ": " + clock(h.left) + " left";
                 if (h.left <= 0) {
                     if (h.stage.equals("jail") && h.serious) {
@@ -2457,7 +2506,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                         dirty = true;
                         return;
                     }
-                    Location out = place(h.stage);
+                    Location out = outside(h.stage);
                     release(p.getUniqueId(), h.stage.equals("jail") ? "You've done your time in the cells. You're free to go: drive safely!"
                             : "You've served your sentence. You're free: welcome back to Realm City!");
                     if (out != null) p.teleport(out);
@@ -2520,7 +2569,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         double acquit = guiltyPlea ? 0 : h.level <= 2 ? cfgD("acquit-chance-low", 0.35) : cfgD("acquit-chance", 0.15);
         if (random.nextDouble() < acquit) {
             say(p, judge, "The court finds you not guilty. You are free to go.");
-            Location out = place("court");
+            Location out = outside("court");
             release(p.getUniqueId(), "Not guilty! You walk out of court a free person.");
             if (out != null) p.teleport(out);
             return;
@@ -2531,11 +2580,252 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 + "You are sentenced to " + (secs >= 60 ? secs / 60 + " minute" + (secs >= 120 ? "s" : "") + (secs % 60 > 0 ? " " + secs % 60 + " seconds" : "") : secs + " seconds") + " in prison.");
         h.stage = "prison";
         h.left = secs * 20;
+        h.full = h.left;
+        h.cut = 0;
         h.stageAt = now;
         dirty = true;
-        Location l = place("prison");
-        if (l != null) p.teleport(l);
         plugin.getLogger().info("Court: " + p.getName() + " sentenced to " + secs + " s");
+        if (!prisonBus(p, h)) {
+            p.teleport(cell(p, "prison"));
+            inside(p, h);
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------- cells, bus, bail, escapes, work
+
+    private List<String> cellsOf(String stage) {
+        return plugin.getConfig().getStringList("police.cells." + stage);
+    }
+
+    /** Their own cell: one nobody else held there has (offline ones keep theirs). No cells marked: the jail or prison spot. */
+    private Location cell(Player p, String stage) {
+        List<String> cells = cellsOf(stage);
+        Location base = place(stage);
+        if (cells.isEmpty()) return base;
+        Held h = held.get(p.getUniqueId());
+        Set<String> taken = new java.util.HashSet<>();
+        for (var e : held.entrySet()) if (!e.getKey().equals(p.getUniqueId()) && e.getValue().cell != null) taken.add(e.getValue().cell);
+        String pick = h != null && h.cell != null && cells.contains(h.cell) && !taken.contains(h.cell) ? h.cell : null;
+        if (pick == null) for (String c : cells) if (!taken.contains(c)) { pick = c; break; }
+        if (pick == null) pick = cells.get(random.nextInt(cells.size())); // every cell full: they share
+        if (h != null && !pick.equals(h.cell)) { h.cell = pick; dirty = true; }
+        String[] v = pick.split(",");
+        World w = plugin.getServer().getWorld(v[0]);
+        if (w == null) return base;
+        return new Location(w, Double.parseDouble(v[1]), Double.parseDouble(v[2]), Double.parseDouble(v[3]), v.length > 4 ? Float.parseFloat(v[4]) : 0, 0);
+    }
+
+    /** Out on the street: the kerb nearest the building, so nobody is let out inside a cell. */
+    private Location outside(String stage) {
+        Location in = place(stage);
+        if (in == null) return plugin.city.spawn();
+        // the pavement by the nearest road, whatever floor (or basement) the cells are on
+        Roads.Graph g = plugin.roads.graphIfAny(in.getWorld());
+        Roads.Lane l = g == null ? null : g.kerbLane(in.getX(), in.getZ(), 120);
+        if (l == null) return plugin.city.spawn();
+        double t = Math.max(0.25, Math.min(0.75, l.progress(in.getX(), in.getZ())));
+        double x = l.ax + l.dx * l.length * t - l.dz * 3.0, z = l.az + l.dz * l.length * t + l.dx * 3.0;
+        double y = Car.groundAt(in.getWorld(), x, z, l.y(t) + 3);
+        return new Location(in.getWorld(), x, y, z, (float) Math.toDegrees(Math.atan2(-l.dx, l.dz)), 0);
+    }
+
+    private void inside(Player p, Held h) {
+        p.sendMessage(Component.text("While you wait: ", NamedTextColor.GOLD)
+                .append(Component.text("[Work]", NamedTextColor.GREEN).clickEvent(ClickEvent.runCommand("/police work")))
+                .append(Component.text(" cleaning, the gym or the library takes time off your sentence. ", NamedTextColor.GRAY))
+                .append(h.stage.equals("jail") ? Component.text("[Bail]", NamedTextColor.YELLOW).clickEvent(ClickEvent.runCommand("/police bail"))
+                        .append(Component.text(" pays your way out of the cells.", NamedTextColor.GRAY)) : Component.empty()));
+    }
+
+    /** From court to prison in the back of the white prison van, driven through the city. */
+    private boolean prisonBus(Player p, Held h) {
+        Location from = place("court"), to = place("prison");
+        if (from == null || to == null || from.getWorld() != to.getWorld() || from.distance(to) < 40) return false;
+        World w = from.getWorld();
+        Roads.Graph g = plugin.roads.graphIfAny(w);
+        Roads.Lane pick = g == null ? null : g.kerbLane(from.getX(), from.getZ(), 60), drop = g == null ? null : g.kerbLane(to.getX(), to.getZ(), 60);
+        if (pick == null || drop == null || pick == drop) return false;
+        Car c = plugin.traffic.spawnOn(w, g, pick, 0.5, "white", null, "police", "van");
+        if (c == null) return false;
+        c.siren = false;
+        double ts = Math.max(0.3, Math.min(0.7, drop.progress(to.getX(), to.getZ())));
+        if (!plugin.traffic.sendTo(c, drop, drop.ax + drop.dx * drop.length * ts, drop.az + drop.dz * drop.length * ts)) {
+            plugin.traffic.remove(c);
+            return false;
+        }
+        Traffic.Driver d = plugin.traffic.driver(c);
+        if (d != null) d.hiredBy = p.getUniqueId();
+        int seat = backSeat(c);
+        if (seat < 0) {
+            plugin.traffic.remove(c);
+            return false;
+        }
+        h.stage = "bus";
+        h.bus = c;
+        h.stageAt = plugin.ticks();
+        p.teleport(c.seat(plugin, seat).getLocation());
+        c.seat(plugin, seat).addPassenger(p);
+        say(p, "Guard", "Into the van. Next stop: prison.");
+        plugin.getLogger().info("Prison bus " + c.id + " taking " + p.getName() + " to prison");
+        return true;
+    }
+
+    private void busTick(Player p, Held h, int now) {
+        Car c = h.bus;
+        Traffic.Driver d = c == null ? null : plugin.traffic.driver(c);
+        boolean there = d != null && d.atStop;
+        if (!there && d != null && plugin.cars.cars.containsKey(c.id) && now - h.stageAt < 20 * cfg("bus-max-seconds", 180)) return;
+        if (p.isInsideVehicle()) p.leaveVehicle();
+        h.stage = "prison";
+        h.stageAt = now;
+        h.bus = null;
+        dirty = true;
+        if (c != null && plugin.cars.cars.containsKey(c.id)) plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            if (plugin.cars.cars.containsKey(c.id)) plugin.traffic.remove(c);
+        }, 40);
+        p.teleport(cell(p, "prison"));
+        say(p, "Guard", "Welcome to prison. This is your cell.");
+        inside(p, h);
+    }
+
+    private long bail(Held h) {
+        return (long) cfg("bail-per-level", 150) * h.level * (h.serious ? 3 : 1);
+    }
+
+    private void escaped(Player p, Held h) {
+        String from = h.stage;
+        release(p.getUniqueId(), "You got out! Every officer in the city is looking for you.", false);
+        offence(p, "escaping from " + from, cfg("escape-wanted", 4), true);
+        plugin.getLogger().info("Escaped from " + from + ": " + p.getName());
+    }
+
+    private ItemStack spoon() {
+        ItemStack it = new ItemStack(Material.WOODEN_SHOVEL);
+        it.editMeta(m -> {
+            m.itemName(Component.text("Bent spoon", NamedTextColor.GRAY));
+            m.lore(List.of(Component.text("Right-click a wall again and again to dig.", NamedTextColor.DARK_GRAY)));
+            m.getPersistentDataContainer().set(plugin.kKind, PersistentDataType.STRING, "spoon");
+        });
+        return it;
+    }
+
+    private boolean isSpoon(ItemStack it) {
+        return it != null && it.hasItemMeta() && "spoon".equals(it.getItemMeta().getPersistentDataContainer().get(plugin.kKind, PersistentDataType.STRING));
+    }
+
+    /** Digging out with the spoon from kitchen duty: right-click the wall over and over; a guard may catch you. */
+    @EventHandler
+    public void onDig(PlayerInteractEvent e) {
+        Player p = e.getPlayer();
+        if (e.getClickedBlock() == null || e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK || !isSpoon(e.getItem())) return;
+        e.setCancelled(true);
+        Held h = held.get(p.getUniqueId());
+        if (h == null || !(h.stage.equals("jail") || h.stage.equals("prison"))) return;
+        int now = plugin.ticks();
+        if (now < h.guardAt) return;
+        h.guardAt = now + 6;
+        p.getWorld().playSound(e.getClickedBlock().getLocation(), Sound.BLOCK_GRAVEL_HIT, SoundCategory.PLAYERS, 1f, 0.8f);
+        p.getWorld().spawnParticle(Particle.BLOCK, e.getClickedBlock().getLocation().add(0.5, 0.5, 0.5), 6, 0.3, 0.3, 0.3, e.getClickedBlock().getBlockData());
+        if (random.nextDouble() < cfgD("dig-caught-chance", 0.03)) {
+            p.getInventory().remove(e.getItem());
+            h.dig = 0;
+            h.left += 20 * cfg("caught-escaping-seconds", 60);
+            say(p, "Guard", "What's that? A spoon? Hand it over. Another minute for you.");
+            return;
+        }
+        int need = cfg("dig-clicks", 30);
+        if (++h.dig < need) {
+            p.sendActionBar(Component.text("Digging... " + h.dig + "/" + need, NamedTextColor.GOLD));
+            return;
+        }
+        h.dig = 0;
+        p.getInventory().remove(e.getItem());
+        h.escapeUntil = now + 20 * cfg("escape-seconds", 40);
+        p.showTitle(Title.title(Component.text("You're through!", NamedTextColor.GREEN), Component.text("Get far away before the guards notice", NamedTextColor.GRAY),
+                Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(2000), Duration.ofMillis(400))));
+        p.getWorld().playSound(p.getLocation(), Sound.BLOCK_GRAVEL_BREAK, SoundCategory.PLAYERS, 1.2f, 0.8f);
+    }
+
+    @EventHandler
+    public void onJump(PlayerJumpEvent e) {
+        Held h = held.get(e.getPlayer().getUniqueId());
+        if (h == null || !"gym".equals(h.task)) return;
+        h.jumps++;
+        int need = cfg("gym-jumps", 20);
+        if (h.jumps >= need) {
+            h.task = null;
+            cutTime(e.getPlayer(), h, cfg("gym-seconds", 20), "A good workout.");
+        } else e.getPlayer().sendActionBar(Component.text("Workout: " + h.jumps + "/" + need + " jumps", NamedTextColor.GOLD));
+    }
+
+    /** Work takes time off, up to half of the sentence. */
+    private void cutTime(Player p, Held h, int secs, String why) {
+        int room = Math.max(0, (int) (h.full * cfgD("work-max-cut", 0.5)) - h.cut);
+        int cut = Math.min(room, secs * 20);
+        h.left -= cut;
+        h.cut += cut;
+        dirty = true;
+        p.playSound(p, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, SoundCategory.PLAYERS, 0.6f, 1.2f);
+        plugin.tell(p, why + (cut > 0 ? " " + cut / 20 + " seconds off your time (" + clock(h.left) + " left)." : " You can't take any more time off this sentence."));
+    }
+
+    private void startWork(Player p, Held h, String task) {
+        h.task = task;
+        switch (task) {
+            case "clean" -> {
+                h.mess = new ArrayList<>();
+                Location c = p.getLocation();
+                double r = h.stage.equals("prison") ? 10 : 3;
+                for (int i = 0; i < 60 && h.mess.size() < 4; i++) {
+                    double x = c.getX() + (random.nextDouble() * 2 - 1) * r, z = c.getZ() + (random.nextDouble() * 2 - 1) * r;
+                    if (standable(p.getWorld(), x, c.getY(), z)) h.mess.add(new double[]{x, c.getY(), z});
+                }
+                if (h.mess.isEmpty()) h.mess.add(new double[]{c.getX(), c.getY(), c.getZ()});
+                plugin.tell(p, "Cleaning: walk to each mess (the brown dust) and crouch on it.");
+            }
+            case "gym" -> {
+                h.jumps = 0;
+                plugin.tell(p, "Workout: jump " + cfg("gym-jumps", 20) + " times.");
+            }
+            case "read" -> {
+                String[][] q = {
+                        {"In Realm City you drive on the...", "right", "left"},
+                        {"Who goes first at a roundabout?", "cars already on it", "whoever is fastest"},
+                        {"Where may you carry a gun?", "at home or a range", "anywhere"},
+                        {"What do you do when the police say hands up?", "crouch and wait", "run"},
+                        {"Someone waits at a zebra crossing. You...", "stop", "honk"}};
+                String[] pick = q[random.nextInt(q.length)];
+                boolean flip = random.nextBoolean();
+                h.answer = flip ? 2 : 1;
+                p.sendMessage(Component.text("Library quiz: " + pick[0] + " ", NamedTextColor.GOLD)
+                        .append(Component.text("[" + pick[flip ? 2 : 1] + "]", NamedTextColor.AQUA).clickEvent(ClickEvent.runCommand("/police answer 1")))
+                        .append(Component.text("  "))
+                        .append(Component.text("[" + pick[flip ? 1 : 2] + "]", NamedTextColor.AQUA).clickEvent(ClickEvent.runCommand("/police answer 2"))));
+            }
+            default -> h.task = null;
+        }
+    }
+
+    private void workTick(Player p, Held h, int now) {
+        if (!"clean".equals(h.task) || h.mess == null) return;
+        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(110, 80, 40), 1.4f);
+        for (var it = h.mess.iterator(); it.hasNext(); ) {
+            double[] m = it.next();
+            p.spawnParticle(Particle.DUST, m[0], m[1] + 0.1, m[2], 6, 0.3, 0.02, 0.3, 0, dust);
+            if (p.isSneaking() && Math.hypot(p.getX() - m[0], p.getZ() - m[2]) < 1.6) {
+                it.remove();
+                p.playSound(p, Sound.ITEM_BRUSH_BRUSHING_GENERIC, SoundCategory.PLAYERS, 0.8f, 1f);
+                cutTime(p, h, cfg("clean-seconds", 8), "Cleaned up.");
+                if (random.nextDouble() < cfgD("spoon-chance", 0.12) && !p.getInventory().containsAtLeast(spoon(), 1)) {
+                    p.getInventory().addItem(spoon());
+                    plugin.tell(p, "You found a bent spoon under the mess... and kept it. Right-click a wall with it to dig.");
+                }
+            }
+        }
+        if (h.mess.isEmpty()) {
+            h.task = null;
+            h.mess = null;
+        }
     }
 
     private void say(Player p, String who, String text) {
@@ -2647,6 +2937,118 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 plugin.traffic.driver(u.car).chasePlayer = t.getUniqueId();
                 plugin.tell(s, "Sent " + (kind == null ? "a patrol car" : kind.equals("swat") ? "the armed response van" : "an interceptor") + " (" + u.car.id + ") after " + t.getName() + ".");
             }
+            case "work" -> {
+                if (!(s instanceof Player p)) return true;
+                Held h = held.get(p.getUniqueId());
+                if (h == null || !(h.stage.equals("jail") || h.stage.equals("prison"))) {
+                    plugin.deny(p, "Work is for people doing time in the cells or prison.");
+                    return true;
+                }
+                String t = a.length > 1 ? a[1].toLowerCase() : "";
+                if (List.of("clean", "gym", "read").contains(t)) {
+                    startWork(p, h, t);
+                    return true;
+                }
+                p.sendMessage(Component.text("Work: ", NamedTextColor.GOLD)
+                        .append(Component.text("[Clean]", NamedTextColor.GREEN).clickEvent(ClickEvent.runCommand("/police work clean")))
+                        .append(Component.text(" "))
+                        .append(Component.text("[Gym]", NamedTextColor.GREEN).clickEvent(ClickEvent.runCommand("/police work gym")))
+                        .append(Component.text(" "))
+                        .append(Component.text("[Library]", NamedTextColor.GREEN).clickEvent(ClickEvent.runCommand("/police work read")))
+                        .append(Component.text("  Each takes time off, up to half your sentence (" + h.cut / 20 + " s off so far).", NamedTextColor.GRAY)));
+            }
+            case "answer" -> {
+                if (!(s instanceof Player p)) return true;
+                Held h = held.get(p.getUniqueId());
+                if (h == null || !"read".equals(h.task) || a.length < 2) return true;
+                h.task = null;
+                if (a[1].equals(String.valueOf(h.answer))) cutTime(p, h, cfg("read-seconds", 12), "Right!");
+                else plugin.tell(p, "Wrong answer. Try another book: /police work read");
+            }
+            case "bail" -> {
+                if (!(s instanceof Player p)) return true;
+                Held h = held.get(p.getUniqueId());
+                if (h == null || !h.stage.equals("jail")) {
+                    plugin.deny(p, h != null && h.stage.equals("prison") ? "There's no bail once you're sentenced. Work, or wait it out." : "Bail is for people in the cells.");
+                    return true;
+                }
+                long cost = bail(h);
+                if (a.length < 2 || !a[1].equalsIgnoreCase("pay")) {
+                    p.sendMessage(Component.text("Bail is " + Money.fmt(cost) + (h.serious ? " (serious: your court case is dropped too)" : "") + ". You have " + Money.fmt(plugin.money.cash(p)) + ". ", NamedTextColor.GOLD)
+                            .append(Component.text("[Pay bail]", NamedTextColor.GREEN).clickEvent(ClickEvent.runCommand("/police bail pay"))));
+                    return true;
+                }
+                if (!plugin.money.take(p, cost)) {
+                    plugin.deny(p, "Bail is " + Money.fmt(cost) + " and you have " + Money.fmt(plugin.money.cash(p)) + ".");
+                    return true;
+                }
+                Location out = outside("jail");
+                release(p.getUniqueId(), "Bail paid (" + Money.fmt(cost) + "). You're free to go.");
+                if (out != null) p.teleport(out);
+                plugin.getLogger().info("Bail: " + p.getName() + " paid " + cost);
+            }
+            case "jail" -> { // staff: straight to the cells, court or prison (tests, admins)
+                if (!admin || a.length < 2) {
+                    plugin.deny(s, "/police jail <player> [jail|court|prison] [seconds] (admins)");
+                    return true;
+                }
+                Player t = plugin.getServer().getPlayer(a[1]);
+                if (t == null) {
+                    plugin.deny(s, "Not online: " + a[1]);
+                    return true;
+                }
+                String where = a.length > 2 ? a[2].toLowerCase() : "jail";
+                if (place(where.equals("court") ? "jail" : where) == null) {
+                    plugin.deny(s, "Mark it first: /city service " + where + " here");
+                    return true;
+                }
+                if (t.isInsideVehicle()) t.leaveVehicle();
+                Wanted w = wanted.get(t.getUniqueId());
+                Held h = hold(t, w);
+                if (h.crimes.isEmpty()) h.crimes.add("a staff test");
+                if (where.equals("prison")) {
+                    h.stage = "prison";
+                    h.left = h.full = 20 * cfg("prison-base", 90);
+                    h.stageAt = plugin.ticks();
+                    t.teleport(cell(t, "prison"));
+                    inside(t, h);
+                } else {
+                    h.serious = where.equals("court");
+                    book(t, h);
+                    if (h.serious) h.left = 20 * 3;
+                }
+                if (a.length > 3 && !h.serious) try {
+                    h.left = h.full = 20 * Integer.parseInt(a[3]);
+                } catch (NumberFormatException ignored) {
+                }
+                plugin.tell(s, t.getName() + " is in the " + where + ".");
+            }
+            case "cell" -> { // staff: mark cells so prisoners get one each
+                if (!admin || !(s instanceof Player p) || a.length < 2) {
+                    plugin.deny(s, "/police cell add jail|prison, /police cell list, /police cell clear jail|prison (admins, in game: stand in the cell)");
+                    return true;
+                }
+                String op = a[1].toLowerCase(), stage = a.length > 2 ? a[2].toLowerCase() : "jail";
+                if (!stage.equals("jail") && !stage.equals("prison")) stage = "jail";
+                List<String> cells = new ArrayList<>(cellsOf(stage));
+                Location l = p.getLocation();
+                switch (op) {
+                    case "add" -> {
+                        cells.add(l.getWorld().getName() + "," + (l.getBlockX() + 0.5) + "," + l.getBlockY() + "," + (l.getBlockZ() + 0.5) + "," + Math.round(l.getYaw()));
+                        plugin.tell(p, "Cell " + cells.size() + " added to the " + stage + ".");
+                    }
+                    case "clear" -> {
+                        cells.clear();
+                        plugin.tell(p, "All " + stage + " cells removed.");
+                    }
+                    default -> {
+                        plugin.tell(p, "Jail cells: " + cellsOf("jail").size() + ", prison cells: " + cellsOf("prison").size() + ".");
+                        return true;
+                    }
+                }
+                plugin.getConfig().set("police.cells." + stage, cells);
+                plugin.saveConfig();
+            }
             case "gunzone" -> { // staff: places where guns may be carried (ranges)
                 if (!admin || !(s instanceof Player p)) {
                     plugin.deny(s, "/police gunzone add <radius> | remove | list (admins, in game)");
@@ -2737,7 +3139,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 for (Suspect x : suspects) plugin.tell(s, " suspect " + x.name + " state " + x.state + (x.car != null && (x.state == DRIVING || x.state == IN_CAR) ? " car " + x.car.id + " at " + where(x.car)
                         + " fleeing " + x.car.fleeing + " flats " + x.car.flats() : " at " + Math.round(x.x) + " " + Math.round(x.y) + " " + Math.round(x.z)));
             }
-            default -> plugin.deny(s, "/police" + (admin ? " [backup|wanted|release|gunzone|impound|gear|chase|call|units|send]" : " [backup]"));
+            default -> plugin.deny(s, "/police" + (admin ? " [backup|work|bail|wanted|release|jail|cell|gunzone|impound|gear|chase|call|units|send]" : " [backup|work|bail]"));
         }
         return true;
     }
@@ -2752,9 +3154,9 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         if (cmd.getName().equals("plead")) {
             if (a.length == 1) out.addAll(List.of("guilty", "not-guilty"));
         } else if (a.length == 1) {
-            out.add("backup");
-            if (s.hasPermission("realmcity.admin")) out.addAll(List.of("wanted", "clear", "release", "gear", "chase", "call", "units", "send", "gunzone", "impound"));
-        } else if (a.length == 2 && List.of("wanted", "clear", "free", "release", "send").contains(a[0].toLowerCase())) {
+            out.addAll(List.of("backup", "work", "bail"));
+            if (s.hasPermission("realmcity.admin")) out.addAll(List.of("wanted", "clear", "release", "gear", "chase", "call", "units", "send", "gunzone", "impound", "cell", "jail"));
+        } else if (a.length == 2 && List.of("wanted", "clear", "free", "release", "send", "jail").contains(a[0].toLowerCase())) {
             for (Player p : plugin.getServer().getOnlinePlayers()) out.add(p.getName());
         } else if (a.length == 2 && a[0].equalsIgnoreCase("call")) out.addAll(List.of("theft", "chase"));
         else if (a.length == 3 && a[0].equalsIgnoreCase("send")) out.addAll(List.of("patrol", "interceptor", "swat"));
