@@ -11,6 +11,7 @@ import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 
 /** /design, /car, /roads and /traffic. */
@@ -100,6 +101,20 @@ final class CityCommand implements TabExecutor {
                 for (String x : ds.examples) plugin.tell(s, "  " + x);
             }
             case "tool" -> { if ((p = player(s)) != null) p.getInventory().addItem(plugin.editor.furnitureTool()); }
+            case "remover" -> { if ((p = player(s)) != null) { p.getInventory().addItem(plugin.editor.removerTool()); plugin.tell(s, "Right-click furniture with the shears to remove it."); } }
+            case "removefurniture" -> {
+                if ((p = player(s)) == null) return;
+                if (a.length < 2) {
+                    ItemDisplay d = plugin.editor.lookedAt(p);
+                    if (d == null) { plugin.deny(s, "Look at a piece of furniture, or /design removefurniture <radius up to 32>"); return; }
+                    plugin.furniture.remove(d);
+                    plugin.tell(s, "Removed 1 piece of furniture.");
+                } else {
+                    double r;
+                    try { r = Math.min(32, Math.max(1, Double.parseDouble(a[1]))); } catch (NumberFormatException x) { plugin.deny(s, "Radius must be a number"); return; }
+                    plugin.tell(s, "Removed " + plugin.editor.removeNear(p, r) + " piece(s) of furniture within " + (int) r + " blocks.");
+                }
+            }
             case "wand" -> { if ((p = player(s)) != null) p.getInventory().addItem(plugin.editor.wand()); }
             case "nudge" -> {
                 if ((p = player(s)) == null) return;
@@ -632,7 +647,7 @@ final class CityCommand implements TabExecutor {
         List<String> opts = new ArrayList<>();
         if (a.length == 1) {
             switch (cmd.getName()) {
-                case "design" -> opts.addAll(List.of("edit", "save", "cancel", "furniture", "tool", "nudge", "wand", "pos1", "pos2", "create", "place",
+                case "design" -> opts.addAll(List.of("edit", "save", "cancel", "furniture", "tool", "remover", "removefurniture", "nudge", "wand", "pos1", "pos2", "create", "place",
                         "list", "info", "check", "history", "rollback", "apply", "owner", "landmark", "remove", "demolish", "survey", "type", "types",
                         "lot", "lots", "generate"));
                 case "car" -> {

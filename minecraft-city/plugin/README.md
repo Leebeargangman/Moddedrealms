@@ -529,3 +529,13 @@ On a local Paper 1.21.11 server with a bot (mineflayer):
 
 Not checked in a real client yet: how the doors, wheels and steering wheel look while moving, and what the sounds
 sound like.
+
+## Removing furniture (1.10.0)
+
+- `/design remover` gives the **Furniture remover** (shears). Right-click any piece of furniture you look at to remove it, on any building, anywhere.
+- `/design removefurniture` removes the piece you look at; `/design removefurniture <radius>` removes every piece within that many blocks (up to 32).
+- Furniture of NPC buildings comes back if that building's design is saved again with `/design save`.
+
+## Road editor (top-down map)
+
+Open `minecraft-city/tools/road-editor.html` in a browser (no install). Open the server's `plugins/ModdedrealmsCity/roads.json`, then draw, move, delete and one-way roads from above. A map picture can sit behind the roads (set its left X, top Z and blocks per pixel). Save gives `roads-edited.json`: put it in `plugins/ModdedrealmsCity/` and run `/roads import roads-edited.json` (the old roads are kept in a `roads-before-…json` copy).

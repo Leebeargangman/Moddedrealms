@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Realm City road editor</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px system-ui, sans-serif; background: #1b1e24; color: #e6e6e6; display: flex; height: 100vh; }
+  #side { width: 270px; padding: 10px; overflow-y: auto; background: #23272f; border-right: 1px solid #333; }
+  #side h1 { font-size: 15px; margin: 0 0 8px; }
+  #side h2 { font-size: 12px; text-transform: uppercase; color: #9aa; margin: 14px 0 6px; }
+  label { display: block; margin: 4px 0; }
+  input[type=number], input[type=text], select { width: 100%; background: #15171b; color: #eee; border: 1px solid #444; padding: 4px; border-radius: 4px; }
+  button { background: #2f3640; color: #eee; border: 1px solid #4a5260; padding: 5px 8px; border-radius: 4px; cursor: pointer; margin: 2px 2px 2px 0; }
+  button.on { background: #c58a1c; border-color: #e0a634; color: #111; }
+  .row { display: flex; gap: 6px; } .row > * { flex: 1; }
+  #wrap { flex: 1; position: relative; }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  #status { position: absolute; left: 8px; bottom: 6px; background: #000a; padding: 4px 8px; border-radius: 4px; pointer-events: none; }
+  .help { color: #aab; line-height: 1.45; }
+  kbd { background: #333; border-radius: 3px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<div id="side">
+  <h1>Realm City road editor</h1>
+  <h2>File</h2>
+  <label>Open roads.json <input type="file" id="open" accept=".json"></label>
+  <label>World <select id="world"></select></label>
+  <button id="save">Save as roads-edited.json</button>
+  <button id="newWorld">New empty world</button>
+
+  <h2>Tool</h2>
+  <div>
+    <button data-tool="draw" class="on">Draw road (D)</button>
+    <button data-tool="move">Move (M)</button>
+    <button data-tool="delete">Delete (X)</button>
+    <button data-tool="oneway">One-way (O)</button>
+  </div>
+
+  <h2>New roads</h2>
+  <div class="row">
+    <label>Height Y <input type="number" id="y" value="64"></label>
+    <label>Snap <input type="number" id="snap" value="1" min="0"></label>
+  </div>
+  <div class="row">
+    <label>Speed km/h <input type="number" id="speed" value="0" title="0 = server default"></label>
+    <label>Lane <input type="number" id="lane" value="0" step="0.1" title="0 = default (1.7 two-way)"></label>
+  </div>
+  <label><input type="checkbox" id="newOneway"> New links one-way</label>
+
+  <h2>Selected link</h2>
+  <div id="sel" class="help">Click a link with Move to select it.</div>
+
+  <h2>Background map</h2>
+  <label>Image <input type="file" id="bg" accept="image/*"></label>
+  <div class="row">
+    <label>Left X <input type="number" id="bgx" value="0"></label>
+    <label>Top Z <input type="number" id="bgz" value="0"></label>
+  </div>
+  <label>Blocks per pixel <input type="number" id="bgs" value="1" step="0.1"></label>
+  <label>Opacity <input type="range" id="bgo" min="0" max="1" step="0.05" value="0.6"></label>
+
+  <h2>Help</h2>
+  <div class="help">
+    <b>Draw:</b> click to add points; each click joins to the last one. Click an existing point to join to it. <kbd>Esc</kbd> or right-click ends the road.<br>
+    <b>Move:</b> drag points; click a link to edit it.<br>
+    <b>Delete:</b> click a point or link.<br>
+    <b>One-way:</b> click a link: two-way → one-way → reversed → two-way.<br>
+    Pan: drag with middle mouse or hold <kbd>Space</kbd>. Zoom: wheel. Undo: <kbd>Ctrl</kbd>+<kbd>Z</kbd>.<br>
+    Orange dots = junctions (3+ links). Arrows = one-way. Purple = roundabout.<br><br>
+    <b>To use in game:</b> put the saved file in <code>plugins/ModdedrealmsCity/</code>, then run <code>/roads import roads-edited.json</code>. The old roads are kept in a backup file.
+  </div>
+  <div id="counts" class="help" style="margin-top:8px"></div>
+</div>
+<div id="wrap"><canvas id="c"></canvas><div id="status"></div></div>
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d'), $ = id => document.getElementById(id);
+let data = { RealmCity: { nextId: 1, nodes: {}, edges: [] } }, world = 'RealmCity';
+let cam = { x: 0, z: 0, s: 1 }; // world point at screen centre, pixels per block
+let tool = 'draw', last = null, drag = null, pan = null, hover = null, selEdge = null, space = false, mouse = { x: 0, z: 0 };
+let bgImg = null, undo = [];
+const G = () => data[world];
+
+function resize() { cv.width = cv.clientWidth * devicePixelRatio; cv.height = cv.clientHeight * devicePixelRatio; draw(); }
+const toScreen = (x, z) => [(x - cam.x) * cam.s * devicePixelRatio + cv.width / 2, (z - cam.z) * cam.s * devicePixelRatio + cv.height / 2];
+const toWorld = (px, py) => [(px * devicePixelRatio - cv.width / 2) / (cam.s * devicePixelRatio) + cam.x, (py * devicePixelRatio - cv.height / 2) / (cam.s * devicePixelRatio) + cam.z];
+const snap = v => { const s = +$('snap').value; return s > 0 ? Math.round(v / s) * s : Math.round(v * 100) / 100; };
+function push() { undo.push(JSON.stringify(data[world])); if (undo.length > 100) undo.shift(); }
+function degree(id) { let n = 0; for (const e of G().edges) if (e.a == id || e.b == id) n++; return n; }
+
+function fit() {
+  const ns = Object.values(G().nodes);
+  if (!ns.length) return;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const n of ns) { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); z0 = Math.min(z0, n.z); z1 = Math.max(z1, n.z); }
+  cam.x = (x0 + x1) / 2; cam.z = (z0 + z1) / 2;
+  cam.s = Math.min(cv.clientWidth / (x1 - x0 + 40), cv.clientHeight / (z1 - z0 + 40));
+}
+
+function draw() {
+  const W = cv.width, H = cv.height, dpr = devicePixelRatio;
+  ctx.fillStyle = '#1b1e24'; ctx.fillRect(0, 0, W, H);
+  if (bgImg) {
+    const sc = +$('bgs').value, [sx, sy] = toScreen(+$('bgx').value, +$('bgz').value);
+    ctx.globalAlpha = +$('bgo').value; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(bgImg, sx, sy, bgImg.width * sc * cam.s * dpr, bgImg.height * sc * cam.s * dpr);
+    ctx.globalAlpha = 1;
+  }
+  // grid every 16 / 128 blocks
+  for (const [step, col] of [[16, '#ffffff10'], [128, '#ffffff22']]) {
+    if (step * cam.s < 6) continue;
+    const [wx0, wz0] = toWorld(0, 0), [wx1, wz1] = toWorld(cv.clientWidth, cv.clientHeight);
+    ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath();
+    for (let x = Math.floor(wx0 / step) * step; x <= wx1; x += step) { const [sx] = toScreen(x, 0); ctx.moveTo(sx, 0); ctx.lineTo(sx, H); }
+    for (let z = Math.floor(wz0 / step) * step; z <= wz1; z += step) { const [, sy] = toScreen(0, z); ctx.moveTo(0, sy); ctx.lineTo(W, sy); }
+    ctx.stroke();
+  }
+  const g = G(), N = g.nodes, roadW = Math.max(2 * dpr, 7 * cam.s * dpr);
+  for (const e of g.edges) {
+    const a = N[e.a], b = N[e.b]; if (!a || !b) continue;
+    const [ax, ay] = toScreen(a.x, a.z), [bx, by] = toScreen(b.x, b.z);
+    ctx.strokeStyle = e === selEdge ? '#ffd166' : e === hover ? '#9ecbff' : e.ring ? '#9b6bd6' : '#5c6470';
+    ctx.lineWidth = roadW; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    if (e.oneway) { // arrow in the middle
+      const mx = (ax + bx) / 2, my = (ay + by) / 2, ang = Math.atan2(by - ay, bx - ax), r = 6 * dpr;
+      ctx.fillStyle = '#fff'; ctx.beginPath();
+      ctx.moveTo(mx + Math.cos(ang) * r, my + Math.sin(ang) * r);
+      ctx.lineTo(mx + Math.cos(ang + 2.5) * r, my + Math.sin(ang + 2.5) * r);
+      ctx.lineTo(mx + Math.cos(ang - 2.5) * r, my + Math.sin(ang - 2.5) * r); ctx.fill();
+    }
+  }
+  for (const n of Object.values(N)) {
+    const [sx, sy] = toScreen(n.x, n.z), d = degree(n.id);
+    ctx.fillStyle = n === hover ? '#9ecbff' : n.id === last ? '#06d6a0' : d >= 3 ? '#f39c12' : d <= 1 ? '#ef476f' : '#cfd6df';
+    ctx.beginPath(); ctx.arc(sx, sy, (d >= 3 ? 4.5 : 3) * dpr, 0, 7); ctx.fill();
+  }
+  if (tool === 'draw' && last != null && N[last]) { // rubber band
+    const [ax, ay] = toScreen(N[last].x, N[last].z), [bx, by] = toScreen(mouse.x, mouse.z);
+    ctx.strokeStyle = '#06d6a088'; ctx.lineWidth = 2 * dpr; ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
+  }
+  const ns = Object.keys(N).length, j = Object.values(N).filter(n => degree(n.id) >= 3).length,
+        ends = Object.values(N).filter(n => degree(n.id) <= 1).length;
+  $('counts').textContent = `${world}: ${ns} points, ${g.edges.length} links, ${j} junctions, ${ends} dead ends (red).`;
+  $('status').textContent = `x ${Math.round(mouse.x)}  z ${Math.round(mouse.z)}   zoom ${cam.s.toFixed(2)} px/block   tool: ${tool}`;
+}
+
+function nodeAt(px, py) {
+  let best = null, bd = 10;
+  for (const n of Object.values(G().nodes)) {
+    const [sx, sy] = toScreen(n.x, n.z), d = Math.hypot(sx - px * devicePixelRatio, sy - py * devicePixelRatio) / devicePixelRatio;
+    if (d < bd) { bd = d; best = n; }
+  }
+  return best;
+}
+function edgeAt(px, py) {
+  const [wx, wz] = toWorld(px, py), N = G().nodes; let best = null, bd = Math.max(4, 8 / cam.s);
+  for (const e of G().edges) {
+    const a = N[e.a], b = N[e.b]; if (!a || !b) continue;
+    const dx = b.x - a.x, dz = b.z - a.z, L = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((wx - a.x) * dx + (wz - a.z) * dz) / L));
+    const d = Math.hypot(a.x + t * dx - wx, a.z + t * dz - wz);
+    if (d < bd) { bd = d; best = e; }
+  }
+  return best;
+}
+function addNode(x, z) {
+  const g = G(), id = g.nextId++;
+  g.nodes[id] = { id, x: snap(x), y: +$('y').value, z: snap(z), box: 0 };
+  return id;
+}
+function link(a, b) {
+  if (a === b || G().edges.some(e => (e.a == a && e.b == b) || (e.a == b && e.b == a))) return;
+  G().edges.push({ a, b, oneway: $('newOneway').checked, speed: +$('speed').value / 72, lane: +$('lane').value, ring: 0 });
+}
+function delNode(id) {
+  const g = G(); delete g.nodes[id];
+  g.edges = g.edges.filter(e => e.a != id && e.b != id);
+  if (last == id) last = null;
+}
+function showSel() {
+  const e = selEdge;
+  if (!e) { $('sel').innerHTML = 'Click a link with Move to select it.'; return; }
+  $('sel').innerHTML = `Link ${e.a} → ${e.b}<br>
+    <label>Speed km/h <input type="number" id="es" value="${Math.round(e.speed * 72)}"></label>
+    <label>Lane <input type="number" step="0.1" id="el" value="${e.lane}"></label>
+    <label><input type="checkbox" id="eo" ${e.oneway ? 'checked' : ''}> One-way (${e.a} → ${e.b})</label>
+    <button id="er">Reverse</button>`;
+  $('es').onchange = ev => { push(); e.speed = +ev.target.value / 72; };
+  $('el').onchange = ev => { push(); e.lane = +ev.target.value; };
+  $('eo').onchange = ev => { push(); e.oneway = ev.target.checked; draw(); };
+  $('er').onclick = () => { push(); [e.a, e.b] = [e.b, e.a]; showSel(); draw(); };
+}
+
+cv.addEventListener('contextmenu', ev => ev.preventDefault());
+cv.addEventListener('mousedown', ev => {
+  const px = ev.offsetX, py = ev.offsetY;
+  if (ev.button === 1 || space) { pan = { px, py, x: cam.x, z: cam.z }; return; }
+  if (ev.button === 2) { last = null; draw(); return; }
+  const n = nodeAt(px, py), [wx, wz] = toWorld(px, py);
+  if (tool === 'draw') {
+    push();
+    let id = n ? n.id : null;
+    if (id == null) { // clicking on a link splits it there
+      const e = edgeAt(px, py);
+      id = addNode(wx, wz);
+      if (e) { G().edges.splice(G().edges.indexOf(e), 1); link(e.a, id); link(id, e.b);
+        const l = G().edges.slice(-2); for (const x of l) { x.oneway = e.oneway; x.speed = e.speed; x.lane = e.lane; x.ring = e.ring; } }
+    }
+    if (last != null && G().nodes[last]) link(last, id);
+    last = id;
+  } else if (tool === 'move') {
+    if (n) { push(); drag = n; } else { selEdge = edgeAt(px, py); showSel(); }
+  } else if (tool === 'delete') {
+    const e = n ? null : edgeAt(px, py);
+    if (n || e) push();
+    if (n) delNode(n.id); else if (e) { G().edges.splice(G().edges.indexOf(e), 1); if (selEdge === e) { selEdge = null; showSel(); } }
+  } else if (tool === 'oneway') {
+    const e = edgeAt(px, py);
+    if (e) { push(); if (!e.oneway) e.oneway = true; else if (!e.rev) { [e.a, e.b] = [e.b, e.a]; e.rev = true; } else { [e.a, e.b] = [e.b, e.a]; e.oneway = false; delete e.rev; } }
+  }
+  draw();
+});
+cv.addEventListener('mousemove', ev => {
+  const px = ev.offsetX, py = ev.offsetY;
+  [mouse.x, mouse.z] = toWorld(px, py);
+  if (pan) { cam.x = pan.x - (px - pan.px) / cam.s; cam.z = pan.z - (py - pan.py) / cam.s; }
+  else if (drag) { drag.x = snap(mouse.x); drag.z = snap(mouse.z); }
+  else hover = nodeAt(px, py) || (tool !== 'draw' ? edgeAt(px, py) : null);
+  draw();
+});
+addEventListener('mouseup', () => { pan = null; drag = null; });
+cv.addEventListener('wheel', ev => {
+  ev.preventDefault();
+  const [wx, wz] = toWorld(ev.offsetX, ev.offsetY), f = ev.deltaY < 0 ? 1.2 : 1 / 1.2;
+  cam.s = Math.max(0.02, Math.min(40, cam.s * f));
+  const [nx, nz] = toWorld(ev.offsetX, ev.offsetY); cam.x += wx - nx; cam.z += wz - nz; draw();
+}, { passive: false });
+
+function setTool(t) { tool = t; last = null; document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); draw(); }
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+addEventListener('keydown', ev => {
+  if (ev.target.tagName === 'INPUT') return;
+  if (ev.key === ' ') { space = true; ev.preventDefault(); }
+  if (ev.key === 'Escape') { last = null; draw(); }
+  if ((ev.ctrlKey || ev.metaKey) && ev.key === 'z') { if (undo.length) { data[world] = JSON.parse(undo.pop()); last = null; selEdge = null; showSel(); draw(); } ev.preventDefault(); return; }
+  const k = { d: 'draw', m: 'move', x: 'delete', o: 'oneway' }[ev.key.toLowerCase()];
+  if (k && !ev.ctrlKey) setTool(k);
+});
+addEventListener('keyup', ev => { if (ev.key === ' ') space = false; });
+
+function fillWorlds() {
+  $('world').innerHTML = Object.keys(data).map(w => `<option ${w === world ? 'selected' : ''}>${w}</option>`).join('');
+}
+$('world').onchange = ev => { world = ev.target.value; undo = []; last = null; selEdge = null; showSel(); fit(); draw(); };
+$('open').onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    for (const g of Object.values(d)) { g.nodes = g.nodes || {}; g.edges = g.edges || [];
+      for (const [k, n] of Object.entries(g.nodes)) n.id = +k;
+      g.nextId = Math.max(g.nextId || 1, ...Object.keys(g.nodes).map(Number).map(x => x + 1), 1); }
+    data = d; world = Object.keys(d)[0] || 'RealmCity'; if (!data[world]) data[world] = { nextId: 1, nodes: {}, edges: [] };
+    undo = []; last = null; selEdge = null; showSel(); fillWorlds(); fit(); draw();
+  } catch (e) { alert("Can't read that file: " + e.message); }
+};
+$('save').onclick = () => {
+  const out = {};
+  for (const [w, g] of Object.entries(data)) out[w] = { nextId: g.nextId, nodes: g.nodes, edges: g.edges.map(({ rev, ...e }) => e) };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+  a.download = 'roads-edited.json'; a.click();
+};
+$('newWorld').onclick = () => { const w = prompt('World name (as on the server)', 'RealmCity'); if (!w) return; data[w] = data[w] || { nextId: 1, nodes: {}, edges: [] }; world = w; fillWorlds(); draw(); };
+$('bg').onchange = ev => { const f = ev.target.files[0]; if (!f) return; const i = new Image(); i.onload = () => { bgImg = i; draw(); }; i.src = URL.createObjectURL(f); };
+for (const id of ['bgx', 'bgz', 'bgs', 'bgo']) $(id).oninput = draw;
+
+addEventListener('resize', resize);
+fillWorlds(); resize();
+</script>
+</body>
+</html>
