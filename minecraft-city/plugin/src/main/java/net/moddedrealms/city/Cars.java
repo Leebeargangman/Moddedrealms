@@ -266,6 +266,10 @@ final class Cars implements Listener {
             return;
         }
         boolean mine = p.getUniqueId().toString().equals(c.owner);
+        if (c.impoundFine > 0) {
+            plugin.deny(p, mine ? "Your car is impounded. Pay the " + Money.fmt(c.impoundFine) + " fine in your phone (My car) first." : "This car is impounded.");
+            return;
+        }
         if (c.locked && !mine && !hired) {
             plugin.deny(p, "This car is locked");
             p.playSound(c.body.getLocation(), Sound.BLOCK_IRON_DOOR_CLOSE, SoundCategory.NEUTRAL, 0.5f, 1.6f);
@@ -387,6 +391,10 @@ final class Cars implements Listener {
     }
 
     void toggleLock(Player p, Car c) {
+        if (c.windowSmashed && !c.locked) {
+            p.sendActionBar(Component.text("The window is smashed: it won't lock", NamedTextColor.RED));
+            return;
+        }
         c.locked = !c.locked;
         dirty = true;
         c.sound(plugin, "car.lock", 0.9f, c.locked ? 1f : 1.15f);

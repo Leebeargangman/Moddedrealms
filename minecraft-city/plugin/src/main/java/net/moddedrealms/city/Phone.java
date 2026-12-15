@@ -8,6 +8,7 @@ import java.util.Map;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
@@ -244,12 +245,13 @@ final class Phone implements Listener, TabExecutor {
         List<Car> mine = new ArrayList<>();
         for (Car c : plugin.cars.ownedBy(p)) if (!c.work) mine.add(c);
         if (shift != null && shift.car != null && !shift.ownCar) set(s, 21, icon(Material.MINECART, "Work car", NamedTextColor.WHITE,
-                "Bring your work car to you."), () -> {
+                "The GPS takes you to your work car."), () -> {
             p.closeInventory();
             callCar(p, shift.car);
         });
         else if (!mine.isEmpty()) set(s, 21, icon(Material.MINECART, "My car", NamedTextColor.WHITE,
-                mine.size() == 1 ? "Bring your car to you." : "Bring your first car to you.", "/car list shows them all."), () -> {
+                mine.getFirst().impoundFine > 0 ? "Impounded! Click to pay the " + Money.fmt(mine.getFirst().impoundFine) + " fine."
+                        : mine.size() == 1 ? "The GPS takes you to your car." : "The GPS takes you to your first car.", "/car list shows them all."), () -> {
             p.closeInventory();
             callCar(p, mine.getFirst());
         });
@@ -259,6 +261,7 @@ final class Phone implements Listener, TabExecutor {
         for (Licences.Kind k : Licences.KINDS) if (plugin.money.has(p, k.id())) have.add(k.name());
         set(s, 23, icon(Material.NAME_TAG, "Licences", NamedTextColor.AQUA, "The driving school: theory and", "driving tests for your licences.",
                 have.isEmpty() ? "You have no licences yet." : "You have: " + String.join(", ", have)), () -> lic.open(p));
+        set(s, 22, icon(Material.IRON_HORSE_ARMOR, "Gun dealer", NamedTextColor.GOLD, "Needs a gun licence.", "Buy in person at the gun dealer."), () -> gunDealer(p));
         set(s, 24, icon(Material.EMERALD, "Car dealer", NamedTextColor.GREEN, "Buy a car of your own.",
                 "From " + Money.fmt(cheapest()) + ".", canDrive ? "" : "You'll need a car licence to drive it."), () -> dealer(p));
         set(s, 25, icon(Material.BELL, "Call a taxi", NamedTextColor.YELLOW, "A taxi comes to the kerb by you", "and takes you anywhere in the city.",
@@ -366,18 +369,74 @@ final class Phone implements Listener, TabExecutor {
         return Money.fmt(Math.round(b + lo * k)) + "–" + Money.fmt(Math.round(b + hi * k));
     }
 
+    /** Cars don't come to you: you walk to them (the GPS shows the way). An impounded one: pay the fine first. */
     private void callCar(Player p, Car c) {
         if (!inCity(p) || !c.world.equals(p.getWorld().getName())) {
             plugin.deny(p, "Your car is in the city.");
             return;
         }
-        if (c.occupied()) {
-            plugin.deny(p, "Someone is in that car.");
+        if (c.impoundFine > 0) {
+            long fine = c.impoundFine;
+            if (!plugin.money.take(p, fine)) {
+                plugin.deny(p, "Your car is impounded. The fine is " + Money.fmt(fine) + " and you have " + Money.fmt(plugin.money.cash(p)) + ".");
+                return;
+            }
+            c.impoundFine = 0;
+            plugin.cars.save();
+            plugin.tell(p, "Fine paid (" + Money.fmt(fine) + "). Your car is free to go: pick it up at the impound lot.");
+        }
+        int dist = (int) Math.hypot(c.x - p.getX(), c.z - p.getZ());
+        if (plugin.jobs.of(p) == null) {
+            plugin.city.gps.put(p.getUniqueId(), new CityPlan.Target("Your car", c.x, c.y, c.z));
+            plugin.tell(p, "Your car is " + dist + " blocks away. Follow the GPS arrow at the top to walk to it.");
+        } else plugin.tell(p, "Your car is " + dist + " blocks away, at " + (int) c.x + " " + (int) c.z + ".");
+    }
+
+    // ---------------------------------------------------------------------------------------------- gun dealer
+
+    private long gunPrice(String id) {
+        return plugin.getConfig().getLong("guns.price." + id, id.equals("carbine") ? 3000 : 800);
+    }
+
+    private void gunDealer(Player p) {
+        Screen s = screen("Gun dealer");
+        boolean licence = plugin.licences.has(p, "GUN");
+        set(s, 4, icon(Material.OAK_SIGN, "The law", NamedTextColor.WHITE, "You need a gun licence to buy.",
+                "Guns may only be carried at home,", "at a shooting range or here.", "Anywhere else: arrest, and the gun is taken."), null);
+        int slot = 11;
+        for (String id : List.of("pistol", "carbine")) {
+            Guns.Def d = Guns.DEFS.get(id);
+            set(s, slot, icon(d.material(), d.name(), licence ? NamedTextColor.GOLD : NamedTextColor.GRAY, "Price: " + Money.fmt(gunPrice(id)),
+                    licence ? "Click to buy (at the gun dealer)." : "Needs a gun licence (phone, Licences)."), () -> buyGun(p, id));
+            slot += 4;
+        }
+        set(s, 26, icon(Material.ARROW, "Back", NamedTextColor.WHITE), () -> open(p));
+        p.openInventory(s.inv);
+    }
+
+    private void buyGun(Player p, String id) {
+        p.closeInventory();
+        if (!plugin.licences.has(p, "GUN")) {
+            plugin.deny(p, "You need a gun licence first: phone, Licences.");
             return;
         }
-        plugin.cars.moveTo(c, plugin.jobs.kerbNear(p.getLocation()));
-        if (!c.spawned()) c.spawn(plugin);
-        plugin.tell(p, "Your car is parked at the nearest kerb.");
+        Location shop = plugin.services.get("guns");
+        if (shop == null) {
+            plugin.deny(p, "There's no gun dealer in the city yet.");
+            return;
+        }
+        if (shop.getWorld() != p.getWorld() || shop.distance(p.getLocation()) > 12) {
+            if (plugin.jobs.of(p) == null) plugin.city.gps.put(p.getUniqueId(), new CityPlan.Target("Gun dealer", shop.getX(), shop.getY(), shop.getZ()));
+            plugin.deny(p, "You buy guns in person at the gun dealer. The GPS shows the way.");
+            return;
+        }
+        long cost = gunPrice(id);
+        if (!plugin.money.take(p, cost)) {
+            plugin.deny(p, "That costs " + Money.fmt(cost) + " and you have " + Money.fmt(plugin.money.cash(p)) + ".");
+            return;
+        }
+        p.getInventory().addItem(plugin.guns.item(id));
+        plugin.tell(p, "Bought a " + Guns.DEFS.get(id).name() + " for " + Money.fmt(cost) + ". Keep it here, at a range or at home: police who find it anywhere else will arrest you.");
     }
 
     /** Places in the city by name: the plaza and the middle of each district. */

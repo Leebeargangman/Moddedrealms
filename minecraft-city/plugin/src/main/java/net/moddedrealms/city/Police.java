@@ -146,6 +146,8 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         final List<Mannequin> squad = new ArrayList<>(); // the armed response team, out of the back of the van
         final List<double[]> squadAt = new ArrayList<>(); // where each of them stands (x, y, z, next shot)
         int tyreAt;     // when the officer may next shoot at the car they chase
+        boolean warned; // gun out, "hands up!" said
+        int warnAt, breakAt, callOutAt; // when they said it; when the car window gives; when they next call them out of a building
     }
 
     static final int CHASE = 0, OUT = 1, BACK = 2, TAKE = 3, LEAVE = 4;
@@ -183,6 +185,8 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     private final Map<UUID, Integer> stunned = new HashMap<>(), strikes = new HashMap<>();
     private final Map<UUID, Location> lastPos = new HashMap<>();
     private final Map<UUID, Double> moved = new HashMap<>();
+    private final Map<UUID, Integer> searchAt = new HashMap<>(), searchDue = new HashMap<>(); // gun searches: next chance, result due
+    private final Map<UUID, Car> unlicensed = new HashMap<>(); // seen driving without a licence: this car goes to the impound
     private final Map<UUID, UUID> escorting = new HashMap<>(); // officer -> cuffed player walking behind
     private final Map<UUID, Integer> knocked = new HashMap<>();
     private final Set<UUID> arrestOnRespawn = new java.util.HashSet<>();
@@ -303,6 +307,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
 
     void clearWanted(UUID id) {
         Wanted w = wanted.remove(id);
+        unlicensed.remove(id);
         Player p = plugin.getServer().getPlayer(id);
         if (w != null && w.bar != null && p != null) p.hideBossBar(w.bar);
         for (Unit u : units) if (id.equals(u.targetPlayer) && u.state == CHASE) leave(u);
@@ -775,6 +780,10 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             wantedTick(p, wanted.get(id), now);
         }
         speeding(now);
+        if (city != null) for (Player p : city.getPlayers()) {
+            gunLaw(p, now);
+            licenceCheck(p);
+        }
         for (UUID id : new ArrayList<>(held.keySet())) {
             Player p = plugin.getServer().getPlayer(id);
             if (p != null) heldTick(p, held.get(id), now);
@@ -1117,6 +1126,8 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         c.doorCloseAt[door] = 0; // in a rush: the door stays open
         u.state = OUT;
         u.stateAt = now;
+        u.warned = false;
+        u.breakAt = 0;
         Player t = targetPlayer(u);
         if (t != null) t.sendMessage(Component.text("Police: ", NamedTextColor.BLUE).append(Component.text("Police! Stay where you are!", NamedTextColor.WHITE)));
     }
@@ -1186,7 +1197,37 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             back(u, now);
             return;
         }
-        if (t != null && dist < 7 && dist > 1.6 && now >= u.taseAt && !isStunned(t) && moved.getOrDefault(t.getUniqueId(), 0.0) > 0.05) {
+        boolean running = t != null && moved.getOrDefault(t.getUniqueId(), 0.0) > 0.05;
+        if (t != null) {
+            // first the gun (or taser) comes out: "hands up!", and a moment to give up
+            if (!u.warned && dist < cfgD("surrender-distance", 12)) {
+                u.warned = true;
+                u.warnAt = now;
+                m.getEquipment().setItemInMainHand(plugin.guns.item(level(t) >= 3 ? "pistol" : "taser"));
+                t.showTitle(Title.title(Component.text("POLICE! HANDS UP!", NamedTextColor.RED), Component.text("Crouch (sneak) to give yourself up", NamedTextColor.GRAY),
+                        Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(2000), Duration.ofMillis(400))));
+                say(t, "Police", "Police! Hands up! Get down on the ground!");
+            }
+            // they don't storm buildings: they wait outside and call them out
+            boolean inside = indoors(t);
+            if (inside && now >= u.callOutAt) {
+                u.callOutAt = now + 100;
+                say(t, "Police", "We know you're in there. Come out with your hands up!");
+            }
+            boolean aiming = u.warned && now - u.warnAt < 20 * cfg("surrender-seconds", 3);
+            if (inside && dist > 1.8 || aiming) {
+                face(m, new double[]{u.ox, u.oy, u.oz}, t);
+                if (running && !inside && dist < 7 && now >= u.taseAt && !isStunned(t)) {
+                    u.taseAt = now + 120;
+                    dart(w, u.ox, u.oy + 1.4, u.oz, t.getX(), t.getY() + 1, t.getZ());
+                    t.getWorld().playSound(t.getLocation(), "realmcity:gun.taser", SoundCategory.PLAYERS, 1f, 1f);
+                    stun(t, 70);
+                }
+                return;
+            }
+            if (dist > 2.5) u.breakAt = 0;
+        }
+        if (t != null && dist < 7 && dist > 1.6 && now >= u.taseAt && !isStunned(t) && running) {
             u.taseAt = now + 120;
             dart(w, u.ox, u.oy + 1.4, u.oz, t.getX(), t.getY() + 1, t.getZ());
             t.getWorld().playSound(t.getLocation(), "realmcity:gun.taser", SoundCategory.PLAYERS, 1f, 1f);
@@ -1195,6 +1236,20 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         if (dist < 1.8) {
             if (t != null && (isStunned(t) || moved.getOrDefault(t.getUniqueId(), 0.0) < 0.06 || t.isSneaking()
                     || !u.squad.isEmpty() && t.getHealth() <= cfgD("swat-stop-health", 6))) {
+                Car in = plugin.jobs.riding(t);
+                if (in != null && in.locked && !in.windowSmashed) { // locked in: smash the window first
+                    if (u.breakAt == 0) {
+                        u.breakAt = now + 20 * cfg("window-seconds", 3);
+                        t.sendActionBar(Component.text("The officer is smashing your window!", NamedTextColor.RED));
+                    }
+                    if (now % 10 == 0) w.playSound(t.getLocation(), Sound.BLOCK_GLASS_HIT, SoundCategory.PLAYERS, 1.2f, 0.8f);
+                    face(m, new double[]{u.ox, u.oy, u.oz}, t);
+                    if (now < u.breakAt) return;
+                    in.windowSmashed = true;
+                    in.locked = false;
+                    w.playSound(t.getLocation(), Sound.BLOCK_GLASS_BREAK, SoundCategory.PLAYERS, 1.5f, 1f);
+                    w.spawnParticle(Particle.BLOCK, t.getLocation().add(0, 1, 0), 30, 0.4, 0.3, 0.4, Material.GLASS.createBlockData());
+                }
                 arrestByUnit(u, t, now);
                 return;
             }
@@ -1205,7 +1260,89 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 return;
             }
         }
-        walk(m, u, tx, tz, dist > 3 ? 0.24 : 0.12);
+        walk(m, u, tx, tz, dist > 3 && (running || t == null) ? 0.24 : 0.12);
+    }
+
+    /** A roof over their head: inside a building (or under a bridge). */
+    static boolean indoors(Player t) {
+        if (t.isInsideVehicle()) return false;
+        Location l = t.getLocation();
+        return l.getWorld().getHighestBlockYAt(l) > l.getY() + 1.5;
+    }
+
+    // ---------------------------------------------------------------------------------------------- guns are illegal
+
+    /** Gun zones: at the gun dealer, and the spots staff mark (ranges). Homes come with houses. */
+    boolean gunZone(Location l) {
+        Location dealer = plugin.services.get("guns");
+        if (dealer != null && dealer.getWorld() == l.getWorld() && dealer.distance(l) < cfgD("gun-dealer-radius", 16)) return true;
+        for (String z : plugin.getConfig().getStringList("police.gun-zones")) {
+            String[] v = z.split(",");
+            if (v.length >= 4 && v[0].equals(l.getWorld().getName())
+                    && Math.hypot(Double.parseDouble(v[1]) - l.getX(), Double.parseDouble(v[2]) - l.getZ()) < Double.parseDouble(v[3])) return true;
+        }
+        return false;
+    }
+
+    private boolean carriesGun(Player p) {
+        for (ItemStack it : p.getInventory().getContents()) if (plugin.guns.def(it) != null) return true;
+        return false;
+    }
+
+    /** Every half second: a gun out near the police is an arrest; a hidden one may be found in a search. */
+    private void gunLaw(Player p, int now) {
+        UUID id = p.getUniqueId();
+        if (onDuty(p) || exempt(p) || isHeld(p) || !inCity(p)) return;
+        Integer due = searchDue.get(id);
+        if (due != null) {
+            if (now < due) return;
+            searchDue.remove(id);
+            if (carriesGun(p)) {
+                say(p, "Police", "A gun! You're under arrest.");
+                offence(p, "carrying a gun", 2, false);
+            } else say(p, "Police", "You're clear. Move along.");
+            return;
+        }
+        if (!carriesGun(p) || gunZone(p.getLocation())) return;
+        Wanted w = wanted.get(id);
+        if (w != null && w.crimes.contains("carrying a gun")) return;
+        if (plugin.guns.holding(p) && policeNear(p.getLocation(), cfgD("gun-seen-distance", 20))) {
+            offence(p, "carrying a gun", 2, false);
+            return;
+        }
+        // hidden: an officer close by may stop and search them now and then
+        if (w == null && now >= searchAt.getOrDefault(id, 0) && policeNear(p.getLocation(), cfgD("search-distance", 8))) {
+            searchAt.put(id, now + 20 * cfg("search-every-seconds", 60));
+            if (random.nextDouble() < cfgD("search-chance", 0.35)) {
+                searchDue.put(id, now + 60);
+                stun(p, 60);
+                say(p, "Police", "Stop right there. We're going to search you.");
+            }
+        }
+    }
+
+    /** Behind the wheel with no car licence: if the police see it, that car goes to the impound when they're caught. */
+    private void licenceCheck(Player p) {
+        Car c = plugin.jobs.riding(p);
+        if (c == null || c.npc || plugin.licences.has(p, "B") || !c.seat(plugin, 0).getPassengers().contains(p) || exempt(p)) return;
+        if (!policeNear(p.getLocation(), cfgD("licence-seen-distance", 24))) return;
+        if (unlicensed.put(p.getUniqueId(), c) == null) offence(p, "driving without a licence", 1, false);
+    }
+
+    /** Takes a car to the impound lot: the owner pays the fine (phone, My car) to drive it away. */
+    void impound(Car c) {
+        Location lot = first("impound", "police");
+        if (lot == null) lot = plugin.city.spawn();
+        Location kerb = lot == null ? null : plugin.jobs.kerbNear(lot);
+        if (kerb == null) return;
+        c.impoundFine = cfg("impound-fine", 2000);
+        c.locked = true;
+        plugin.cars.moveTo(c, kerb);
+        plugin.cars.save();
+        Player o = c.owner == null ? null : plugin.getServer().getPlayer(UUID.fromString(c.owner));
+        if (o != null) plugin.deny(o, "Your car was impounded for driving without a licence. Pay " + Money.fmt(c.impoundFine)
+                + " in your phone (My car) and pick it up at the " + (Services.NAMES.get(plugin.services.get("impound") != null ? "impound" : "police")) + ".");
+        plugin.getLogger().info("Impounded car " + c.id + " of " + c.owner);
     }
 
     private void dart(World w, double x0, double y0, double z0, double x1, double y1, double z1) {
@@ -2194,6 +2331,12 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         held.put(p.getUniqueId(), h);
         if (w != null && w.bar != null) p.hideBossBar(w.bar);
         wanted.remove(p.getUniqueId());
+        if (!onDuty(p) && carriesGun(p)) {
+            plugin.guns.takeAll(p);
+            plugin.tell(p, "The police took your guns.");
+        }
+        Car bad = unlicensed.remove(p.getUniqueId());
+        if (bad != null && p.getUniqueId().toString().equals(bad.owner)) plugin.getServer().getScheduler().runTaskLater(plugin, () -> impound(bad), 40);
         for (Unit u : units) if (p.getUniqueId().equals(u.targetPlayer) && u.state == CHASE) leave(u);
         dirty = true;
         return h;
@@ -2451,7 +2594,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             }
             case "wanted" -> {
                 if (!admin || a.length < 3) {
-                    plugin.deny(s, "/police wanted <player> <1-5> [crime] (admins)");
+                    plugin.deny(s, "/police wanted <player> <0-5> [crime] (admins; 0 clears it)");
                     return true;
                 }
                 Player t = plugin.getServer().getPlayer(a[1]);
@@ -2461,9 +2604,14 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 }
                 int lvl;
                 try {
-                    lvl = Math.max(1, Math.min(5, Integer.parseInt(a[2])));
+                    lvl = Math.max(0, Math.min(5, Integer.parseInt(a[2])));
                 } catch (NumberFormatException e) {
-                    plugin.deny(s, "Level 1 to 5");
+                    plugin.deny(s, "Level 0 to 5");
+                    return true;
+                }
+                if (lvl == 0) {
+                    clearWanted(t.getUniqueId());
+                    plugin.tell(s, t.getName() + " is no longer wanted.");
                     return true;
                 }
                 String crime = a.length > 3 ? String.join(" ", java.util.Arrays.copyOfRange(a, 3, a.length)) : "a test";
@@ -2499,9 +2647,47 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 plugin.traffic.driver(u.car).chasePlayer = t.getUniqueId();
                 plugin.tell(s, "Sent " + (kind == null ? "a patrol car" : kind.equals("swat") ? "the armed response van" : "an interceptor") + " (" + u.car.id + ") after " + t.getName() + ".");
             }
-            case "clear", "free" -> {
+            case "gunzone" -> { // staff: places where guns may be carried (ranges)
+                if (!admin || !(s instanceof Player p)) {
+                    plugin.deny(s, "/police gunzone add <radius> | remove | list (admins, in game)");
+                    return true;
+                }
+                List<String> zones = new ArrayList<>(plugin.getConfig().getStringList("police.gun-zones"));
+                String op = a.length > 1 ? a[1].toLowerCase() : "list";
+                Location l = p.getLocation();
+                if (op.equals("add")) {
+                    int r = a.length > 2 ? Integer.parseInt(a[2]) : 16;
+                    zones.add(l.getWorld().getName() + "," + l.getBlockX() + "," + l.getBlockZ() + "," + r);
+                    plugin.tell(p, "Guns may now be carried within " + r + " blocks of here.");
+                } else if (op.equals("remove")) {
+                    boolean gone = zones.removeIf(z -> {
+                        String[] v = z.split(",");
+                        return v[0].equals(l.getWorld().getName()) && Math.hypot(Double.parseDouble(v[1]) - l.getX(), Double.parseDouble(v[2]) - l.getZ()) < Double.parseDouble(v[3]);
+                    });
+                    plugin.tell(p, gone ? "Removed the gun zone you're standing in." : "You're not in a gun zone.");
+                } else {
+                    plugin.tell(p, zones.isEmpty() ? "No gun zones yet (the gun dealer always counts). /police gunzone add <radius>" : "Gun zones: " + String.join("  ", zones));
+                    return true;
+                }
+                plugin.getConfig().set("police.gun-zones", zones);
+                plugin.saveConfig();
+            }
+            case "impound" -> { // staff: impound the car someone is in or looking at
+                if (!admin || !(s instanceof Player p)) return true;
+                Car c = plugin.jobs.riding(p);
+                if (c == null) for (Car o : plugin.cars.cars.values()) if (!o.npc && o.owner != null && o.spawned() && o.world.equals(p.getWorld().getName())
+                        && Math.hypot(o.x - p.getX(), o.z - p.getZ()) < 6) c = o;
+                if (c == null || c.owner == null) {
+                    plugin.deny(p, "Stand by (or sit in) a player's car.");
+                    return true;
+                }
+                if (c.occupied()) for (int i = 0; i < 4; i++) if (c.rider(i) != null) c.rider(i).leaveVehicle();
+                impound(c);
+                plugin.tell(p, "Impounded.");
+            }
+            case "clear", "free", "release" -> {
                 if (!admin || a.length < 2) {
-                    plugin.deny(s, "/police clear <player> (admins)");
+                    plugin.deny(s, "/police release <player> (admins: out of jail or prison, not wanted)");
                     return true;
                 }
                 Player t = plugin.getServer().getPlayer(a[1]);
@@ -2551,7 +2737,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 for (Suspect x : suspects) plugin.tell(s, " suspect " + x.name + " state " + x.state + (x.car != null && (x.state == DRIVING || x.state == IN_CAR) ? " car " + x.car.id + " at " + where(x.car)
                         + " fleeing " + x.car.fleeing + " flats " + x.car.flats() : " at " + Math.round(x.x) + " " + Math.round(x.y) + " " + Math.round(x.z)));
             }
-            default -> plugin.deny(s, "/police" + (admin ? " [backup|wanted|clear|gear|chase|call|units]" : " [backup]"));
+            default -> plugin.deny(s, "/police" + (admin ? " [backup|wanted|release|gunzone|impound|gear|chase|call|units|send]" : " [backup]"));
         }
         return true;
     }
@@ -2567,8 +2753,8 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             if (a.length == 1) out.addAll(List.of("guilty", "not-guilty"));
         } else if (a.length == 1) {
             out.add("backup");
-            if (s.hasPermission("realmcity.admin")) out.addAll(List.of("wanted", "clear", "gear", "chase", "call", "units", "send"));
-        } else if (a.length == 2 && List.of("wanted", "clear", "free", "send").contains(a[0].toLowerCase())) {
+            if (s.hasPermission("realmcity.admin")) out.addAll(List.of("wanted", "clear", "release", "gear", "chase", "call", "units", "send", "gunzone", "impound"));
+        } else if (a.length == 2 && List.of("wanted", "clear", "free", "release", "send").contains(a[0].toLowerCase())) {
             for (Player p : plugin.getServer().getOnlinePlayers()) out.add(p.getName());
         } else if (a.length == 2 && a[0].equalsIgnoreCase("call")) out.addAll(List.of("theft", "chase"));
         else if (a.length == 3 && a[0].equalsIgnoreCase("send")) out.addAll(List.of("patrol", "interceptor", "swat"));
