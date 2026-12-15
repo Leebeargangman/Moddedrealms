@@ -2,12 +2,14 @@ package net.moddedrealms.guard.check;
 
 import java.util.List;
 import java.util.Locale;
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import net.moddedrealms.guard.GuardPlugin;
 import net.moddedrealms.guard.PlayerState;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.ComplexEntityPart;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -23,12 +25,27 @@ import org.bukkit.util.Vector;
  * Reach and attack angle. The attacker's eye is taken at both its current and previous position, the target at
  * every position it had during the last 0.7 seconds (what a laggy client may still be seeing), and the shortest
  * distance wins. So a flag means even the most generous reading is too far.
+ *
+ * <p>Only real melee hits are judged: ones the player's client asked for with an attack (left click) on that
+ * entity in the same tick. Guns and other plugin weapons often deal damage "as" the player
+ * ({@code target.damage(amount, player)}), which looks exactly like a punch from wherever the shooter stands, so
+ * without this every shot from further than ~4 blocks was flagged as Reach.
  */
 public final class CombatChecks implements Listener {
     private final GuardPlugin plugin;
 
     public CombatChecks(GuardPlugin plugin) {
         this.plugin = plugin;
+    }
+
+    // Fired by Paper for the client's attack packet, just before the hit is dealt (same tick, same call).
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onAttack(PrePlayerAttackEntityEvent e) {
+        Entity attacked = e.getAttacked();
+        if (attacked instanceof ComplexEntityPart part) attacked = part.getParent(); // ender dragon parts
+        PlayerState s = plugin.state(e.getPlayer());
+        s.attackedId = attacked.getUniqueId();
+        s.attackedTick = plugin.tick();
     }
 
     // Runs even when another plugin cancelled the hit (e.g. PvP off in a region): the swing still happened.
@@ -41,6 +58,8 @@ public final class CombatChecks implements Listener {
         if (hand.getType().name().endsWith("_SPEAR")) return; // spears reach further and lunge
         Entity target = e.getEntity();
         PlayerState s = plugin.state(p);
+        // Not a left click on this entity this tick: a gun, power or other plugin hit, not a punch.
+        if (s.attackedTick != plugin.tick() || !target.getUniqueId().equals(s.attackedId)) return;
         if (plugin.tick() < s.graceUntil) return;
         if (p.isInsideVehicle() || target.isInsideVehicle()) return;
 

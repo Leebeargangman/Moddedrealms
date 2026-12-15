@@ -36,6 +36,10 @@ public final class PlayerState {
 
     public Location prevLocation;
 
+    /** The entity this player's client last attacked (a real left click), and the server tick it happened in. */
+    public java.util.UUID attackedId;
+    public long attackedTick = -1;
+
     // xray
     public final ArrayDeque<Long> hiddenOres = new ArrayDeque<>();
 
