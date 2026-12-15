@@ -34,8 +34,8 @@ guns:
 resource-pack:
   # The Box pack (machine and vehicle models), offered while players join. Optional: without it (and on Bedrock)
   # players see the fallback models. It must be on a host Minehut allows (raw.githubusercontent.com...).
-  url: "https://raw.githubusercontent.com/Leebeargangman/Moddedrealms/e5a1a61052b80bfc249b437d05a73557915eac6a/minecraft-box/resourcepack/hosted/box-33cc5f2350.zip"
-  sha1: "33cc5f23505d15c211adb0d88956cef60770ea4e"
+  url: "https://raw.githubusercontent.com/Leebeargangman/Moddedrealms/cf642d3793d92df0460583c6b41bdef0aa247403/minecraft-box/resourcepack/hosted/box-8a74077fc5.zip"
+  sha1: "8a74077fc5ebc7286c64944459f81a68ec73898d"
   prompt: "<gold>The Box pack shows machines and vehicles as real models. (Optional!)"
 wither-storm:
   every-minutes: 40       # how often the Wither Storm rises over spawn (the first time after 5/8 of this)
