@@ -2353,12 +2353,21 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     }
 
     private void release(UUID id, String msg) {
+        release(id, msg, true);
+    }
+
+    /** Lets them go; from the cells, court or prison they walk out onto the street (not when they escaped). */
+    private void release(UUID id, String msg, boolean walkOut) {
         Held h = held.remove(id);
         dirty = true;
         Player p = plugin.getServer().getPlayer(id);
         if (p == null) return;
         if (h != null && h.bar != null) p.hideBossBar(h.bar);
         if (p.isInsideVehicle()) p.leaveVehicle();
+        if (walkOut && h != null && List.of("jail", "prison", "court", "bus").contains(h.stage)) {
+            Location out = outside(h.stage.equals("bus") ? "court" : h.stage);
+            if (out != null) p.teleport(out);
+        }
         plugin.tell(p, msg);
     }
 
@@ -2610,8 +2619,14 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     private Location outside(String stage) {
         Location in = place(stage);
         if (in == null) return plugin.city.spawn();
-        Location k = plugin.jobs.kerbNear(in);
-        return k != null ? k : plugin.city.spawn();
+        // the pavement by the nearest road, whatever floor (or basement) the cells are on
+        Roads.Graph g = plugin.roads.graphIfAny(in.getWorld());
+        Roads.Lane l = g == null ? null : g.kerbLane(in.getX(), in.getZ(), 120);
+        if (l == null) return plugin.city.spawn();
+        double t = Math.max(0.25, Math.min(0.75, l.progress(in.getX(), in.getZ())));
+        double x = l.ax + l.dx * l.length * t - l.dz * 3.0, z = l.az + l.dz * l.length * t + l.dx * 3.0;
+        double y = Car.groundAt(in.getWorld(), x, z, l.y(t) + 3);
+        return new Location(in.getWorld(), x, y, z, (float) Math.toDegrees(Math.atan2(-l.dx, l.dz)), 0);
     }
 
     private void inside(Player p, Held h) {
@@ -2679,7 +2694,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
 
     private void escaped(Player p, Held h) {
         String from = h.stage;
-        release(p.getUniqueId(), "You got out! Every officer in the city is looking for you.");
+        release(p.getUniqueId(), "You got out! Every officer in the city is looking for you.", false);
         offence(p, "escaping from " + from, cfg("escape-wanted", 4), true);
         plugin.getLogger().info("Escaped from " + from + ": " + p.getName());
     }
