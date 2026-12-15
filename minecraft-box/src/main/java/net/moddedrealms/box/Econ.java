@@ -9,15 +9,19 @@ import org.bukkit.configuration.file.FileConfiguration;
  */
 final class Econ {
 
-    int maxRank = 40;
+    int maxRank = Realms.MAX_RANK;
     double rankBase = 600, rankGrowth = 1.85;
+    int rankKnee = 40; // ranks after this grow by rankGrowthHigh instead (the new boxes go to Rank 600)
+    double rankGrowthHigh = 1.07;
+    double blocksPerRank = 800; // a new box mine pays so a rank costs about this many of its blocks when it opens
+    double genHoursPerRank = 48; // a new box gen makes a rank's cost in about this long
     double rankSellBonus = 0.10; // +10% money per rank above 1
     double blockBase = 5, blockGrowth = 3; // mine n's blocks are worth base * growth^(n-1)
     double fortuneStep = 0.2; // each fortune level +20%
     double effCostBase = 150, effCostGrowth = 2.2;
     double fortuneCostBase = 300, fortuneCostGrowth = 2.0;
     int maxEff = 10, maxFortune = 25;
-    int genTiers = 12;
+    int genTiers = 27; // 12 + one per new box
     double genRateBase = 4, genRateGrowth = 3.2; // money per gen cycle (5 s)
     double genPayMinutes = 15; // a gen pays for itself in about this long
     int genRankStep = 3; // gen tier t needs rank 1 + (t-1)*step
@@ -31,7 +35,10 @@ final class Econ {
     double killShare = 0.02; // of the victim's money, to the killer
 
     void load(FileConfiguration c) {
-        maxRank = Math.max(40, c.getInt("ranks.max", maxRank)); // Frostpeak needs ranks up to 40
+        maxRank = Math.max(Realms.MAX_RANK, c.getInt("ranks.max", maxRank)); // the boxes need ranks up to 600
+        rankGrowthHigh = c.getDouble("ranks.growth-after-40", rankGrowthHigh);
+        blocksPerRank = c.getDouble("mines.blocks-per-rank", blocksPerRank);
+        genHoursPerRank = c.getDouble("gens.hours-per-rank", genHoursPerRank);
         rankBase = c.getDouble("ranks.base-cost", rankBase);
         rankGrowth = c.getDouble("ranks.growth", rankGrowth);
         rankSellBonus = c.getDouble("ranks.money-bonus-per-rank", rankSellBonus);
@@ -51,7 +58,8 @@ final class Econ {
     }
 
     double rankCost(int toRank) {
-        return rankBase * Math.pow(rankGrowth, toRank - 2);
+        if (toRank <= rankKnee) return rankBase * Math.pow(rankGrowth, toRank - 2);
+        return rankBase * Math.pow(rankGrowth, rankKnee - 2) * Math.pow(rankGrowthHigh, toRank - rankKnee);
     }
 
     /** Rank bonus times the rebirth bonus (x1.5, x2, x2.5... forever). */
@@ -60,7 +68,11 @@ final class Econ {
     }
 
     double blockValue(int mine) {
-        return blockBase * Math.pow(blockGrowth, mine - 1);
+        if (mine < Realms.FIRST_MINE) return blockBase * Math.pow(blockGrowth, mine - 1);
+        // the new boxes' mines keep up with the rank costs: at the rank a mine opens, a rank is about blocksPerRank of its blocks
+        int r = Mines.rankFor(mine);
+        double v = rankCost(r + 1) / (blocksPerRank * (1 + rankSellBonus * (r - 1)) * 1.5);
+        return Math.max(v, blockValue(Realms.FIRST_MINE - 1) * (1 + 0.1 * (mine - Realms.FIRST_MINE + 1)));
     }
 
     double fortuneMult(Profile p) {
@@ -76,7 +88,8 @@ final class Econ {
     }
 
     double genRate(int tier) {
-        return genRateBase * Math.pow(genRateGrowth, tier - 1);
+        if (tier <= 12) return genRateBase * Math.pow(genRateGrowth, tier - 1);
+        return Math.max(genRate(12) * (tier - 11), rankCost(genRank(tier) + 1) / (genHoursPerRank * 720));
     }
 
     double genCost(int tier) {
@@ -84,6 +97,7 @@ final class Econ {
     }
 
     int genRank(int tier) {
+        if (tier > 12) return Realms.tierRank(tier - 10);
         return 1 + (tier - 1) * genRankStep;
     }
 
@@ -123,7 +137,7 @@ final class Econ {
     static String num(double v) {
         if (v < 0) return "-" + num(-v);
         if (v < 1000) return v < 10 && v != Math.floor(v) ? String.format(Locale.ROOT, "%.1f", v) : String.valueOf((long) Math.floor(v));
-        String[] units = {"K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"};
+        String[] units = {"K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "UDc", "DDc", "TDc", "QaDc", "QiDc", "SxDc", "SpDc", "OcDc", "NoDc", "Vg"};
         int u = -1;
         while (v >= 1000 && u < units.length - 1) {
             v /= 1000;

@@ -60,7 +60,8 @@ final class Clones {
 
     private static final boolean DEBUG = Boolean.getBoolean("box.debugclones");
     static final double SPEED = 0.24; // blocks a tick, a bit faster than walking so they keep up
-    private static final int[] MENU_SLOTS = {10, 11, 12, 14, 15, 16};
+    private static final int[] MENU_SLOTS = {10, 11, 12, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34,
+            37, 38, 39, 40, 41, 42, 43, 9, 17, 18};
     private static final int KNOCKOUT_COST = 4; // health the owner loses when a clone is knocked out (2 hearts)
 
     enum Kind {
@@ -155,12 +156,30 @@ final class Clones {
         this.plugin = plugin;
     }
 
+    /** How many clones you can own: up to 6 by rank, then more with each bigger box you unlock (30 in the last). */
     int max(Profile p) {
-        return p.rank < 3 ? 0 : Math.min(6, 1 + p.rank / 6);
+        if (p.rank < 3) return 0;
+        int t = Realms.highestTier(p.rank);
+        return Math.max(Math.min(6, 1 + p.rank / 6), t >= 2 ? Realms.cloneCap(t) : 0);
     }
 
     double cost(int owned) {
-        return 5000 * Math.pow(5, owned);
+        if (owned < 6) return 5000 * Math.pow(5, owned);
+        int t = 2;
+        while (t < Realms.tiers() && Realms.cloneCap(t) <= owned) t++;
+        return Math.max(5000 * Math.pow(5, 6), plugin.econ.rankCost(Realms.tierRank(t)));
+    }
+
+    /** How many of a player's clones come out where they are: each box has a cap (6 in Box 1, 30 in the last). */
+    int active(Player p, Profile pr) {
+        return Math.min(Math.min(pr.clones, max(pr)), plugin.realms == null ? 6 : Realms.cloneCap(plugin.realms.tierOf(p)));
+    }
+
+    /** Moved between boxes: bring out more clones, or leave some behind. */
+    void boxChanged(Player p) {
+        List<Clone> l = clones.get(p.getUniqueId());
+        int have = l == null ? 0 : l.size();
+        if (have != active(p, plugin.profiles.get(p))) online(p);
     }
 
     boolean isClone(Entity e) {
@@ -182,7 +201,7 @@ final class Clones {
         offline(p);
         Profile pr = plugin.profiles.get(p);
         List<Clone> l = new ArrayList<>();
-        for (int i = 0; i < Math.min(pr.clones, max(pr)); i++) {
+        for (int i = 0; i < active(p, pr); i++) {
             Clone c = new Clone(p.getUniqueId(), i);
             arm(c, stored(pr, i));
             loadOrders(pr, c);
@@ -814,6 +833,8 @@ final class Clones {
     private boolean valid(Player p, LivingEntity t) {
         if (t == null || t == p || !t.isValid() || t.isDead() || t.getWorld() != p.getWorld()) return false;
         if (plugin.golem.is(t)) return true;
+        if (plugin.boxBosses.is(t)) return true;
+        if (plugin.bots.is(t)) return plugin.bots.fightingOwner(t, p);
         if (plugin.storm.is(t)) return plugin.storm.fighting(p); // only once you've joined that fight: hitting it puts you in
         if (plugin.bank.isGuard(t)) return p.getUniqueId().equals(plugin.bank.robber);
         if (plugin.powers.summonOwner(t) != null) return false;
@@ -823,7 +844,7 @@ final class Clones {
     }
 
     private boolean big(LivingEntity t) {
-        return plugin.golem.is(t) || plugin.storm.is(t) || plugin.bosses.isBoss(t);
+        return plugin.golem.is(t) || plugin.storm.is(t) || plugin.bosses.isBoss(t) || plugin.boxBosses.is(t);
     }
 
     private static double flat(Location a, Location b) {
@@ -836,16 +857,17 @@ final class Clones {
         for (Mines.Mine m : plugin.mines.list) {
             if (Mines.rankFor(m.n) > pr.rank) continue;
             double dx = l.getX() - m.cx, dz = l.getZ() - m.cz;
-            if (dx * dx + dz * dz < 13 * 13 && Math.abs(l.getY() - (m.y + Mines.HEIGHT / 2.0)) < 12) return m;
+            double reach = m.size / 2.0 + 7.5;
+            if (dx * dx + dz * dz < reach * reach && Math.abs(l.getY() - (m.y + m.height / 2.0)) < 12) return m;
         }
         return null;
     }
 
     private Block pickBlock(Mines.Mine m) {
-        int h = Mines.SIZE / 2;
+        int h = m.size / 2;
         for (int tries = 0; tries < 12; tries++) {
             int x = m.cx + ThreadLocalRandom.current().nextInt(-h, h + 1), z = m.cz + ThreadLocalRandom.current().nextInt(-h, h + 1);
-            for (int y = m.y + Mines.HEIGHT - 1; y >= m.y; y--) {
+            for (int y = m.y + m.height - 1; y >= m.y; y--) {
                 Block b = plugin.world.getBlockAt(x, y, z);
                 if (!b.getType().isAir()) {
                     if (m.isMineBlock(b.getType())) return b;
@@ -963,9 +985,9 @@ final class Clones {
 
     /** Within `margin` of the mine cube's sides (or on it). */
     private static boolean nextTo(Mines.Mine m, Location l, double margin) {
-        double h = Mines.SIZE / 2.0 + margin;
+        double h = m.size / 2.0 + margin;
         return Math.abs(l.getX() - (m.cx + 0.5)) <= h && Math.abs(l.getZ() - (m.cz + 0.5)) <= h
-                && l.getY() >= m.y - 2 && l.getY() <= m.y + Mines.HEIGHT + 2;
+                && l.getY() >= m.y - 2 && l.getY() <= m.y + m.height + 2;
     }
 
     /**
@@ -981,7 +1003,7 @@ final class Clones {
             z += tz * s;
         }
         World w = at.getWorld();
-        double top = CloneNav.floor(w, x, m.y + Mines.HEIGHT + 1.5, z, Mines.HEIGHT + 4);
+        double top = CloneNav.floor(w, x, m.y + m.height + 1.5, z, m.height + 4);
         if (Double.isNaN(top)) top = at.getY();
         if (!CloneNav.free(w, x, top, z)) { // no headroom there: stay put
             x = at.getX();
@@ -1377,6 +1399,7 @@ final class Clones {
         List<Component> lore = new ArrayList<>();
         Clone c = live(pl, i);
         if (i >= max(pr)) lore.add(Component.text("Resting: rank up to bring it back", NamedTextColor.RED));
+        else if (i >= active(pl, pr)) lore.add(Component.text("Waiting outside: this box only lets " + active(pl, pr) + " clones in", NamedTextColor.YELLOW));
         else if (c == null || c.body == null) lore.add(Component.text("Knocked out - back soon", NamedTextColor.RED));
         else if (c.downed()) lore.add(Component.text("DOWN - patch it up with a Field Dressing!", NamedTextColor.DARK_RED));
         else {
@@ -1401,7 +1424,7 @@ final class Clones {
     /** /clones: your clones (tap one for its orders and weapon) and the formation they follow you in. */
     void menu(Player pl) {
         Profile pr = plugin.profiles.get(pl);
-        Menus.Menu m = plugin.menus.open(pl, 5, "Clones");
+        Menus.Menu m = plugin.menus.open(pl, 6, "Clones");
         plugin.menus.set(m, 4, Menus.item(Material.BOOK, Component.text("Your clones", NamedTextColor.AQUA).decorate(TextDecoration.BOLD),
                 List.of(Component.text("Tap a clone: its job, weapon and", NamedTextColor.GRAY),
                         Component.text("when it pulls back to you.", NamedTextColor.GRAY),
@@ -1427,14 +1450,14 @@ final class Clones {
         for (int i = 0; i < fs.length; i++) {
             Formation f = fs[i];
             boolean on = f == now;
-            plugin.menus.set(m, 29 + i, glow(Menus.item(f.icon, Component.text("Formation: " + f.label, on ? NamedTextColor.GOLD : NamedTextColor.YELLOW).decorate(TextDecoration.BOLD),
+            plugin.menus.set(m, 47 + i, glow(Menus.item(f.icon, Component.text("Formation: " + f.label, on ? NamedTextColor.GOLD : NamedTextColor.YELLOW).decorate(TextDecoration.BOLD),
                     List.of(Component.text(f.description, NamedTextColor.GRAY), Component.text(on ? "In use" : "Tap: use this", on ? NamedTextColor.GOLD : NamedTextColor.GREEN))), on), c -> {
                 pr.cloneFormation = f.name();
                 pl.playSound(pl.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
                 menu(pl);
             });
         }
-        plugin.menus.set(m, 27, Menus.item(Material.LEAD, Component.text("Everyone follow me", NamedTextColor.GREEN).decorate(TextDecoration.BOLD),
+        plugin.menus.set(m, 45, Menus.item(Material.LEAD, Component.text("Everyone follow me", NamedTextColor.GREEN).decorate(TextDecoration.BOLD),
                 List.of(Component.text("Clones told to stay come back", NamedTextColor.GRAY))), c -> {
             for (int i = 0; i < pr.clones; i++) {
                 Clone cl = live(pl, i);
@@ -1442,12 +1465,12 @@ final class Clones {
             }
             menu(pl);
         });
-        plugin.menus.set(m, 35, Menus.item(Material.RED_BANNER, Component.text("Everyone stay here", NamedTextColor.RED).decorate(TextDecoration.BOLD),
+        plugin.menus.set(m, 53, Menus.item(Material.RED_BANNER, Component.text("Everyone stay here", NamedTextColor.RED).decorate(TextDecoration.BOLD),
                 List.of(Component.text("Every clone holds the spot it's on", NamedTextColor.GRAY))), c -> {
             for (int i = 0; i < pr.clones; i++) order(pl, i, Job.STAY);
             menu(pl);
         });
-        plugin.menus.set(m, 40, Menus.item(Material.ARROW, Component.text("Back", NamedTextColor.GRAY), List.of()), c -> plugin.menus.workers(pl));
+        plugin.menus.set(m, 0, Menus.item(Material.ARROW, Component.text("Back", NamedTextColor.GRAY), List.of()), c -> plugin.menus.workers(pl));
         pl.openInventory(m.inv);
     }
 

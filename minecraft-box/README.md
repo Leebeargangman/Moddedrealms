@@ -6,7 +6,7 @@ seconds, and your own plot with gens and workers that keep earning.
 - **Numbered mines**: 10 big ore cubes (Mine #1 Stone & Coal ... Mine #10 Netherite) in a ring with huge floating
   labels. Every block you break goes straight into your balance (ores pay double); nothing to sell. A mine refills
   when it's 60% mined or 10 minutes after it was first touched; players inside are lifted onto the top.
-- **Ranks 1-30**: each costs 1.85x the last (Rank 2 = $600), gives +10% money and unlocks a mine every 2 ranks
+- **Ranks 1-600** (1-40 as before): each costs 1.85x the last (Rank 2 = $600), gives +10% money and unlocks a mine every 2 ranks
   (Mine n needs Rank 1 + 2(n-1)), a gen tier every 3 ranks, a gen slot every rank and a miner slot every 3.
 - **Superpowers** (1.1.0): 16 powers in 5 rarities - Common (Luck, Berserker, Nature Guardian), Rare (Pyromancer,
   Cryomancer, Engineer, Phantom), Epic (Thunder God, Vampire, Shapeshifter, Gravity Master), Legendary (Void Walker,
@@ -39,6 +39,27 @@ seconds, and your own plot with gens and workers that keep earning.
 - **Guns**: Wooden, Stone, Iron, Golden, Diamond, Netherite (unlocked at Rank 1/4/8/12/16/22), each with its own
   bullets (a gun also takes weaker bullets). Right-click to shoot. Shop: click = gun + 32 bullets, shift = bullets.
 - **Cosmetics** (`/cosmetics`): trails, auras, kill effects and chat titles in the same five rarities.
+- **17 boxes** (1.8.0, `/boxes`, the Boxes tile in the main menu, the Gate NPC in every box): Box 1 (spawn, open sky)
+  and Frostpeak (now walled in, with a glass roof) are joined by 15 bigger boxes in a row at z=-6000, each an enclosed
+  box (walls and roof) that gets bigger (105 to 285 blocks across) and unlocks at a higher rank: Ember Canyon 40,
+  Verdant Vault 60, Sandstone Tomb 85, Crystal Caverns 110, Sunken Reef 140, Mushroom Grove 170, Copper Works 200,
+  Nether Forge 235, Cherry Sanctum 270, Sculk Depths 310, Sky Citadel 350, Void Rift 390, Dragon's Hoard 430,
+  Celestial Halls 465, Omega Core 500 (max rank 600; ranks after 40 cost 1.07x the last). Each has 5 mines (#16-#90,
+  bigger cubes in bigger boxes), its own gen (sold in the box shop), a plaza with Shop, Rank Up, Gate and Garage NPCs,
+  decorations, and a **box boss** (every 8 min while players are in it; harder each box; pays money, keys, Power
+  Orbs and OP orbs). Boxes are built once in the background (`world.yml` `realm-<n>`; `/boxadmin realm <n> rebuild`)
+  and only load (chunk tickets, labels, NPCs, bots, boss) while someone is in them. Bigger boxes give Haste (4+),
+  Speed (8+) and flight (13+).
+- **Strong things stay in strong boxes**: OP powers (Cosmic from Box 5, Godly from Box 10, Omega from Box 15; Black
+  Hole, Meteor Lord, Star Forger, Reality Warper, World Eater, Infinity), the big vehicles (Drill Tank Box 4, Mining
+  Mech 7, Laser Rover 10, Tunnel Borer 13, Planet Cracker 16, all dig through mines), and clones (6 in Box 1, 8 in
+  Frostpeak ... 30 in Omega Core; you can own as many as your highest box allows). Going into a smaller box, they
+  simply don't work there (you're told what stays behind). OP orbs come from box shops and box bosses; open them in
+  /powers.
+- **Bots** (1.8.0): player-like bots in every awake box, clearly named `[BOT] Name` (never in the player list or the
+  online count). They mine, wander, rank up, chat, join boss fights, fight back when hit (the ⚔ ones go for PvP
+  players), and sell orbs, keys, boosters and pet eggs (right-click; prices vary). Beating one pays a little.
+  Admins: `/boxadmin bots on|off|count <n>|list|clear` (saved in `bots.yml`).
 - **Train to Frostpeak** at Rank 20 (west side of the spawn plaza): a snowy second box with Mines #11-15 and the Frost
   Shop for 4 better gens (Prismarine, Sculk, Ender, Celestial). Max rank is now 40.
 - **The Dungeon** (1.2.0): an elevator just east of the spawn plaza (stand in it 3 s) goes down to the Deep

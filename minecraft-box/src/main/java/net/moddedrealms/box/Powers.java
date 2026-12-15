@@ -142,7 +142,21 @@ final class Powers {
             }
             p.orbs--;
         }
-        Power got = Power.roll();
+        reveal(pl, p, Power.roll());
+    }
+
+    /** Opens a Cosmic, Godly or Omega Orb: a random power of that rarity (or a level for one you have). */
+    void openOpOrb(Player pl, Power.Rarity r) {
+        Profile p = plugin.profiles.get(pl);
+        if (p.opOrbs(r) <= 0) {
+            plugin.deny(pl, "You have no " + r.label + " Orbs. Bigger boxes' shops and bosses have them!");
+            return;
+        }
+        p.addOpOrb(r, -1);
+        reveal(pl, p, Power.roll(r));
+    }
+
+    private void reveal(Player pl, Profile p, Power got) {
         new BukkitRunnable() {
             int t = 0;
 
@@ -250,6 +264,11 @@ final class Powers {
     boolean use(Player pl, int slot) {
         Power pw = effective(pl);
         if (pw == null) return false;
+        int need = Realms.powerTier(pw.rarity), here = plugin.realms.tierOf(pl);
+        if (need > here) {
+            plugin.deny(pl, pw.rarity.label + " powers are too strong for " + Realms.tierName(here) + " - they work in Box " + need + " and up");
+            return false;
+        }
         if (pl.getGameMode() == GameMode.SPECTATOR) return false;
         if (plugin.medical.isDowned(pl)) {
             plugin.deny(pl, "You're down - wait for a teammate");
@@ -271,13 +290,15 @@ final class Powers {
         if (!worked) return false;
         plugin.profiles.get(pl).powerUses++;
         int lvl = Math.max(1, plugin.profiles.get(pl).powerLevel());
-        double cd = pw.cooldowns[slot] * (1 - 0.04 * (lvl - 1)) * (Power.byId(plugin.profiles.get(pl).power) == Power.TIME_LORD ? 0.85 : 1);
+        double cd = pw.cooldowns[slot] * (1 - 0.04 * (lvl - 1)) * (Power.byId(plugin.profiles.get(pl).power) == Power.TIME_LORD ? 0.85 : 1)
+                * (Power.byId(plugin.profiles.get(pl).power) == Power.INFINITY ? 0.75 : 1);
         r[slot] = now + (long) (cd * 1000);
         pl.sendActionBar(Component.text(pw.abilities[slot] + "!", pw.color, TextDecoration.BOLD));
         return true;
     }
 
     private boolean cast(Player p, Power pw, int s) {
+        if (pw.rarity.op()) return plugin.opPowers.cast(p, pw, s);
         World w = p.getWorld();
         Location eye = p.getEyeLocation();
         Vector dir = eye.getDirection();
@@ -1357,6 +1378,8 @@ final class Powers {
         AttributeInstance hp = p.getAttribute(Attribute.MAX_HEALTH), kb = p.getAttribute(Attribute.KNOCKBACK_RESISTANCE);
         if (hp != null) hp.removeModifier(healthKey);
         if (kb != null) kb.removeModifier(kbKey);
+        if (pw == Power.INFINITY && plugin.realms.tierOf(p) >= Realms.powerTier(pw.rarity) && hp != null)
+            hp.addModifier(new AttributeModifier(healthKey, 10, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.ANY));
         if (pw == Power.TITAN) {
             if (hp != null) hp.addModifier(new AttributeModifier(healthKey, 4, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.ANY));
             if (kb != null) kb.addModifier(new AttributeModifier(kbKey, 0.6, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.ANY));
@@ -1475,6 +1498,8 @@ final class Powers {
     /** `attacker` (or their summon/projectile) is about to deal `damage` to `victim`: returns the changed damage. */
     double dealing(Player attacker, LivingEntity victim, double damage) {
         Power pw = effective(attacker);
+        if (pw == Power.STAR_FORGER && plugin.realms.tierOf(attacker) >= Realms.powerTier(pw.rarity)
+                && (plugin.boxBosses.is(victim) || plugin.golem.is(victim) || plugin.storm.is(victim) || plugin.bosses.isBoss(victim))) damage *= 1.4;
         if (pw == Power.BERSERKER) {
             double frac = attacker.getHealth() / attacker.getAttribute(Attribute.MAX_HEALTH).getValue();
             if (frac < 0.5) damage *= 1 + (0.5 - frac) * 2;
@@ -1542,9 +1567,25 @@ final class Powers {
     /** Mining money multiplier from powers (Luck). */
     double mineMult(Player p) {
         double m = 1;
+        Power op = effective(p);
+        if (op != null && op.rarity.op() && Realms.powerTier(op.rarity) <= plugin.realms.tierOf(p)) {
+            if (op == Power.BLACK_HOLE) m *= 1.25;
+            else if (op == Power.REALITY_WARPER) m *= 1.4;
+            else if (op == Power.WORLD_EATER) m *= 2;
+        }
         if (effective(p) == Power.LUCK && ThreadLocalRandom.current().nextDouble() < 0.05) m *= 5;
         if (on(p, "fortune")) m *= 2;
         return m;
+    }
+
+    /** Moved to another box: strong powers that don't work here stop, and their passives come off. */
+    void boxChanged(Player p, int tier) {
+        Power pw = effective(p);
+        if (pw != null && pw.rarity.op() && Realms.powerTier(pw.rarity) > tier) {
+            endAll(p);
+            plugin.opPowers.stop(p);
+        }
+        applyPassive(p, plugin.profiles.get(p));
     }
 
     /** Clean up a player's running power effects (quit, power change). */

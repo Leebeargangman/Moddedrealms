@@ -77,6 +77,10 @@ public final class BoxPlugin extends JavaPlugin {
     Enchants enchants;
     Pets pets;
     Events events;
+    Realms realms;
+    BoxBosses boxBosses;
+    Bots bots;
+    OpPowers opPowers;
     private int boardTurn;
     NamespacedKey dmobKey;
     AntiCheat antiCheat;
@@ -98,6 +102,7 @@ public final class BoxPlugin extends JavaPlugin {
         profiles = new Profiles(this);
         profiles.load();
         mines = new Mines(this);
+        realms = new Realms(this); // adds the 75 mines in the bigger boxes
         spawn = new Spawn(this);
         plots = new Plots(this);
         menus = new Menus(this);
@@ -125,6 +130,9 @@ public final class BoxPlugin extends JavaPlugin {
         enchants = new Enchants(this);
         pets = new Pets(this);
         events = new Events(this);
+        boxBosses = new BoxBosses(this);
+        bots = new Bots(this);
+        opPowers = new OpPowers(this);
         antiCheat = new AntiCheat(this);
         perms = new Perms(this);
         world = Bukkit.getWorld("box");
@@ -169,6 +177,8 @@ public final class BoxPlugin extends JavaPlugin {
                 getLogger().warning("Couldn't save world.yml: " + e.getMessage());
             }
         }
+        realms.place(world);
+        realms.startBuilds(getDataFolder()); // the 15 bigger boxes are built once, a little each tick
         antiCheat.hook();
         perms.hook();
         for (Player p : Bukkit.getOnlinePlayers()) joined(p);
@@ -190,6 +200,9 @@ public final class BoxPlugin extends JavaPlugin {
             events.second();
             enchants.second();
             quests.guideTick(ticks / 20);
+            realms.second();
+            boxBosses.second();
+            bots.second();
         }, 40, 20);
         Bukkit.getScheduler().runTaskTimer(this, quests::minute, 1200, 1200);
         Bukkit.getScheduler().runTaskTimer(this, () -> {
@@ -204,6 +217,8 @@ public final class BoxPlugin extends JavaPlugin {
             if (ticks % 100 == 0) models.refreshBedrock();
             powers.tick(ticks);
             clones.tick();
+            boxBosses.tick();
+            bots.tick();
             pets.tick(ticks);
             if (ticks % 2 == 0) cosmetics.tick(ticks / 2);
         }, 1, 1);
@@ -239,6 +254,9 @@ public final class BoxPlugin extends JavaPlugin {
             plots.ownerOffline(world, pr);
         }
         if (pets != null) pets.shutdown();
+        if (bots != null) bots.clear();
+        if (boxBosses != null) boxBosses.shutdown();
+        if (realms != null) realms.shutdown();
         if (storm != null) storm.shutdown();
         if (vehicles != null) vehicles.shutdown();
         if (rifts != null) rifts.shutdown();
@@ -328,6 +346,8 @@ public final class BoxPlugin extends JavaPlugin {
         powers.quit(pl);
         hunger.quit(pl);
         clones.offline(pl);
+        realms.quit(pl);
+        opPowers.stop(pl);
         medical.clear(pl);
         guns.quit(pl);
         rifts.quit(pl);
@@ -409,7 +429,8 @@ public final class BoxPlugin extends JavaPlugin {
     boolean allowedArea(Location l) {
         int x = l.getBlockX(), z = l.getBlockZ();
         if (dungeon != null && dungeon.isDungeon(l.getWorld())) return true;
-        return l.getWorld() == world && ((Math.abs(x) <= 90 && Math.abs(z) <= 90) || (x >= Plots.ORIGIN - 8 && z >= Plots.ORIGIN - 8) || Train.inFrost(l));
+        return l.getWorld() == world && ((Math.abs(x) <= 90 && Math.abs(z) <= 90) || (x >= Plots.ORIGIN - 8 && z >= Plots.ORIGIN - 8) || Train.inFrost(l)
+                || (realms != null && realms.allowed(l)));
     }
 
     /** Can `by` hurt `t` with a power, gun, clone...? */
@@ -419,6 +440,8 @@ public final class BoxPlugin extends JavaPlugin {
             return !(t instanceof Player) && !clones.isClone(t) && (dungeon.isMob(t) || bosses.isBoss(t) || t instanceof org.bukkit.entity.Monster);
         if (golem.is(t)) return true;
         if (storm.is(t)) return true;
+        if (boxBosses.is(t)) return true;
+        if (bots.is(t)) return !realms.at(t.getLocation()).inPlaza(t.getLocation());
         if (t instanceof Player tp) return tp.getGameMode() == GameMode.SURVIVAL
                 && ((inPit(tp.getLocation()) && inPit(by.getLocation())) || bank.heistFight(tp.getLocation(), by.getLocation()) || pvpOk(by, tp));
         if (bank.isGuard(t)) return bank.robber != null;
@@ -572,6 +595,12 @@ public final class BoxPlugin extends JavaPlugin {
                 Bukkit.broadcast(Component.text(pl.getName() + " unlocked Mine #" + m.n + " (" + m.ore + ")!", m.color));
         if (p.rank == Train.RANK)
             Bukkit.broadcast(Component.text(pl.getName() + " can now ride the train to Frostpeak!", NamedTextColor.AQUA, TextDecoration.BOLD));
+        for (int t = 3; t <= Realms.tiers(); t++)
+            if (Realms.tierRank(t) == p.rank) {
+                Realms.Realm r = realms.get(t);
+                Bukkit.broadcast(Component.text("🔓 " + pl.getName() + " unlocked " + r.name + " (Box " + t + ")!", r.color, TextDecoration.BOLD));
+                pl.sendMessage(Component.text("Go there from /boxes. Up to " + Realms.cloneCap(t) + " clones work in it" + (Realms.cloneCap(t) > Realms.cloneCap(t - 1) ? " - make more in Workers!" : "."), NamedTextColor.GRAY));
+            }
         if (p.rank == 3) pl.sendMessage(Component.text("You can hire your first Clone now: Workers menu!", NamedTextColor.AQUA));
         if (p.rank == enchants.rebirthRank(p))
             pl.sendMessage(Component.text("✪ You can REBIRTH now: start over with a permanent money boost. Rank Up menu!", NamedTextColor.GOLD, TextDecoration.BOLD));
@@ -634,6 +663,12 @@ public final class BoxPlugin extends JavaPlugin {
                     .append(p.rebirths > 0 ? Component.text("  ✪" + p.rebirths, NamedTextColor.GOLD) : Component.empty()));
             l.add(Component.text("Next ", NamedTextColor.GRAY).append(Component.text(next, NamedTextColor.YELLOW)));
             l.add(Component.text("  "));
+            int tier = realms.tierOf(pl);
+            if (tier >= 2) {
+                Realms.Realm here = realms.get(tier);
+                l.add(Component.text("Box ", NamedTextColor.GRAY).append(Component.text(here.name, here.color)));
+                l.add(Component.text("Boss ", NamedTextColor.GRAY).append(Component.text(boxBosses.sidebar(here), boxBosses.alive(here) != null ? NamedTextColor.RED : NamedTextColor.GOLD)));
+            }
             l.add(Component.text("Event ", NamedTextColor.GRAY).append(Component.text(events.sidebar(), events.event != null ? events.event.color : NamedTextColor.WHITE)));
             l.add(Component.text("Golem ", NamedTextColor.GRAY).append(Component.text(golemLine, golem.alive() ? NamedTextColor.RED : NamedTextColor.GOLD)));
             l.add(Component.text("Storm ", NamedTextColor.GRAY).append(Component.text(storm.sidebar(), storm.alive() ? NamedTextColor.DARK_PURPLE : NamedTextColor.LIGHT_PURPLE)));
@@ -710,6 +745,7 @@ public final class BoxPlugin extends JavaPlugin {
             case "boosters" -> menus.boosters(pl);
             case "thanks" -> events.thanks(pl);
             case "travel" -> menus.travel(pl);
+            case "boxes" -> realms.menu(pl);
             case "settings" -> menus.settings(pl);
             case "tokens" -> pl.sendMessage(Component.text("You have " + Enchants.tokens(p.tokens) + " tokens. Spend them in /enchants and the Token Shop.", NamedTextColor.AQUA));
             case "plot" -> toPlot(pl);
@@ -768,10 +804,86 @@ public final class BoxPlugin extends JavaPlugin {
         if (a.length == 0) {
             s.sendMessage("/boxadmin give <player> <amount> | setrank <player> <rank> | orbs <player> <n> | power <player> <power> | tokens <player> <n> | eggs <player> <n> "
                     + "| booster <player> <money|tokens|global> <n> | rebirths <player> <n> | event <money_rush|token_storm|key_all|lucky_mine> | guide <player> <step|-1> "
-                    + "| golem | storm | resetmines | rebuild | reload | save");
+                    + "| golem | storm | resetmines | rebuild | reload | save | bots <on|off|count <n>|list|clear> | boxboss <box> | realm <box> <tp|rebuild> "
+                    + "| oporbs <player> <cosmic|godly|omega> <n>");
             return true;
         }
         switch (a[0].toLowerCase()) {
+            case "bots" -> {
+                String sub = a.length > 1 ? a[1].toLowerCase() : "";
+                switch (sub) {
+                    case "on", "off" -> {
+                        bots.setEnabled(sub.equals("on"));
+                        s.sendMessage("Bots are " + (bots.enabled() ? "ON" : "OFF (all removed)") + ".");
+                    }
+                    case "count" -> {
+                        if (a.length < 3) {
+                            s.sendMessage("/boxadmin bots count <0-8>  (now " + bots.perBox() + " a box, +1 in Box 1)");
+                            return true;
+                        }
+                        bots.setPerBox((int) parse(a[2]));
+                        s.sendMessage("Bots per box: " + bots.perBox() + " (+1 in Box 1). They respawn at the new count.");
+                    }
+                    case "clear" -> {
+                        bots.clear();
+                        s.sendMessage("Removed every bot (they come back while bots are on).");
+                    }
+                    case "list" -> {
+                        List<String> l = bots.describe();
+                        s.sendMessage("Bots: " + (bots.enabled() ? "ON" : "OFF") + ", " + bots.perBox() + " a box, " + bots.count() + " out now");
+                        for (String line : l) s.sendMessage(" - " + line);
+                    }
+                    default -> s.sendMessage("/boxadmin bots <on|off|count <n>|list|clear>  (now " + (bots.enabled() ? "ON" : "OFF") + ")");
+                }
+            }
+            case "boxboss" -> {
+                int t = a.length > 1 ? (int) parse(a[1]) : -1;
+                if (t < 2 || t > Realms.tiers()) {
+                    s.sendMessage("/boxadmin boxboss <2-" + Realms.tiers() + ">  (2 = Frostpeak; the box must be awake: someone in it)");
+                    return true;
+                }
+                Realms.Realm r = realms.get(t);
+                if (!r.active) {
+                    s.sendMessage(r.name + " is asleep (nobody in it) - go there first.");
+                    return true;
+                }
+                boxBosses.spawnNow(r);
+                s.sendMessage("Spawned the " + boxBosses.bossName(r) + " in " + r.name + ".");
+            }
+            case "realm" -> {
+                int t = a.length > 2 ? (int) parse(a[1]) : -1;
+                if (t < 1 || t > Realms.tiers()) {
+                    s.sendMessage("/boxadmin realm <1-" + Realms.tiers() + "> <tp|rebuild>");
+                    return true;
+                }
+                Realms.Realm r = realms.get(t);
+                if (a[2].equalsIgnoreCase("rebuild")) {
+                    if (r.def == null) {
+                        s.sendMessage("Only boxes 3-" + Realms.tiers() + " can be rebuilt here.");
+                        return true;
+                    }
+                    realms.rebuild(r);
+                    s.sendMessage("Rebuilding " + r.name + " in the background.");
+                } else if (s instanceof Player pl) {
+                    if (r.spawn == null || !realms.ready(r)) s.sendMessage(r.name + " isn't built yet.");
+                    else pl.teleport(r.spawn);
+                } else s.sendMessage("Players only.");
+            }
+            case "oporbs" -> {
+                Profile p = a.length > 3 ? profiles.byName(a[1]) : null;
+                Power.Rarity r = a.length > 3 ? switch (a[2].toLowerCase()) {
+                    case "cosmic" -> Power.Rarity.COSMIC;
+                    case "godly" -> Power.Rarity.GODLY;
+                    case "omega" -> Power.Rarity.OMEGA;
+                    default -> null;
+                } : null;
+                if (p == null || r == null) {
+                    s.sendMessage("/boxadmin oporbs <player> <cosmic|godly|omega> <n>");
+                    return true;
+                }
+                p.addOpOrb(r, (int) parse(a[3]));
+                s.sendMessage(p.name + " has " + p.opOrbs(r) + " " + r.label + " Orbs");
+            }
             case "give", "setrank" -> {
                 Profile p = a.length > 2 ? profiles.byName(a[1]) : null;
                 if (p == null) {

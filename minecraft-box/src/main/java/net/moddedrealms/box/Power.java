@@ -40,11 +40,26 @@ enum Power {
     PHANTOM("Phantom", Rarity.RARE, NamedTextColor.DARK_GRAY, Material.PHANTOM_MEMBRANE,
             new String[]{"Ghost Form", "Phase Dash", "Haunt", "Wraith"}, new int[]{20, 8, 12, 50}, "Nobody hears you"),
     LUCK("Luck", Rarity.COMMON, NamedTextColor.GREEN, Material.RABBIT_FOOT,
-            new String[]{"Lucky Roll", "Coin Rain", "Fortune Burst", "Jackpot"}, new int[]{20, 120, 90, 600}, "5% of blocks pay 5x");
+            new String[]{"Lucky Roll", "Coin Rain", "Fortune Burst", "Jackpot"}, new int[]{20, 120, 90, 600}, "5% of blocks pay 5x"),
+    // the strong ones: only from the bigger boxes' orbs, and they only work in those boxes (see Realms.powerTier)
+    BLACK_HOLE("Black Hole", Rarity.COSMIC, TextColor.color(0x7B68EE), Material.ECHO_SHARD,
+            new String[]{"Singularity", "Event Horizon", "Gravity Well", "Collapse"}, new int[]{6, 9, 18, 50}, "Mining pays +25%"),
+    METEOR_LORD("Meteor Lord", Rarity.COSMIC, NamedTextColor.GOLD, Material.MAGMA_CREAM,
+            new String[]{"Meteor", "Comet Dash", "Meteor Shower", "Extinction"}, new int[]{5, 8, 20, 55}, "Meteors that land on a mine mine it for you"),
+    STAR_FORGER("Star Forger", Rarity.GODLY, NamedTextColor.YELLOW, Material.GLOWSTONE_DUST,
+            new String[]{"Star Bolt", "Nova Ring", "Solar Beam", "Starfall"}, new int[]{4, 10, 16, 50}, "+40% damage to bosses"),
+    REALITY_WARPER("Reality Warper", Rarity.GODLY, NamedTextColor.LIGHT_PURPLE, Material.CHORUS_FRUIT,
+            new String[]{"Blink", "Fracture", "Mirror World", "Rewrite"}, new int[]{5, 12, 25, 60}, "Mining pays +40%"),
+    WORLD_EATER("World Eater", Rarity.OMEGA, NamedTextColor.DARK_RED, Material.DRAGON_BREATH,
+            new String[]{"Devour", "Maw", "Earthquake", "Consume"}, new int[]{4, 9, 18, 45}, "Every block you mine pays double"),
+    INFINITY("Infinity", Rarity.OMEGA, TextColor.color(0xFFF2A8), Material.END_CRYSTAL,
+            new String[]{"Infinity Beam", "Flight", "Time Freeze", "Big Bang"}, new int[]{4, 30, 30, 60}, "Cooldowns 25% faster, +5 hearts");
 
     enum Rarity {
         COMMON("Common", NamedTextColor.WHITE, 50), RARE("Rare", NamedTextColor.BLUE, 28), EPIC("Epic", NamedTextColor.DARK_PURPLE, 15),
-        LEGENDARY("Legendary", NamedTextColor.GOLD, 5.5), MYTHICAL("Mythical", NamedTextColor.LIGHT_PURPLE, 1.5);
+        LEGENDARY("Legendary", NamedTextColor.GOLD, 5.5), MYTHICAL("Mythical", NamedTextColor.LIGHT_PURPLE, 1.5),
+        // never from a Power Orb: Cosmic, Godly and Omega Orbs (bigger boxes' shops and bosses) roll these
+        COSMIC("Cosmic", TextColor.color(0x7B68EE), 0), GODLY("Godly", TextColor.color(0xFFD700), 0), OMEGA("Omega", TextColor.color(0xFF2D55), 0);
 
         final String label;
         final TextColor color;
@@ -54,6 +69,11 @@ enum Power {
             this.label = label;
             this.color = color;
             this.weight = weight;
+        }
+
+        /** One of the strong rarities that only work in the bigger boxes. */
+        boolean op() {
+            return ordinal() > MYTHICAL.ordinal();
         }
 
         static Rarity roll() {
@@ -93,6 +113,13 @@ enum Power {
         } catch (IllegalArgumentException e) {
             return null;
         }
+    }
+
+    /** A power of exactly this rarity. */
+    static Power roll(Rarity r) {
+        List<Power> of = new ArrayList<>();
+        for (Power p : values()) if (p.rarity == r) of.add(p);
+        return of.get(ThreadLocalRandom.current().nextInt(of.size()));
     }
 
     static Power roll() {

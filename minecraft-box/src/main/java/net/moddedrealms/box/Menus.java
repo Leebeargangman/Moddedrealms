@@ -79,6 +79,10 @@ final class Menus {
                         t("Blocks mined: " + Econ.num(p.mined), NamedTextColor.GRAY)));
         head.editMeta(org.bukkit.inventory.meta.SkullMeta.class, sm -> sm.setOwningPlayer(pl));
         set(m, 4, head, null);
+        int unlocked = Realms.highestTier(p.rank);
+        set(m, 8, item(Material.ENDER_EYE, t("All Boxes", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
+                List.of(t("17 boxes, each bigger than the last", NamedTextColor.GRAY), t("You've unlocked " + unlocked + "/" + Realms.tiers(), NamedTextColor.GREEN),
+                        t("/boxes", NamedTextColor.DARK_GRAY))), c -> plugin.realms.menu(pl));
         boolean daily = plugin.quests.dailyReady(p);
         int claim = plugin.quests.claimable(p);
         set(m, 10, glow(item(Material.CHEST, t("Daily Reward", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
@@ -139,6 +143,8 @@ final class Menus {
     void travel(Player pl) {
         Profile p = plugin.profiles.get(pl);
         Menu m = open(pl, 3, "Travel");
+        set(m, 4, item(Material.ENDER_EYE, t("All Boxes", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
+                List.of(t("Ember Canyon, Verdant Vault... Omega Core", NamedTextColor.GRAY), t("Bigger boxes, better mines, stronger bosses", NamedTextColor.GRAY))), c -> plugin.realms.menu(pl));
         set(m, 10, item(Material.GRASS_BLOCK, t("Spawn", NamedTextColor.YELLOW).decorate(TextDecoration.BOLD),
                 List.of(t("NPCs, crates, the Ore Golem", NamedTextColor.GRAY))), c -> plugin.toSpawn(pl));
         set(m, 11, item(Material.GOLD_BLOCK, t("My Plot", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
@@ -148,7 +154,7 @@ final class Menus {
                 List.of(t(best.ore, NamedTextColor.GRAY), t("On top of the cube", NamedTextColor.DARK_GRAY))), c -> {
             pl.closeInventory();
             plugin.vehicles.despawn(pl);
-            pl.teleport(new org.bukkit.Location(plugin.world, best.cx + 0.5, best.y + Mines.HEIGHT + 0.1, best.cz + 0.5));
+            pl.teleport(new org.bukkit.Location(plugin.world, best.cx + 0.5, best.y + best.height + 0.1, best.cz + 0.5));
         });
         set(m, 13, item(Material.CHISELED_STONE_BRICKS, t("The Dungeon", NamedTextColor.DARK_RED).decorate(TextDecoration.BOLD),
                 List.of(t("Mobs, bosses, crate keys, Rifts", NamedTextColor.GRAY))), c -> {
@@ -436,19 +442,17 @@ final class Menus {
             });
             slot += 2;
         }
-        slot = 19;
+        int[] vslots = {19, 20, 21, 22, 23, 24, 25, 28};
+        slot = 0;
         for (Vehicles.Type vt : Vehicles.Type.values()) {
             boolean owned = p.vehicles.contains(vt.name());
             boolean locked = p.rank < vt.rank;
             double cost = plugin.vehicles.cost(vt);
             List<Component> lore = new ArrayList<>();
-            lore.add(t(switch (vt) {
-                case MINE_KART -> "Quick little kart";
-                case QUAD_BIKE -> "Fast, and jumps (space)";
-                case HOVER_DRILL -> "Hovers (space to climb) and drills through mines";
-            }, NamedTextColor.GRAY));
+            lore.add(t(vt.blurb, NamedTextColor.GRAY));
+            if (vt.tier > 1) lore.add(t("Works in " + Realms.tierName(vt.tier) + " (Box " + vt.tier + ") and up", NamedTextColor.DARK_GRAY));
             lore.add(owned ? t("Click to ride!", NamedTextColor.GREEN) : locked ? t("Needs Rank " + vt.rank, NamedTextColor.RED) : price(p, cost));
-            set(m, slot, item(locked && !owned ? Material.BARRIER : vt.icon, t(vt.label, owned ? NamedTextColor.GREEN : NamedTextColor.YELLOW).decorate(TextDecoration.BOLD), lore), c -> {
+            set(m, vslots[slot], item(locked && !owned ? Material.BARRIER : vt.icon, t(vt.label, owned ? NamedTextColor.GREEN : NamedTextColor.YELLOW).decorate(TextDecoration.BOLD), lore), c -> {
                 if (!owned) {
                     if (locked) {
                         plugin.deny(pl, "The " + vt.label + " needs Rank " + vt.rank);
@@ -460,7 +464,7 @@ final class Menus {
                 pl.closeInventory();
                 plugin.vehicles.spawn(pl, vt);
             });
-            slot += 2;
+            slot++;
         }
         set(m, 31, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> main(pl));
         pl.openInventory(m.inv);
@@ -515,7 +519,8 @@ final class Menus {
             lore.add(t(pw.rarity.label, pw.rarity.color));
             for (int i = 0; i < 4; i++) lore.add(t("• " + pw.abilities[i] + " (" + pw.cooldowns[i] + "s)", NamedTextColor.GRAY));
             lore.add(t("Passive: " + pw.passive, NamedTextColor.GREEN));
-            lore.add(lvl == 0 ? t("Not unlocked - roll Power Orbs!", NamedTextColor.RED)
+            if (pw.rarity.op()) lore.add(t("Only works in Box " + Realms.powerTier(pw.rarity) + " (" + Realms.tierName(Realms.powerTier(pw.rarity)) + ") and up", NamedTextColor.DARK_RED));
+            lore.add(lvl == 0 ? t(pw.rarity.op() ? "Not unlocked - from " + pw.rarity.label + " Orbs (box shops, box bosses)" : "Not unlocked - roll Power Orbs!", NamedTextColor.RED)
                     : active ? t("EQUIPPED • Level " + lvl, NamedTextColor.GOLD) : t("Level " + lvl + " • Click to equip", NamedTextColor.YELLOW));
             ItemStack it = item(lvl == 0 ? Material.GRAY_DYE : pw.icon, t(pw.label, lvl == 0 ? NamedTextColor.DARK_GRAY : pw.color).decorate(TextDecoration.BOLD), lore);
             if (active) it.editMeta(mm -> mm.setEnchantmentGlintOverride(true));
@@ -530,6 +535,18 @@ final class Menus {
             pl.closeInventory();
             plugin.powers.openOrb(pl, false);
         });
+        Power.Rarity[] ops = {Power.Rarity.COSMIC, Power.Rarity.GODLY, Power.Rarity.OMEGA};
+        for (int i = 0; i < ops.length; i++) {
+            Power.Rarity r = ops[i];
+            int have = p.opOrbs(r);
+            set(m, 45 + i, glow(item(have > 0 ? Material.HEART_OF_THE_SEA : Material.GRAY_DYE, t("Open a " + r.label + " Orb", r.color).decorate(TextDecoration.BOLD),
+                    List.of(t("You have " + have, NamedTextColor.GRAY), t("Rolls a " + r.label + " power (or levels one up)", NamedTextColor.GRAY),
+                            t(r.label + " powers only work in Box " + Realms.powerTier(r) + " and up", NamedTextColor.DARK_GRAY),
+                            t("From box shops and box bosses", NamedTextColor.DARK_GRAY))), have > 0), have <= 0 ? null : c -> {
+                pl.closeInventory();
+                plugin.powers.openOpOrb(pl, r);
+            });
+        }
         set(m, 50, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> main(pl));
         pl.openInventory(m.inv);
     }
@@ -692,7 +709,7 @@ final class Menus {
                 workers(pl);
             });
         } else set(m, 7, item(Material.PLAYER_HEAD, t("Clones: " + clones + "/" + maxClones, NamedTextColor.AQUA),
-                List.of(t("More clones at higher ranks (max 6)", NamedTextColor.GRAY))), null);
+                List.of(t("More clones with every bigger box you unlock", NamedTextColor.GRAY), t("(up to 30; each box lets out its own number)", NamedTextColor.DARK_GRAY))), null);
         if (clones > 0) set(m, 8, item(Material.DIAMOND_SWORD, t("Clone Orders & Weapons", NamedTextColor.AQUA).decorate(TextDecoration.BOLD),
                 List.of(t("Pick a formation, give each clone", NamedTextColor.GRAY), t("a job and a weapon, and say when", NamedTextColor.GRAY),
                         t("it should pull back to heal", NamedTextColor.GRAY),

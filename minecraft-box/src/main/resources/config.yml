@@ -1,18 +1,21 @@
 # ModdedrealmsBox balance. /boxadmin reload after changing.
 ranks:
-  max: 40
+  max: 600               # 15 bigger boxes unlock from rank 40 to 500
   base-cost: 600          # cost of Rank 2; each rank after costs `growth` times more
   growth: 1.85
   money-bonus-per-rank: 0.10
+  growth-after-40: 1.07   # ranks past 40 (the bigger boxes) cost this much more each
 mines:
   block-value: 5          # Mine #1 block (ores pay double); each mine after pays `value-growth` times more
   value-growth: 3
+  blocks-per-rank: 800    # mines in the bigger boxes: about this many blocks (times your money bonus) pay for a rank
 gens:
   base-rate: 4            # Coal Gen money every 5 s; each tier after makes `rate-growth` times more
   rate-growth: 3.2
   pays-back-minutes: 15
   rank-step: 3            # gen tier t needs rank 1 + (t-1) * rank-step
   base-slots: 4           # gens allowed = base-slots + rank
+  hours-per-rank: 48      # the bigger boxes' gens: one gen pays for a rank in about this many hours
 workers:
   miner-cost: 1000        # 2nd miner (the first is free); each after costs `miner-cost-growth` times more
   miner-cost-growth: 4
@@ -48,3 +51,16 @@ dungeon:
   player-damage-bonus: 1.5   # players' hits on dungeon mobs (not bosses) do this much more
 events:
   every-minutes: 20       # a random server event (Money Rush, Token Storm, Key Party, Lucky Mine) this often; the first after a third of it
+boxes:
+  build-ms-per-tick: 12       # building the 15 bigger boxes (once, in the background): milliseconds of work per tick
+  boss-every-minutes: 8       # each box's boss comes while players are in the box (the first after half this)
+  boss-stays-minutes: 6       # and leaves if nobody beats it in time
+  boss-health-base: 5000      # the Frostpeak boss; each box after adds boss-health-per-box
+  boss-health-per-box: 2700
+  boss-health-per-player: 0.6 # x(1 + this per extra player in the box)
+bots:
+  enabled: true               # /boxadmin bots on|off (saved in bots.yml, which wins over this)
+  per-box: 3                  # bots in each awake box (+1 in Box 1); /boxadmin bots count <n>
+  respawn-seconds: 30
+  kill-reward: 0.004          # beating a bot pays this share of your next rank's cost (x1.1 per box)
+  chat-seconds: 120           # about how often a bot says something to the players in its box

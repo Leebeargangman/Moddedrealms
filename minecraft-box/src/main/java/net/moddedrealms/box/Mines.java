@@ -33,6 +33,9 @@ final class Mines {
         final Material[] blocks;
         final int[] weights;
         int cx, cz, y;
+        int size = SIZE, height = HEIGHT;
+        Set<Material> filler; // blocks that pay single (null = the usual filler blocks)
+        int realm; // 3-17 for the mines in the new boxes, 0 for Box 1 and Frostpeak
         int left;
         long lastRefill;
 
@@ -49,12 +52,12 @@ final class Mines {
         }
 
         int total() {
-            return SIZE * SIZE * HEIGHT;
+            return size * size * height;
         }
 
         boolean contains(int x, int yy, int z) {
-            int h = SIZE / 2;
-            return x >= cx - h && x <= cx + h && z >= cz - h && z <= cz + h && yy >= y && yy < y + HEIGHT;
+            int h = size / 2;
+            return x >= cx - h && x <= cx + h && z >= cz - h && z <= cz + h && yy >= y && yy < y + height;
         }
 
         boolean isMineBlock(Material m) {
@@ -115,7 +118,7 @@ final class Mines {
     }
 
     static int rankFor(int mine) {
-        return 1 + (mine - 1) * 2;
+        return mine >= Realms.FIRST_MINE ? Realms.mineRank(mine) : 1 + (mine - 1) * 2;
     }
 
     Mine at(int x, int y, int z) {
@@ -130,11 +133,12 @@ final class Mines {
     }
 
     double value(Mine m, Material block) {
-        return plugin.econ.blockValue(m.n) * (FILLER.contains(block) ? 1 : 2);
+        return plugin.econ.blockValue(m.n) * ((m.filler != null ? m.filler : FILLER).contains(block) ? 1 : 2);
     }
 
     void buildAll(World w) {
         for (Mine m : list) {
+            if (m.realm > 0) continue; // built with their box, labelled while it's awake
             int h = SIZE / 2;
             if (m.n > 10) {
                 for (int x = m.cx - h - 1; x <= m.cx + h + 1; x++)
@@ -158,17 +162,17 @@ final class Mines {
     }
 
     void refill(World w, Mine m, boolean announce) {
-        int h = SIZE / 2;
+        int h = m.size / 2;
         for (Player p : w.getPlayers()) {
             Location l = p.getLocation();
             if (m.contains(l.getBlockX(), l.getBlockY(), l.getBlockZ()) || m.contains(l.getBlockX(), l.getBlockY() - 1, l.getBlockZ())) {
-                p.teleport(new Location(w, m.cx + 0.5, m.y + HEIGHT + 0.1, m.cz + 0.5, l.getYaw(), l.getPitch()));
+                p.teleport(new Location(w, m.cx + 0.5, m.y + m.height + 0.1, m.cz + 0.5, l.getYaw(), l.getPitch()));
                 if (announce) p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1, 1);
             }
         }
         for (int x = m.cx - h; x <= m.cx + h; x++)
             for (int z = m.cz - h; z <= m.cz + h; z++)
-                for (int y = m.y; y < m.y + HEIGHT; y++) {
+                for (int y = m.y; y < m.y + m.height; y++) {
                     Block b = w.getBlockAt(x, y, z);
                     b.setType(m.random(), false);
                 }
@@ -180,6 +184,7 @@ final class Mines {
     void tick(World w) {
         long now = System.currentTimeMillis();
         for (Mine m : list) {
+            if (m.realm > 0 && !plugin.realms.get(m.realm).active) continue; // its box is asleep (and maybe not loaded)
             if (m.left < m.total() * 0.4 || (m.left < m.total() && now - m.lastRefill > 10 * 60_000L)) {
                 refill(w, m, true);
                 for (Player p : w.getPlayers())

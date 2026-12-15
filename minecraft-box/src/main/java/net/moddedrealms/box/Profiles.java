@@ -61,6 +61,11 @@ final class Profiles {
         return pr;
     }
 
+    Profile get(java.util.UUID id) {
+        Player p = org.bukkit.Bukkit.getPlayer(id);
+        return p != null ? get(p) : map.get(id);
+    }
+
     Profile byName(String name) {
         for (Profile p : map.values()) if (p.name.equalsIgnoreCase(name)) return p;
         return null;
