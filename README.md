@@ -7,6 +7,7 @@ The official website for **Moddedrealms** (Modrealms for short), the Minecraft s
 - **Optional accounts**: players and staff can sign in. Players link their Minecraft account by typing `/link CODE` in-game (proof they own it), follow their reports and feedback, read staff replies, and see reports made about them once staff have reviewed them. Staff ranks sync from the server and unlock the **staff dashboard** for handling reports and feedback. Optional email notifications and password resets.
 - **Minecraft plugin**: `minecraft-plugin/ModdedrealmsLink-1.0.0.jar` for Paper 1.21.4+ handles `/link` and syncs ranks from LuckPerms or Vault.
 - **Test players plugin**: `minecraft-test-players/ModdedrealmsTestPlayers-1.3.0.jar` for Paper 1.21.11 spawns simulated players for performance testing, controllable from the Bots page (see `minecraft-test-players/README.md`).
+- **Box leaderboard** (`/leaderboard`): live boards from the Box server (richest, top earners, highest rank, most gens, boss slayers, PvP, mobs, playtime, blocks, tokens) with player heads. The Box plugin sends every player's stats once a minute to `POST /api/plugin/box-stats` (same `PLUGIN_API_KEY` as the Link plugin); the page reads `GET /api/leaderboard` and refreshes itself.
 - **Live data**: online players (as shown in the Minecraft server list), Discord member and online counts, and your latest YouTube uploads. These update automatically.
 - **Short links**: `yourdomain.com/discord`, `/youtube`, `/modrinth`, `/feedback`, `/report`.
 - **AI bots (staff)**: the **Bots** page lets staff chat with AI-driven Minecraft bots, give them orders and
@@ -18,6 +19,7 @@ The official website for **Moddedrealms** (Modrealms for short), the Minecraft s
 website/            The site itself (HTML, CSS, JS, fonts, images)
   index.html        Homepage
   support.html      Feedback & Reports page
+  leaderboard.html  Box leaderboard
   signin.html       Sign in / create account
   account.html      Player account page
   admin.html        Staff dashboard

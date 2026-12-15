@@ -50,6 +50,7 @@ public final class BoxPlugin extends JavaPlugin {
 
     final Econ econ = new Econ();
     Profiles profiles;
+    WebStats webStats;
     Mines mines;
     Spawn spawn;
     Plots plots;
@@ -256,6 +257,8 @@ public final class BoxPlugin extends JavaPlugin {
             spawn.updateStormBoard(profiles.stormTop(10));
         }, 40, 200);
         Bukkit.getScheduler().runTaskTimer(this, profiles::save, 1200, 1200);
+        webStats = new WebStats(this);
+        webStats.start();
         getLogger().info("Box ready: " + mines.list.size() + " mines, " + profiles.all().size() + " players known");
     }
 
@@ -267,6 +270,7 @@ public final class BoxPlugin extends JavaPlugin {
             pr.lastSeen = now;
             plots.ownerOffline(world, pr);
         }
+        if (webStats != null) webStats.stop();
         if (storage != null) storage.shutdown();
         if (pets != null) pets.shutdown();
         if (bots != null) bots.clear();
@@ -1030,9 +1034,14 @@ public final class BoxPlugin extends JavaPlugin {
                 for (Player pl : Bukkit.getOnlinePlayers()) plots.ownerOnline(world, profiles.get(pl));
                 s.sendMessage("Spawn, mines and plot entities rebuilt.");
             }
+            case "webstats" -> {
+                s.sendMessage(webStats.status());
+                webStats.push(s);
+            }
             case "reload" -> {
                 reloadConfig();
                 econ.load(getConfig());
+                webStats.start();
                 s.sendMessage("Config reloaded.");
             }
             case "save" -> {
