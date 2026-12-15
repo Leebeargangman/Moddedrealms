@@ -430,6 +430,13 @@ final class CityCommand implements TabExecutor {
                 List<Car> mine = cars.ownedBy(p);
                 if (mine.isEmpty()) { plugin.deny(s, "You don't have a car"); return; }
                 Car c = mine.getFirst();
+                // cars don't come to you: the GPS shows the way (staff can still fetch one with /car call here)
+                if (!(a.length > 1 && a[1].equalsIgnoreCase("here") && p.hasPermission("realmcity.admin"))) {
+                    int dist = (int) Math.hypot(c.x - p.getX(), c.z - p.getZ());
+                    if (plugin.jobs.of(p) == null) plugin.city.gps.put(p.getUniqueId(), new CityPlan.Target("Your car", c.x, c.y, c.z));
+                    plugin.tell(s, "Your car is " + dist + " blocks away. Follow the GPS arrow at the top to walk to it.");
+                    return;
+                }
                 if (c.occupied()) { plugin.deny(s, "Someone is in your car"); return; }
                 Location l = p.getLocation();
                 double yaw = Math.toRadians(l.getYaw());

@@ -196,7 +196,9 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     private final Map<UUID, Location> lastPos = new HashMap<>();
     private final Map<UUID, Double> moved = new HashMap<>();
     private final Map<UUID, Integer> searchAt = new HashMap<>(), searchDue = new HashMap<>(); // gun searches: next chance, result due
-    private final Map<UUID, Car> unlicensed = new HashMap<>(); // seen driving without a licence: this car goes to the impound
+    private final Map<UUID, Car> unlicensed = new HashMap<>();
+    private final Map<UUID, Double> officerHp = new HashMap<>();   // officers who have been shot
+    private final Map<UUID, Integer> shotPolice = new HashMap<>(); // players who shot at the police, and when // seen driving without a licence: this car goes to the impound
     private final Map<UUID, UUID> escorting = new HashMap<>(); // officer -> cuffed player walking behind
     private final Map<UUID, Integer> knocked = new HashMap<>();
     private final Set<UUID> arrestOnRespawn = new java.util.HashSet<>();
@@ -486,7 +488,8 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         if (le instanceof Player v && !onDuty(shooter)) { // a civilian shooting someone
             v.damage(dmg * cfgD("gun-damage-scale", 0.5), shooter);
             v.getWorld().spawnParticle(Particle.BLOCK, at, 8, 0.1, 0.1, 0.1, Material.REDSTONE_BLOCK.createBlockData());
-            offence(shooter, "shooting someone", 2, true);
+            Wanted ww = wanted.get(shooter.getUniqueId());
+            if (ww == null || plugin.ticks() - ww.seenAt > 200 || !ww.crimes.contains("shooting someone")) offence(shooter, "shooting someone", 2, true);
             return;
         }
         if (le instanceof Player v) {
@@ -499,6 +502,10 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             return;
         }
         if (le instanceof Mannequin m && plugin.crime.hurt(shooter, m, dmg, true)) return;
+        if (le instanceof Mannequin m && !onDuty(shooter) && OFFICER.equals(m.getPersistentDataContainer().get(plugin.kKind, PersistentDataType.STRING))) {
+            officerShot(shooter, m, dmg, at);
+            return;
+        }
         if (le instanceof Mannequin m) {
             Suspect s = suspectOf(m);
             if (s != null) {
@@ -514,6 +521,37 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             return;
         }
         le.damage(dmg, shooter);
+    }
+
+    /** Someone shot a police officer: a very serious crime; enough hits and the officer goes down. */
+    private void officerShot(Player shooter, Mannequin m, double dmg, Location at) {
+        int now = plugin.ticks();
+        m.getWorld().spawnParticle(Particle.BLOCK, at, 10, 0.1, 0.1, 0.1, Material.REDSTONE_BLOCK.createBlockData());
+        m.getWorld().playSound(m.getLocation(), Sound.ENTITY_PLAYER_HURT, SoundCategory.NEUTRAL, 1f, 0.9f);
+        Integer before = shotPolice.put(shooter.getUniqueId(), now);
+        if (before == null || now - before > 200) offence(shooter, "shooting at the police", Math.max(1, 4 - level(shooter)), true);
+        double hp = officerHp.getOrDefault(m.getUniqueId(), cfgD("officer-health", 30)) - dmg;
+        officerHp.put(m.getUniqueId(), hp);
+        if (hp > 0) return;
+        officerHp.remove(m.getUniqueId());
+        for (Unit u : new ArrayList<>(units)) {
+            if (u.officer == m) {
+                u.officer = null;
+                dropUnit(u);
+            }
+            int i = u.squad.indexOf(m);
+            if (i >= 0) {
+                u.squad.remove(i);
+                if (i < u.squadAt.size()) u.squadAt.remove(i);
+            }
+        }
+        m.getPersistentDataContainer().set(plugin.kKind, PersistentDataType.STRING, Crime.BODY);
+        m.setDescription(null);
+        m.setPose(org.bukkit.entity.Pose.SLEEPING, true);
+        plugin.getLogger().info("Officer down, shot by " + shooter.getName());
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            if (m.isValid()) m.remove();
+        }, 20L * 30);
     }
 
     /** A round hit a tyre: true if it may burst (the car is fair game), else a warning. */
@@ -1229,6 +1267,19 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             return;
         }
         boolean running = t != null && moved.getOrDefault(t.getUniqueId(), 0.0) > 0.05;
+        // they shot at the police: officers draw their pistols and shoot back until the suspect is down
+        if (t != null && now - shotPolice.getOrDefault(t.getUniqueId(), -999999) < 20 * cfg("return-fire-seconds", 60)
+                && dist > 1.8 && dist < 30 && t.getHealth() > cfgD("swat-stop-health", 6)) {
+            m.getEquipment().setItemInMainHand(plugin.guns.item("pistol"));
+            double[] at = {u.ox, u.oy, u.oz};
+            face(m, at, t);
+            if (now >= u.taseAt) {
+                u.taseAt = now + 16 + random.nextInt(10);
+                squadFire(m, at, t, dist, now);
+            }
+            if (dist > 10) walk(m, u, tx, tz, 0.14);
+            return;
+        }
         if (t != null) {
             // first the gun (or taser) comes out: "hands up!", and a moment to give up
             if (!u.warned && dist < cfgD("surrender-distance", 12)) {
@@ -1912,6 +1963,38 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         plugin.traffic.driver(u.car).chaseCar = car;
         flee(s);
         plugin.getLogger().info("Car chase: police car " + u.car.id + " after stolen car " + car.id + " near " + (int) car.x + " " + (int) car.z);
+    }
+
+    /** Now and then a shooting in the street: an NPC kills a passer-by and runs; NPC police go after them on foot. */
+    boolean ambientShooting(Location near) {
+        Mannequin victim = plugin.pedestrians.near(near, 70);
+        if (victim == null || victim.getLocation().distance(near) < 16) return false;
+        World w = victim.getWorld();
+        Location vl = victim.getLocation();
+        Suspect s = new Suspect();
+        s.name = Jobs.NAMES[random.nextInt(Jobs.NAMES.length)];
+        s.crime = "murder";
+        s.serious = true;
+        s.state = RUN;
+        double a = random.nextDouble() * Math.PI * 2;
+        s.x = vl.getX() + Math.cos(a) * 3;
+        s.y = vl.getY();
+        s.z = vl.getZ() + Math.sin(a) * 3;
+        if (!standable(w, s.x, s.y, s.z)) {
+            s.x = vl.getX();
+            s.z = vl.getZ();
+        }
+        s.world = w;
+        s.tiredAt = plugin.ticks() + 20 * 25;
+        if (!body(s)) return false;
+        s.m.getEquipment().setItemInMainHand(plugin.guns.item("pistol"));
+        w.playSound(vl, "realmcity:gun.pistol", SoundCategory.PLAYERS, 4f, 1f);
+        plugin.crime.kill(victim);
+        suspects.add(s);
+        Unit u = dispatch(vl, 25, 60, null, null, 0);
+        if (u != null) u.targetSuspect = s;
+        plugin.getLogger().info("Street shooting near " + vl.getBlockX() + " " + vl.getBlockZ() + (u == null ? " (no police car free)" : ", police car " + u.car.id + " responding"));
+        return true;
     }
 
     private Suspect stolenCar(Car car, UUID officer) {
@@ -3008,6 +3091,24 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 if (out != null) p.teleport(out);
                 plugin.getLogger().info("Bail: " + p.getName() + " paid " + cost);
             }
+            case "npc" -> { // staff: set off NPC crime near a player (tests, demos)
+                if (!admin || a.length < 3) {
+                    plugin.deny(s, "/police npc mug|steal|shoot <player> (admins)");
+                    return true;
+                }
+                Player t = plugin.getServer().getPlayer(a[2]);
+                if (t == null) {
+                    plugin.deny(s, "Not online: " + a[2]);
+                    return true;
+                }
+                boolean ok = switch (a[1].toLowerCase()) {
+                    case "mug" -> plugin.crime.mug(t, plugin.ticks());
+                    case "steal" -> plugin.crime.stealCar(t);
+                    case "shoot" -> ambientShooting(t.getLocation());
+                    default -> false;
+                };
+                plugin.tell(s, ok ? "Done." : "Couldn't (mug: on foot outdoors; steal: an unlocked car of theirs 35-160 blocks away; shoot: a passer-by 16-70 blocks away).");
+            }
             case "shops" -> { // staff: the shopkeepers and the bank teller standing now
                 if (!admin) return true;
                 List<String> w = plugin.crime.where();
@@ -3181,7 +3282,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             if (a.length == 1) out.addAll(List.of("guilty", "not-guilty"));
         } else if (a.length == 1) {
             out.addAll(List.of("backup", "work", "bail"));
-            if (s.hasPermission("realmcity.admin")) out.addAll(List.of("wanted", "clear", "release", "gear", "chase", "call", "units", "send", "gunzone", "impound", "cell", "jail", "shops"));
+            if (s.hasPermission("realmcity.admin")) out.addAll(List.of("wanted", "clear", "release", "gear", "chase", "call", "units", "send", "gunzone", "impound", "cell", "jail", "shops", "npc"));
         } else if (a.length == 2 && List.of("wanted", "clear", "free", "release", "send", "jail").contains(a[0].toLowerCase())) {
             for (Player p : plugin.getServer().getOnlinePlayers()) out.add(p.getName());
         } else if (a.length == 2 && a[0].equalsIgnoreCase("call")) out.addAll(List.of("theft", "chase"));
