@@ -266,6 +266,10 @@ final class Cars implements Listener {
             return;
         }
         boolean mine = p.getUniqueId().toString().equals(c.owner);
+        if (c.impoundFine < 0) {
+            plugin.deny(p, "This car was reported stolen: the police are still checking it over.");
+            return;
+        }
         if (c.impoundFine > 0) {
             plugin.deny(p, mine ? "Your car is impounded. Pay the " + Money.fmt(c.impoundFine) + " fine in your phone (My car) first." : "This car is impounded.");
             return;

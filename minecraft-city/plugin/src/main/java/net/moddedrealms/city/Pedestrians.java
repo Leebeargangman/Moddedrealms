@@ -168,6 +168,13 @@ final class Pedestrians implements Listener {
         });
     }
 
+    /** A walker within r blocks of l, or null. */
+    Mannequin near(Location l, double r) {
+        for (Walker k : walkers)
+            if (k.m != null && k.m.isValid() && k.m.getWorld() == l.getWorld() && Math.hypot(k.x - l.getX(), k.z - l.getZ()) < r) return k.m;
+        return null;
+    }
+
     /** Stops walking this one about (they were hurt badly): the entity is left where it is. */
     void forget(Mannequin m) {
         walkers.removeIf(k -> k.m == m);

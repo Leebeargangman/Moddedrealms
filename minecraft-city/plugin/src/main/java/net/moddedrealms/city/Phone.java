@@ -379,6 +379,10 @@ final class Phone implements Listener, TabExecutor {
             plugin.deny(p, "Your car is in the city.");
             return;
         }
+        if (c.impoundFine < 0) {
+            plugin.deny(p, "Your car was stolen. The police are looking for it: it'll be at the impound lot soon.");
+            return;
+        }
         if (c.impoundFine > 0) {
             long fine = c.impoundFine;
             if (!plugin.money.take(p, fine)) {
