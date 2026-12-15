@@ -140,6 +140,36 @@ const MIGRATIONS = [
     last_used_at  TEXT
   );
   `,
+  `
+  -- Box leaderboard: the latest snapshot of every Box player's stats, sent by the Box plugin (leaderboard.js).
+  CREATE TABLE box_stats (
+    uuid           TEXT PRIMARY KEY,
+    name           TEXT NOT NULL,
+    money          REAL NOT NULL DEFAULT 0,
+    earned         REAL NOT NULL DEFAULT 0,
+    rank           INTEGER NOT NULL DEFAULT 1,
+    rebirths       INTEGER NOT NULL DEFAULT 0,
+    gens           INTEGER NOT NULL DEFAULT 0,
+    kills          INTEGER NOT NULL DEFAULT 0,
+    boss_kills     INTEGER NOT NULL DEFAULT 0,
+    storm_kills    INTEGER NOT NULL DEFAULT 0,
+    mob_kills      INTEGER NOT NULL DEFAULT 0,
+    play_minutes   INTEGER NOT NULL DEFAULT 0,
+    blocks         INTEGER NOT NULL DEFAULT 0,
+    tokens_earned  REAL NOT NULL DEFAULT 0,
+    last_seen      INTEGER NOT NULL DEFAULT 0,
+    online         INTEGER NOT NULL DEFAULT 0,
+    updated_at     TEXT NOT NULL
+  );
+
+  -- When each game server last sent its stats.
+  CREATE TABLE stat_pushes (
+    server     TEXT PRIMARY KEY,
+    pushed_at  TEXT NOT NULL,
+    players    INTEGER NOT NULL DEFAULT 0,
+    online     INTEGER NOT NULL DEFAULT 0
+  );
+  `,
 ];
 
 fs.mkdirSync(config.dataDir, { recursive: true });

@@ -67,3 +67,11 @@ bots:
   respawn-seconds: 30
   kill-reward: 0.004          # beating a bot pays this share of your next rank's cost (x1.1 per box)
   chat-seconds: 120           # about how often a bot says something to the players in its box
+website:
+  # The leaderboard on moddedrealms.net/leaderboard. Every player's Box stats go to the website this often.
+  # url / api-key empty = use the Moddedrealms Link plugin's website-url / api-key. /boxadmin webstats = send now.
+  enabled: true
+  push-seconds: 60
+  url: ""
+  api-key: ""
+  hide: []                    # names kept off the website leaderboard (staff test accounts)

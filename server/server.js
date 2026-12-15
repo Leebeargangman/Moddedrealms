@@ -22,6 +22,7 @@ const { config } = require("./config");
 require("./db");
 const { handleSubmission } = require("./forms");
 const { handleAccountApi, verifyEmailLink } = require("./account-routes");
+const { getLeaderboard } = require("./leaderboard");
 const { handleBotApi } = require("./bot-hub");
 const { mailEnabled } = require("./mailer");
 const { sendJson, sendText, redirect, methodNotAllowed, siteUrlFor, has } = require("./http");
@@ -203,7 +204,7 @@ function sendRobots(req, res) {
 function sendSitemap(req, res) {
   const site = siteUrlFor(req);
   if (!site) return notFound(req, res);
-  const urls = ["/", "/support"]
+  const urls = ["/", "/leaderboard", "/support"]
     .map((p) => `  <url><loc>${site}${p}</loc></url>`)
     .join("\n");
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
@@ -361,6 +362,11 @@ async function handleApi(req, res, pathname, url) {
     const videos = await cached("youtube", 30 * 60_000, loadVideos);
     res.setHeader("Cache-Control", "public, max-age=600");
     return sendJson(res, 200, { videos: videos || [] });
+  }
+
+  if (pathname === "/api/leaderboard") {
+    if (req.method !== "GET" && req.method !== "HEAD") return methodNotAllowed(res, "GET, HEAD");
+    return getLeaderboard(req, res);
   }
 
   if (await handleAccountApi(req, res, pathname, url)) return;

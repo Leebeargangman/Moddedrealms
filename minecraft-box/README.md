@@ -186,11 +186,16 @@ seconds, and your own plot with gens and workers that keep earning.
 - **Simple controls** for phones (Settings, default for new players): tap or hold the power item to use the next
   ready ability, going round all four. Classic = the four click/sneak combos.
 - The spawn leaderboard rotates: Richest, Most Rebirths, Most Tokens.
+- **Website leaderboard** (1.10.1): every minute the plugin sends every player's stats (money + Gen Bank, earned,
+  rank, rebirths, gens, PvP kills, box boss and Wither Storm kills, mob and bot kills, playtime, blocks, tokens
+  earned, online) to the website (`POST /api/plugin/box-stats`), shown on moddedrealms.net/leaderboard. Config
+  `website.*`: `url` / `api-key` empty = taken from the Moddedrealms Link plugin's config; `hide` keeps names off
+  the website; `/boxadmin webstats` shows the last result and sends now.
 - Sidebar with money, tokens, rank, next rank, events, the Golem and Storm timers, your boosters. Money shows as
   2.47M, 165.8B ...
 
 Commands: `/box /daily /quests /enchants /rebirth /pets /boosters /thanks /travel /settings /tokens /shop /rankup /workers /powers /cosmetics /garage /genbank /pvp /stormtop /dungeon /plot /spawn /bal /pay /baltop`, `/hub` (proxy) for other games.
-Admin (`box.admin`): `/boxadmin give|setrank|orbs|power|tokens|eggs|rebirths|guide|booster|event|golem|storm|resetmines|rebuild|reload|save`. Console
+Admin (`box.admin`): `/boxadmin give|setrank|orbs|power|tokens|eggs|rebirths|guide|booster|event|golem|storm|resetmines|rebuild|reload|save|webstats`. Console
 commands can be appended to `plugins/ModdedrealmsBox/console.in` (run once a second). All prices are in `config.yml`.
 
 Data: `players.yml` (saved every minute and on stop), `world.yml`. The world `box` is made by the plugin.

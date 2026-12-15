@@ -4,7 +4,7 @@
  *   /api/auth/*     sign up, sign in, sign out, password reset
  *   /api/account/*  the signed-in player's settings, Minecraft link and activity
  *   /api/admin/*    staff only: reports, feedback and players
- *   /api/plugin/*   called by the Moddedrealms Link plugin, authenticated with PLUGIN_API_KEY
+ *   /api/plugin/*   called by the Moddedrealms Link plugin (and the Box plugin's leaderboard), authenticated with PLUGIN_API_KEY
  */
 "use strict";
 
@@ -14,6 +14,7 @@ const { db, nowIso, transaction } = require("./db");
 const accounts = require("./accounts");
 const { sendMail, mailEnabled } = require("./mailer");
 const { sendJson, methodNotAllowed, jsonBodyOrError, clientIp, sameOrigin, isSecureRequest, cleanText, has } = require("./http");
+const { pluginBoxStats } = require("./leaderboard");
 const { REPORT_REASONS, REPORT_LOCATIONS, REPORT_STATUSES, FEEDBACK_CATEGORIES, FEEDBACK_STATUSES, MC_NAME } = require("./forms");
 
 const LINK_CODE_TTL = 10 * 60 * 1000;
@@ -658,7 +659,7 @@ async function handleAccountApi(req, res, pathname, url) {
       sendJson(res, 200, { ok: true, message: "Connected to the Moddedrealms website." });
       return true;
     }
-    const routes = { "/api/plugin/link": pluginLink, "/api/plugin/sync": pluginSync };
+    const routes = { "/api/plugin/link": pluginLink, "/api/plugin/sync": pluginSync, "/api/plugin/box-stats": pluginBoxStats };
     if (!has(routes, pathname)) return false;
     if (method !== "POST") return methodNotAllowed(res, "POST"), true;
     await routes[pathname](req, res);
