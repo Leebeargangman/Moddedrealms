@@ -107,7 +107,7 @@ final class Guns implements Listener {
     }
 
     private final CityPlugin plugin;
-    final NamespacedKey kGun, kRounds;
+    final NamespacedKey kGun, kRounds, kMag;
     private final Map<UUID, State> states = new HashMap<>();
     private final List<Bullet> bullets = new ArrayList<>();
     private long now;
@@ -116,6 +116,7 @@ final class Guns implements Listener {
         this.plugin = plugin;
         kGun = new NamespacedKey(plugin, "gun");
         kRounds = new NamespacedKey(plugin, "rounds");
+        kMag = new NamespacedKey(plugin, "magazine");
     }
 
     private State st(Player p) {
@@ -247,7 +248,43 @@ final class Guns implements Listener {
         fire(p, item, d, s);
     }
 
+    /** A full magazine for one kind of gun: reloading uses one up (the taser keeps its cartridges). */
+    ItemStack magazine(String id) {
+        Def d = DEFS.get(id);
+        ItemStack it = new ItemStack(Material.IRON_NUGGET);
+        it.editMeta(m -> {
+            m.itemName(Component.text(d.name() + " magazine", NamedTextColor.GRAY));
+            m.lore(List.of(line(d.capacity() + " rounds. Reloading (Q) uses one.", NamedTextColor.DARK_GRAY)));
+            m.getPersistentDataContainer().set(kMag, PersistentDataType.STRING, id);
+        });
+        return it;
+    }
+
+    private int mags(Player p, Def d) {
+        int n = 0;
+        for (ItemStack it : p.getInventory().getContents())
+            if (it != null && it.hasItemMeta() && d.id().equals(it.getItemMeta().getPersistentDataContainer().get(kMag, PersistentDataType.STRING))) n += it.getAmount();
+        return n;
+    }
+
+    private boolean useMag(Player p, Def d) {
+        ItemStack[] c = p.getInventory().getContents();
+        for (int i = 0; i < c.length; i++) {
+            ItemStack it = c[i];
+            if (it != null && it.hasItemMeta() && d.id().equals(it.getItemMeta().getPersistentDataContainer().get(kMag, PersistentDataType.STRING))) {
+                it.setAmount(it.getAmount() - 1);
+                p.getInventory().setItem(i, it.getAmount() <= 0 ? null : it);
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void startReload(Player p, Def d, State s) {
+        if (!d.taser() && mags(p, d) == 0) {
+            p.sendActionBar(Component.text("No " + d.name() + " magazines left: buy more at the gun dealer", NamedTextColor.RED));
+            return;
+        }
         s.reloading = true;
         s.reloadSlot = p.getInventory().getHeldItemSlot();
         s.reloadEnd = now + d.reloadTicks();
@@ -348,6 +385,7 @@ final class Guns implements Listener {
             if (s.reloading && (p.getInventory().getHeldItemSlot() != s.reloadSlot)) s.reloading = false;
             if (s.reloading && now >= s.reloadEnd) {
                 s.reloading = false;
+                if (!d.taser() && !useMag(p, d)) continue;
                 setRounds(p, item, d.capacity());
                 p.playSound(p.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_CLOSE, SoundCategory.PLAYERS, 0.5f, 1.7f);
             }
@@ -375,6 +413,7 @@ final class Guns implements Listener {
             bar = bar.append(Component.text(pips + " ", c));
         }
         bar = bar.append(Component.text(rounds, c)).append(Component.text("/" + d.capacity(), NamedTextColor.DARK_GRAY));
+        if (!d.taser()) bar = bar.append(Component.text("  " + mags(p, d) + " mags", NamedTextColor.GRAY));
         if (s.reloading) bar = bar.append(Component.text("  RELOADING", NamedTextColor.YELLOW));
         else if (rounds == 0) bar = bar.append(Component.text("  EMPTY (Q)", NamedTextColor.RED));
         else if (p.isInsideVehicle()) bar = bar.append(Component.text("  firing from the car", NamedTextColor.GRAY));

@@ -464,16 +464,29 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     String cantFire(Player p) {
         if (isHeld(p)) return "You're under arrest";
         if (onDuty(p) || p.hasPermission("realmcity.admin")) return null;
-        return "Only police on duty can use this";
+        Guns.Def d = plugin.guns.def(p.getInventory().getItemInMainHand());
+        if (d != null && d.taser()) return "Only the police carry tasers";
+        return null;
     }
 
+    /** Gunshots are heard: firing outside a range (gun zone) is reported. */
     void shotsFired(Player p) {
+        if (onDuty(p) || exempt(p) || gunZone(p.getLocation())) return;
+        Wanted w = wanted.get(p.getUniqueId());
+        if (w != null && plugin.ticks() - w.seenAt < 200 && w.crimes.contains("firing a gun")) return;
+        offence(p, "firing a gun", 2, false);
     }
 
     /** A round or a taser dart hit someone. Police may only hurt the wanted; a bystander hit is a warning. */
     void hit(Player shooter, LivingEntity le, Guns.Def d, double dmg, Location at) {
         if (d.taser()) {
             tase(shooter, le);
+            return;
+        }
+        if (le instanceof Player v && !onDuty(shooter)) { // a civilian shooting someone
+            v.damage(dmg * cfgD("gun-damage-scale", 0.5), shooter);
+            v.getWorld().spawnParticle(Particle.BLOCK, at, 8, 0.1, 0.1, 0.1, Material.REDSTONE_BLOCK.createBlockData());
+            offence(shooter, "shooting someone", 2, true);
             return;
         }
         if (le instanceof Player v) {
@@ -485,6 +498,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             } else strike(shooter, "Hold your fire! " + v.getName() + " isn't wanted.");
             return;
         }
+        if (le instanceof Mannequin m && plugin.crime.hurt(shooter, m, dmg, true)) return;
         if (le instanceof Mannequin m) {
             Suspect s = suspectOf(m);
             if (s != null) {
@@ -572,6 +586,12 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         return until != null && until > plugin.ticks();
     }
 
+    /** Handcuffs are a chain underneath: they must never be placed as a block. */
+    @EventHandler(ignoreCancelled = true)
+    public void onPlaceCuffs(org.bukkit.event.block.BlockPlaceEvent e) {
+        if (isCuffs(e.getItemInHand())) e.setCancelled(true);
+    }
+
     private ItemStack cuffs() {
         ItemStack it = new ItemStack(Material.IRON_CHAIN);
         it.editMeta(m -> {
@@ -590,6 +610,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
 
     void giveGear(Player p) {
         for (String g : List.of("pistol", "carbine", "taser")) p.getInventory().addItem(plugin.guns.item(g));
+        for (String g : List.of("pistol", "carbine")) for (int i = 0; i < cfg("police-magazines", 4); i++) p.getInventory().addItem(plugin.guns.magazine(g));
         p.getInventory().addItem(cuffs());
     }
 
@@ -1623,7 +1644,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         return false;
     }
 
-    private static boolean standable(World w, double x, double y, double z) {
+    static boolean standable(World w, double x, double y, double z) {
         Block feet = w.getBlockAt((int) Math.floor(x), (int) Math.floor(y + 0.05), (int) Math.floor(z));
         return feet.isPassable() && !feet.isLiquid() && feet.getRelative(0, 1, 0).isPassable();
     }
@@ -1656,7 +1677,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         return null;
     }
 
-    private Mannequin person(World w, Location at, String kind) {
+    Mannequin person(World w, Location at, String kind) {
         String skin = Traffic.SKINS[random.nextInt(Traffic.SKINS.length)];
         boolean slim = random.nextBoolean();
         return w.spawn(at, Mannequin.class, mm -> {
@@ -2987,6 +3008,11 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 if (out != null) p.teleport(out);
                 plugin.getLogger().info("Bail: " + p.getName() + " paid " + cost);
             }
+            case "shops" -> { // staff: the shopkeepers and the bank teller standing now
+                if (!admin) return true;
+                List<String> w = plugin.crime.where();
+                plugin.tell(s, w.isEmpty() ? "No shopkeepers out (they appear near players)." : "Shopkeepers: " + String.join(" | ", w));
+            }
             case "jail" -> { // staff: straight to the cells, court or prison (tests, admins)
                 if (!admin || a.length < 2) {
                     plugin.deny(s, "/police jail <player> [jail|court|prison] [seconds] (admins)");
@@ -3155,7 +3181,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             if (a.length == 1) out.addAll(List.of("guilty", "not-guilty"));
         } else if (a.length == 1) {
             out.addAll(List.of("backup", "work", "bail"));
-            if (s.hasPermission("realmcity.admin")) out.addAll(List.of("wanted", "clear", "release", "gear", "chase", "call", "units", "send", "gunzone", "impound", "cell", "jail"));
+            if (s.hasPermission("realmcity.admin")) out.addAll(List.of("wanted", "clear", "release", "gear", "chase", "call", "units", "send", "gunzone", "impound", "cell", "jail", "shops"));
         } else if (a.length == 2 && List.of("wanted", "clear", "free", "release", "send", "jail").contains(a[0].toLowerCase())) {
             for (Player p : plugin.getServer().getOnlinePlayers()) out.add(p.getName());
         } else if (a.length == 2 && a[0].equalsIgnoreCase("call")) out.addAll(List.of("theft", "chase"));
