@@ -233,7 +233,7 @@ final class GenBank {
                 plugin.deny(pl, "You need " + Econ.money(dc - p.balance) + " more");
                 return;
             }
-            pl.getInventory().addItem(drill());
+            plugin.storage.give(pl, drill());
             pl.sendMessage(Component.text("Bought a Vault Drill. Right-click the vault to rob the bank... if you dare.", NamedTextColor.RED));
         });
         pl.openInventory(m.inv);

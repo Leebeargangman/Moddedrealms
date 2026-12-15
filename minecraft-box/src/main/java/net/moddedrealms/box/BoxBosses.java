@@ -306,7 +306,7 @@ final class BoxBosses {
             ThreadLocalRandom rnd = ThreadLocalRandom.current();
             Power.Rarity key = r.tier >= 13 ? Power.Rarity.LEGENDARY : r.tier >= 7 ? Power.Rarity.EPIC : Power.Rarity.RARE;
             if (p != null) {
-                p.getInventory().addItem(plugin.crates.key(key, place == 1 ? 2 : 1));
+                plugin.storage.give(p, plugin.crates.key(key, place == 1 ? 2 : 1));
                 got.add((place == 1 ? "2 " : "a ") + key.label + " Key" + (place == 1 ? "s" : ""));
             }
             if (place <= 3 || rnd.nextDouble() < 0.3) {

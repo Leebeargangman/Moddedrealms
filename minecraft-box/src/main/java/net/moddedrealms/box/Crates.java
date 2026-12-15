@@ -253,6 +253,6 @@ final class Crates {
     }
 
     private void give(Player p, ItemStack it) {
-        for (ItemStack left : p.getInventory().addItem(it).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
+        plugin.storage.give(p, it);
     }
 }

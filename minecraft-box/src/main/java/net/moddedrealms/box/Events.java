@@ -190,8 +190,7 @@ final class Events {
         if (k == Kind.KEY_ALL) {
             for (Player p : Bukkit.getOnlinePlayers()) {
                 Power.Rarity r = ThreadLocalRandom.current().nextDouble() < 0.25 ? Power.Rarity.EPIC : Power.Rarity.RARE;
-                for (org.bukkit.inventory.ItemStack left : p.getInventory().addItem(plugin.crates.key(r, 1)).values())
-                    p.getWorld().dropItemNaturally(p.getLocation(), left);
+                plugin.storage.give(p, plugin.crates.key(r, 1));
                 p.sendMessage(Component.text("🗝 KEY ALL! You got " + (r == Power.Rarity.EPIC ? "an Epic" : "a Rare") + " Crate Key - open it at the crates by spawn.", NamedTextColor.GOLD));
                 p.showTitle(Title.title(Component.text("KEY ALL!", NamedTextColor.GOLD, TextDecoration.BOLD), Component.text("A free crate key for everyone", NamedTextColor.YELLOW)));
                 p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.2f);

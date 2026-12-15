@@ -82,6 +82,9 @@ commands:
   boxes:
     description: The 17 boxes - travel to any you've unlocked
     aliases: [realms, box2, worlds]
+  storage:
+    description: Extra storage - a backpack of chest pages (/storage [page])
+    aliases: [backpack, bp, pv, stash]
   settings:
     description: Simple or classic controls, PvP and the guide
     aliases: [options, controls]

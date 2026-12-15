@@ -80,6 +80,7 @@ public final class BoxPlugin extends JavaPlugin {
     Realms realms;
     BoxBosses boxBosses;
     Bots bots;
+    Storage storage;
     OpPowers opPowers;
     private int boardTurn;
     NamespacedKey dmobKey;
@@ -106,6 +107,7 @@ public final class BoxPlugin extends JavaPlugin {
         spawn = new Spawn(this);
         plots = new Plots(this);
         menus = new Menus(this);
+        storage = new Storage(this);
         powers = new Powers(this);
         golem = new Golem(this);
         clones = new Clones(this);
@@ -155,6 +157,7 @@ public final class BoxPlugin extends JavaPlugin {
         getServer().getMessenger().registerOutgoingPluginChannel(this, CHANNEL);
         getServer().getPluginManager().registerEvents(new Listeners(this), this);
         getServer().getPluginManager().registerEvents(new BoxPack(this), this);
+        getServer().getPluginManager().registerEvents(storage, this);
 
         File state = new File(getDataFolder(), "world.yml");
         YamlConfiguration st = YamlConfiguration.loadConfiguration(state);
@@ -253,6 +256,7 @@ public final class BoxPlugin extends JavaPlugin {
             pr.lastSeen = now;
             plots.ownerOffline(world, pr);
         }
+        if (storage != null) storage.shutdown();
         if (pets != null) pets.shutdown();
         if (bots != null) bots.clear();
         if (boxBosses != null) boxBosses.shutdown();
@@ -343,6 +347,7 @@ public final class BoxPlugin extends JavaPlugin {
         Profile p = profiles.get(pl);
         p.lastSeen = System.currentTimeMillis();
         plots.ownerOffline(world, p);
+        storage.left(pl);
         powers.quit(pl);
         hunger.quit(pl);
         clones.offline(pl);
@@ -747,6 +752,7 @@ public final class BoxPlugin extends JavaPlugin {
             case "travel" -> menus.travel(pl);
             case "boxes" -> realms.menu(pl);
             case "settings" -> menus.settings(pl);
+            case "storage" -> storage.command(pl, args);
             case "tokens" -> pl.sendMessage(Component.text("You have " + Enchants.tokens(p.tokens) + " tokens. Spend them in /enchants and the Token Shop.", NamedTextColor.AQUA));
             case "plot" -> toPlot(pl);
             case "spawn" -> toSpawn(pl);

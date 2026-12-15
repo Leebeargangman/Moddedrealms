@@ -118,6 +118,11 @@ final class Menus {
                 List.of(t("Mining machines and vehicles", NamedTextColor.GRAY))), c -> garage(pl));
         set(m, 34, item(Material.FIREWORK_ROCKET, t("Cosmetics", NamedTextColor.LIGHT_PURPLE).decorate(TextDecoration.BOLD),
                 List.of(t("Trails, auras, kill effects, titles", NamedTextColor.GRAY))), c -> cosmetics(pl, null));
+        Storage.Bag bag = plugin.storage.bag(pl.getUniqueId());
+        set(m, 36, item(Material.CHEST, t("Storage", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
+                List.of(t("Extra space for gens, keys, guns...", NamedTextColor.GRAY),
+                        t(plugin.storage.used(bag) + "/" + bag.owned * Storage.SLOTS + " slots used", NamedTextColor.GRAY), t("/storage", NamedTextColor.DARK_GRAY))),
+                c -> plugin.storage.open(pl, pl.getUniqueId(), 0));
         set(m, 38, item(Material.COMPARATOR, t("Settings", NamedTextColor.WHITE).decorate(TextDecoration.BOLD),
                 List.of(t("Controls, PvP, the guide", NamedTextColor.GRAY))), c -> settings(pl));
         set(m, 40, item(Material.TNT, t("Minigames", NamedTextColor.RED).decorate(TextDecoration.BOLD),
@@ -307,7 +312,7 @@ final class Menus {
         for (Object[] f : food) {
             double cost = (double) f[4];
             set(m, (int) f[0], item((Material) f[1], t((String) f[2], NamedTextColor.GOLD).decorate(TextDecoration.BOLD), List.of(t((String) f[3], NamedTextColor.GRAY), price(p, cost))), c -> {
-                if (buy(pl, p, cost)) pl.getInventory().addItem(new ItemStack((Material) f[1], 16));
+                if (buy(pl, p, cost)) plugin.storage.give(pl, new ItemStack((Material) f[1], 16));
                 food(pl);
             });
         }
@@ -340,7 +345,7 @@ final class Menus {
                     return;
                 }
                 if (buy(pl, p, cost)) {
-                    pl.getInventory().addItem(plugin.plots.genItem(tt));
+                    plugin.storage.give(pl, plugin.plots.genItem(tt));
                     pl.sendMessage(t("Bought a " + Plots.GEN_NAMES[tt - 1] + " Gen! Place it on your plot: /plot", NamedTextColor.GREEN));
                 }
                 gens(pl);
@@ -367,10 +372,10 @@ final class Menus {
                     return;
                 }
                 if (c.isShiftClick()) {
-                    if (buy(pl, p, bc * 32)) pl.getInventory().addItem(plugin.guns.bullets(gg, 32));
+                    if (buy(pl, p, bc * 32)) plugin.storage.give(pl, plugin.guns.bullets(gg, 32));
                 } else if (buy(pl, p, gc)) {
-                    pl.getInventory().addItem(plugin.guns.gun(gg));
-                    pl.getInventory().addItem(plugin.guns.bullets(gg, 32));
+                    plugin.storage.give(pl, plugin.guns.gun(gg));
+                    plugin.storage.give(pl, plugin.guns.bullets(gg, 32));
                     pl.sendMessage(t("Bought a " + tier.name() + " Gun (+32 bullets)! Q to load it, right-click to shoot, sneak to aim.", tier.color()));
                 }
                 guns(pl);
@@ -402,7 +407,7 @@ final class Menus {
             int amount = k == Medical.Kind.BANDAGE ? 4 : 1;
             set(m, ms++, item(k.material, t(k.label + (amount > 1 ? " x" + amount : ""), NamedTextColor.RED).decorate(TextDecoration.BOLD),
                     List.of(t(k.description, NamedTextColor.GRAY), t("For the Dungeon", NamedTextColor.DARK_GRAY), price(p, cost))), c -> {
-                if (buy(pl, p, cost)) pl.getInventory().addItem(plugin.medical.item(k, amount));
+                if (buy(pl, p, cost)) plugin.storage.give(pl, plugin.medical.item(k, amount));
                 gear(pl);
             });
         }
@@ -435,7 +440,7 @@ final class Menus {
                     return;
                 }
                 if (buy(pl, p, cost)) {
-                    pl.getInventory().addItem(plugin.machines.item(mt));
+                    plugin.storage.give(pl, plugin.machines.item(mt));
                     pl.sendMessage(t("Bought a " + mt.label + "! Place it on your plot (/plot).", NamedTextColor.GOLD));
                 }
                 garage(pl);
@@ -495,7 +500,7 @@ final class Menus {
                     return;
                 }
                 if (buy(pl, p, cost)) {
-                    pl.getInventory().addItem(plugin.plots.genItem(tt));
+                    plugin.storage.give(pl, plugin.plots.genItem(tt));
                     pl.sendMessage(t("Bought a " + Plots.GEN_NAMES[tt - 1] + " Gen! Place it on your plot: /plot", NamedTextColor.AQUA));
                 }
                 frostShop(pl);

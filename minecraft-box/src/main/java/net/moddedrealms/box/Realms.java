@@ -929,7 +929,7 @@ final class Realms {
                 return;
             }
             if (mm.buy(pl, p, cost)) {
-                pl.getInventory().addItem(plugin.plots.genItem(tier));
+                plugin.storage.give(pl, plugin.plots.genItem(tier));
                 pl.sendMessage(Menus.t("Bought a " + Plots.GEN_NAMES[tier - 1] + " Gen! Place it on your plot: /plot", r.color));
             }
             shop(pl);
@@ -964,7 +964,7 @@ final class Realms {
         double kp = rc * (key == Power.Rarity.LEGENDARY ? 3 : key == Power.Rarity.EPIC ? 1.2 : 0.5);
         mm.set(m, 13, Menus.item(key == Power.Rarity.LEGENDARY ? Material.OMINOUS_TRIAL_KEY : Material.TRIAL_KEY, Menus.t(key.label + " Crate Key", key.color).decorate(TextDecoration.BOLD),
                 List.of(Menus.t("Open it at the crates at Box 1 spawn", NamedTextColor.GRAY), mm.price(p, kp))), c -> {
-            if (mm.buy(pl, p, kp)) pl.getInventory().addItem(plugin.crates.key(key, 1));
+            if (mm.buy(pl, p, kp)) plugin.storage.give(pl, plugin.crates.key(key, 1));
             shop(pl);
         });
         // the box's vehicle

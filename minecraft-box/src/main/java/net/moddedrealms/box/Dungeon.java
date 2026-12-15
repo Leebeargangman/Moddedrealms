@@ -585,8 +585,8 @@ final class Dungeon {
     }
 
     void drop(Player to, Location at, ItemStack it, String announce) {
-        var left = to.getInventory().addItem(it);
-        for (ItemStack l : left.values()) at.getWorld().dropItemNaturally(at, l);
+        if (announce != null) plugin.storage.give(to, it); // keys go to /storage if the inventory is full
+        else for (ItemStack l : to.getInventory().addItem(it).values()) at.getWorld().dropItemNaturally(at, l);
         if (announce != null) {
             to.sendMessage(Component.text("You found " + announce + "!", NamedTextColor.GOLD, TextDecoration.BOLD));
             to.playSound(to.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);

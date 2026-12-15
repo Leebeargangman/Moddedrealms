@@ -796,7 +796,7 @@ final class Bots {
     private void give(Player pl, Profile p, Realms.Realm r, Deal d) {
         switch (d.offer) {
             case ORB -> p.orbs++;
-            case KEY -> pl.getInventory().addItem(plugin.crates.key(keyRarity(r.tier), 1));
+            case KEY -> plugin.storage.give(pl, plugin.crates.key(keyRarity(r.tier), 1));
             case BOOSTER -> plugin.events.giveBooster(p, "money", 1);
             case EGG -> p.petEggs++;
             case OP_ORB -> p.addOpOrb(opRarity(r.tier), 1);

@@ -171,7 +171,7 @@ final class Enchants {
     }
 
     private void key(Player pl, Power.Rarity r, String why) {
-        for (ItemStack left : pl.getInventory().addItem(plugin.crates.key(r, 1)).values()) pl.getWorld().dropItemNaturally(pl.getLocation(), left);
+        plugin.storage.give(pl, plugin.crates.key(r, 1));
         pl.sendMessage(Component.text("🗝 " + why + " found you " + (r == Power.Rarity.EPIC ? "an Epic" : "a Rare") + " Crate Key!", r.color));
         pl.playSound(pl.getLocation(), Sound.BLOCK_TRIAL_SPAWNER_EJECT_ITEM, 0.8f, 1.2f);
     }
@@ -303,8 +303,7 @@ final class Enchants {
                     case "egg" -> p.petEggs++;
                     case "orb" -> p.orbs++;
                     case "rare", "epic" -> {
-                        for (ItemStack left : pl.getInventory().addItem(plugin.crates.key(what.equals("rare") ? Power.Rarity.RARE : Power.Rarity.EPIC, 1)).values())
-                            pl.getWorld().dropItemNaturally(pl.getLocation(), left);
+                        plugin.storage.give(pl, plugin.crates.key(what.equals("rare") ? Power.Rarity.RARE : Power.Rarity.EPIC, 1));
                     }
                     default -> plugin.events.giveBooster(p, what, 1);
                 }
@@ -383,6 +382,7 @@ final class Enchants {
         ItemStack[] inv = pl.getInventory().getContents();
         for (int i = 0; i < inv.length; i++)
             if (inv[i] != null && inv[i].hasItemMeta() && inv[i].getItemMeta().getPersistentDataContainer().has(plugin.genKey)) pl.getInventory().setItem(i, null);
+        plugin.storage.removeGens(pl.getUniqueId());
         p.rebirths++;
         p.rank = 1;
         p.balance = 0;
@@ -390,8 +390,8 @@ final class Enchants {
         p.eff = 1;
         p.fortune = 0;
         plugin.events.addTokens(p, 500.0 * p.rebirths);
-        pl.getInventory().addItem(plugin.plots.genItem(1));
-        for (ItemStack left : pl.getInventory().addItem(plugin.crates.key(Power.Rarity.EPIC, 1)).values()) pl.getWorld().dropItemNaturally(pl.getLocation(), left);
+        plugin.storage.give(pl, plugin.plots.genItem(1));
+        plugin.storage.give(pl, plugin.crates.key(Power.Rarity.EPIC, 1));
         plugin.plots.refreshPatch(w, p);
         plugin.givePickaxe(pl);
         plugin.listName(pl);
