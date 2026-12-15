@@ -388,7 +388,7 @@ final class WitherStorm {
         ThreadLocalRandom r = ThreadLocalRandom.current();
         for (int i = 0; i < 6 + stage * 3; i++) {
             int x = best.cx + r.nextInt(-5, 6), z = best.cz + r.nextInt(-5, 6);
-            for (int y = best.y + Mines.HEIGHT - 1; y >= best.y; y--) {
+            for (int y = best.y + best.height - 1; y >= best.y; y--) {
                 Block b = plugin.world.getBlockAt(x, y, z);
                 if (b.getType().isAir()) continue;
                 if (!best.isMineBlock(b.getType())) break;

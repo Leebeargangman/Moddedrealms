@@ -79,6 +79,9 @@ commands:
   travel:
     description: Go to spawn, your plot, the mines, the Dungeon and more
     aliases: [warp, warps]
+  boxes:
+    description: The 17 boxes - travel to any you've unlocked
+    aliases: [realms, box2, worlds]
   settings:
     description: Simple or classic controls, PvP and the guide
     aliases: [options, controls]

@@ -188,7 +188,7 @@ final class Enchants {
     }
 
     private void jackhammer(Mines.Mine m, Block c, List<Block> out) {
-        int h = Mines.SIZE / 2;
+        int h = m.size / 2;
         World w = c.getWorld();
         for (int x = m.cx - h; x <= m.cx + h; x++)
             for (int z = m.cz - h; z <= m.cz + h; z++) {

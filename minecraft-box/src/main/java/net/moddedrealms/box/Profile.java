@@ -122,9 +122,31 @@ final class Profile {
     String controls; // simple | classic
     int guide; // the new-player guide's step, -1 = done
     int guideBase; // a counter's value when the step began
+    // 1.8.0: the boxes
+    int cosmicOrbs, godlyOrbs, omegaOrbs; // unopened strong orbs
+    int botKills, boxBossKills;
 
     Profile(UUID id) {
         this.id = id;
+    }
+
+    int opOrbs(Power.Rarity r) {
+        return switch (r) {
+            case COSMIC -> cosmicOrbs;
+            case GODLY -> godlyOrbs;
+            case OMEGA -> omegaOrbs;
+            default -> 0;
+        };
+    }
+
+    void addOpOrb(Power.Rarity r, int n) {
+        switch (r) {
+            case COSMIC -> cosmicOrbs = Math.max(0, cosmicOrbs + n);
+            case GODLY -> godlyOrbs = Math.max(0, godlyOrbs + n);
+            case OMEGA -> omegaOrbs = Math.max(0, omegaOrbs + n);
+            default -> {
+            }
+        }
     }
 
     void add(double v) {
@@ -248,6 +270,11 @@ final class Profile {
         s.set("controls", controls);
         s.set("guide", guide);
         s.set("guide-base", guideBase);
+        s.set("cosmic-orbs", cosmicOrbs);
+        s.set("godly-orbs", godlyOrbs);
+        s.set("omega-orbs", omegaOrbs);
+        s.set("bot-kills", botKills);
+        s.set("box-boss-kills", boxBossKills);
     }
 
     static Profile load(UUID id, ConfigurationSection s) {
@@ -364,6 +391,11 @@ final class Profile {
         p.controls = s.getString("controls", p.welcomed ? "classic" : null);
         p.guide = s.contains("guide") ? s.getInt("guide") : p.welcomed ? -1 : 0;
         p.guideBase = s.getInt("guide-base");
+        p.cosmicOrbs = s.getInt("cosmic-orbs");
+        p.godlyOrbs = s.getInt("godly-orbs");
+        p.omegaOrbs = s.getInt("omega-orbs");
+        p.botKills = s.getInt("bot-kills");
+        p.boxBossKills = s.getInt("box-boss-kills");
         return p;
     }
 }

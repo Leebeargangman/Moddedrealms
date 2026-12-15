@@ -91,7 +91,7 @@ final class Cosmetics {
             case RARE -> 50_000;
             case EPIC -> 2_000_000;
             case LEGENDARY -> 250_000_000;
-            case MYTHICAL -> 50_000_000_000.0;
+            default -> 50_000_000_000.0;
         };
     }
 

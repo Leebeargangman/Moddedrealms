@@ -70,6 +70,12 @@ final class Listeners implements Listener {
     public void onRespawn(PlayerRespawnEvent e) {
         plugin.storm.protect(e.getPlayer());
         Location d = plugin.dungeon.respawn(e.getPlayer());
+        if (d == null) { // died in one of the bigger boxes (or Frostpeak): back at that box's spawn
+            Location died = e.getPlayer().getLastDeathLocation();
+            int tier = died == null ? 1 : plugin.realms.tierAt(died);
+            Realms.Realm r = plugin.realms.get(tier);
+            if (tier >= 2 && r.spawn != null && plugin.realms.ready(r) && plugin.profiles.get(e.getPlayer()).rank >= Realms.tierRank(tier)) d = r.spawn;
+        }
         e.setRespawnLocation(d != null ? d : plugin.spawn.spawn(plugin.world));
     }
 
@@ -289,6 +295,12 @@ final class Listeners implements Listener {
         String id = e.getRightClicked().getPersistentDataContainer().get(plugin.tag, PersistentDataType.STRING);
         Player pl = e.getPlayer();
         if (e.getRightClicked() instanceof Minecart) return; // the train: sitting down is handled when you board
+        if (e.getHand() == EquipmentSlot.HAND && plugin.bots.is(e.getRightClicked()) && !plugin.isTagged(pl.getInventory().getItemInMainHand(), "power")
+                && plugin.guns.def(pl.getInventory().getItemInMainHand()) == null) {
+            e.setCancelled(true); // right-click a bot: trade with it
+            plugin.bots.open(pl, e.getRightClicked());
+            return;
+        }
         if (e.getHand() == EquipmentSlot.HAND && plugin.clones.isClone(e.getRightClicked())) {
             Medical.Kind med = plugin.medical.kindOf(pl.getInventory().getItemInMainHand());
             if (med != null) { // patch up a clone in the dungeon, anyone's
@@ -338,6 +350,9 @@ final class Listeners implements Listener {
             case "npc:cosmetics" -> plugin.menus.cosmetics(pl, null);
             case "npc:frostshop" -> plugin.menus.frostShop(pl);
             case "npc:bank" -> plugin.bank.teller(pl);
+            case "npc:rshop" -> plugin.realms.shop(pl);
+            case "npc:gate" -> plugin.realms.menu(pl);
+            case "npc:garage" -> plugin.menus.garage(pl);
             default -> {
             }
         }
@@ -426,6 +441,26 @@ final class Listeners implements Listener {
             plugin.storm.hit(by, e.getFinalDamage());
             return;
         }
+        if (plugin.boxBosses.is(v)) {
+            e.setCancelled(true);
+            Player by = source(damager);
+            if (by == null || plugin.medical.isDowned(by)) return;
+            if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.click(by, by.isSneaking() ? 3 : 2);
+            plugin.boxBosses.hit(v, by, plugin.powers.dealing(by, (LivingEntity) v, e.getDamage()));
+            return;
+        }
+        if (plugin.bots.is(v)) {
+            e.setCancelled(true);
+            Player by = source(damager);
+            if (by == null) {
+                if (!plugin.hurting() && damager != null && !plugin.bots.is(damager)) plugin.bots.hurt(v, e.getDamage(), null); // mobs, fire
+                return;
+            }
+            if (plugin.medical.isDowned(by)) return;
+            if (damager == by && !plugin.hurting() && plugin.isTagged(by.getInventory().getItemInMainHand(), "power")) plugin.powers.click(by, by.isSneaking() ? 3 : 2);
+            plugin.bots.hit(v, by, plugin.powers.dealing(by, (LivingEntity) v, e.getDamage()));
+            return;
+        }
         if (plugin.bank.isGuard(v)) {
             e.setCancelled(true);
             Player by = source(damager);
@@ -498,7 +533,8 @@ final class Listeners implements Listener {
             e.setCancelled(true); // the plaza is safe, and you get a moment after (re)spawning
             return;
         }
-        if (damager != null && (plugin.golem.is(damager) || plugin.storm.isStorm(damager) || plugin.bank.isGuard(damager))) {
+        if (damager != null && (plugin.golem.is(damager) || plugin.storm.isStorm(damager) || plugin.bank.isGuard(damager)
+                || plugin.boxBosses.is(damager) || plugin.bots.is(damager))) {
             // the golem's slams and ore rain, the storm's skulls and beams, bank guards hitting a robber: fine anywhere
         } else if (attacker != null) {
             if (attacker == victim) {
