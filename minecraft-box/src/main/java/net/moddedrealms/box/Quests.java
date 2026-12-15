@@ -189,7 +189,7 @@ final class Quests {
     }
 
     private void give(Player pl, ItemStack it) {
-        for (ItemStack left : pl.getInventory().addItem(it).values()) pl.getWorld().dropItemNaturally(pl.getLocation(), left);
+        plugin.storage.give(pl, it);
     }
 
     // ---------------------------------------------------------------- quests

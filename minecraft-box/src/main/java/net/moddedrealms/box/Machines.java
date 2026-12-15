@@ -235,7 +235,7 @@ final class Machines {
         p.machines.remove(m);
         b.setType(Material.AIR, false);
         ItemStack it = item(type(m.type));
-        for (ItemStack left : pl.getInventory().addItem(it).values()) pl.getWorld().dropItemNaturally(pl.getLocation(), left);
+        plugin.storage.give(pl, it);
         pl.sendActionBar(Component.text("Picked up your " + type(m.type).label + " (its level resets)", NamedTextColor.YELLOW));
         return true;
     }

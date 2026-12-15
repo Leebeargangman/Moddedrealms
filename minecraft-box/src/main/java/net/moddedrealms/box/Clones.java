@@ -1298,8 +1298,8 @@ final class Clones {
         return true;
     }
 
-    private static void giveBack(Player pl, ItemStack it) {
-        for (ItemStack left : pl.getInventory().addItem(it).values()) pl.getWorld().dropItemNaturally(pl.getLocation(), left);
+    private void giveBack(Player pl, ItemStack it) {
+        plugin.storage.give(pl, it);
     }
 
     private static Component name(ItemStack it) {

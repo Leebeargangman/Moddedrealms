@@ -699,7 +699,7 @@ final class Rifts {
     }
 
     private void give(Player p, org.bukkit.inventory.ItemStack it) {
-        for (var left : p.getInventory().addItem(it).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
+        plugin.storage.give(p, it);
     }
 
     private void floorCleared(Run r, Room room) {

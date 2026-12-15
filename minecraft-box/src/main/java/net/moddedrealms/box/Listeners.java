@@ -126,7 +126,7 @@ final class Listeners implements Listener {
             collect(pl, p, gen);
             p.gens.remove(gen);
             plugin.plots.removeGenLabel(p, gen);
-            pl.getInventory().addItem(plugin.plots.genItem(gen.tier));
+            plugin.storage.give(pl, plugin.plots.genItem(gen.tier));
             pl.sendActionBar(Component.text("Picked up your gen", NamedTextColor.YELLOW));
             return;
         }
