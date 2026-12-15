@@ -235,6 +235,7 @@ final class OpPowers {
                             for (int z = m.cz - h; z <= m.cz + h; z++) {
                                 Block b = w.getBlockAt(x, topY, z);
                                 if (!m.isMineBlock(b.getType())) continue;
+                                if (!plugin.toughness.hit(b, m, Toughness.power(pr.rank) * 2)) continue;
                                 double v = plugin.blockPay(p, pr, m, b.getType()) * 0.35;
                                 pr.add(v);
                                 pr.blocks++;
@@ -507,6 +508,7 @@ final class OpPowers {
         if (w != plugin.world) return 0;
         int R = (int) Math.ceil(r), n = 0;
         double total = 0;
+        double strength = Toughness.power(pr.rank) * 2;
         outer:
         for (int dx = -R; dx <= R; dx++)
             for (int dy = -R; dy <= R; dy++)
@@ -515,6 +517,7 @@ final class OpPowers {
                     Block b = w.getBlockAt(c.getBlockX() + dx, c.getBlockY() + dy, c.getBlockZ() + dz);
                     Mines.Mine m = plugin.mines.at(b.getX(), b.getY(), b.getZ());
                     if (m == null || !m.isMineBlock(b.getType()) || Mines.rankFor(m.n) > pr.rank) continue;
+                    if (!plugin.toughness.hit(b, m, strength)) continue; // high-rank blocks take a couple of goes
                     double v = plugin.blockPay(p, pr, m, b.getType()) * share;
                     pr.add(v);
                     pr.blocks++;

@@ -537,6 +537,14 @@ final class Launchers {
         Map<Mines.Mine, Integer> per = new HashMap<>();
         double money = 0;
         boolean locked = false;
+        // tougher blocks (higher-rank mines) take more than one blast: strength by launcher, less at the edge
+        double base = switch (what) {
+            case "RPG" -> Toughness.power(Kind.RPG.rank) * 4;
+            case "Grenade Launcher" -> Toughness.power(Kind.GRENADE_LAUNCHER.rank) * 1.5;
+            case "Swarm Launcher" -> Toughness.power(Kind.SWARM.rank) * 1.2;
+            default -> Toughness.power(GRENADE_RANK) * 1.5;
+        };
+        int cracked = 0, toughRank = 0;
         for (int x = -r; x <= r; x++)
             for (int y = -r; y <= r; y++)
                 for (int z = -r; z <= r; z++) {
@@ -549,6 +557,12 @@ final class Launchers {
                         locked = true;
                         continue;
                     }
+                    double strength = base * (1 - 0.5 * Math.sqrt(x * x + y * y + z * z) / rad);
+                    if (!plugin.toughness.hit(blk, m, strength)) {
+                        cracked++;
+                        toughRank = Math.max(toughRank, Mines.rankFor(m.n));
+                        continue;
+                    }
                     money += plugin.blockPay(by, p, m, blk.getType()) * MINE_PAY;
                     blk.setType(Material.AIR, false);
                     per.merge(m, 1, Integer::sum);
@@ -559,7 +573,10 @@ final class Launchers {
             n += e.getValue();
         }
         if (n == 0) {
-            if (locked) plugin.deny(by, "That mine is locked for you - rank up to blast it");
+            if (cracked > 0) {
+                by.sendActionBar(Component.text("💥 Cracked " + cracked + " tough Rank " + toughRank + " blocks - blast them again", NamedTextColor.YELLOW));
+                states.computeIfAbsent(by.getUniqueId(), x -> new State()).quietUntil = now + 40;
+            } else if (locked) plugin.deny(by, "That mine is locked for you - rank up to blast it");
             return;
         }
         p.add(money);
@@ -569,6 +586,7 @@ final class Launchers {
         plugin.events.addTokens(p, tok);
         plugin.pets.mined(by, p, n);
         Component bar = Component.text("💥 " + n + " blocks: +" + Econ.money(money), NamedTextColor.GOLD);
+        if (cracked > 0) bar = bar.append(Component.text("  (" + cracked + " cracked)", NamedTextColor.YELLOW));
         if (tok >= 1) bar = bar.append(Component.text("  +" + Enchants.tokens(tok) + " tokens", NamedTextColor.AQUA));
         by.sendActionBar(bar.append(Component.text("   " + Econ.money(p.balance), NamedTextColor.GRAY)));
         states.computeIfAbsent(by.getUniqueId(), x -> new State()).quietUntil = now + 40; // let them read it before the ammo bar comes back

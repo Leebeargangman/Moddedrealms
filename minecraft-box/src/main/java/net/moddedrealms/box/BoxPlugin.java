@@ -62,6 +62,7 @@ public final class BoxPlugin extends JavaPlugin {
     Launchers launchers;
     Portals portals;
     SupplyDrops drops;
+    Toughness toughness;
     Cosmetics cosmetics;
     Train train;
     Ballistics ballistics;
@@ -119,6 +120,7 @@ public final class BoxPlugin extends JavaPlugin {
         guns = new Guns(this);
         launchers = new Launchers(this);
         drops = new SupplyDrops(this);
+        toughness = new Toughness(this);
         cosmetics = new Cosmetics(this);
         train = new Train(this);
         dmobKey = new NamespacedKey(this, "dmob");
@@ -213,6 +215,7 @@ public final class BoxPlugin extends JavaPlugin {
             quests.guideTick(ticks / 20);
             realms.second();
             drops.second();
+            toughness.second();
             boxBosses.second();
             bots.second();
         }, 40, 20);
@@ -288,6 +291,7 @@ public final class BoxPlugin extends JavaPlugin {
         if (ballistics != null) ballistics.clear();
         if (launchers != null) launchers.clear();
         if (drops != null) drops.clear();
+        if (toughness != null) toughness.clearAll();
         if (clones != null) clones.shutdown();
         if (golem != null) golem.shutdown();
         if (world != null) spawn.clear(world);

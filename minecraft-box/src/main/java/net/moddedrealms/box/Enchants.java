@@ -151,8 +151,10 @@ final class Enchants {
         }
         double money = 0;
         int n = 0;
+        double strength = Toughness.power(p.rank) * 2; // blocks of high-rank mines take a couple of procs
         for (Block x : extra) {
             if (!m.isMineBlock(x.getType())) continue;
+            if (!plugin.toughness.hit(x, m, strength)) continue;
             money += plugin.blockPay(pl, p, m, x.getType());
             x.setType(Material.AIR, false);
             n++;
