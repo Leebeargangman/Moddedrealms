@@ -103,6 +103,61 @@ final class Editor implements Listener {
                 "Left-click furniture: pick it up", "/design nudge x y z moves the last one you touched");
     }
 
+    ItemStack removerTool() {
+        return tool(Material.SHEARS, "remover", "Furniture remover", "Right-click: remove the furniture you look at",
+                "Works on any building, anywhere", "/design removefurniture <radius> clears an area");
+    }
+
+    /** The furniture piece the player is looking at, within 8 blocks, or null. */
+    ItemDisplay lookedAt(Player p) {
+        Location eye = p.getEyeLocation();
+        Vector dir = eye.getDirection();
+        ItemDisplay best = null;
+        double bestD = 1.2;
+        for (Entity e : p.getWorld().getNearbyEntities(eye, 8, 8, 8, x -> x instanceof ItemDisplay)) {
+            if (!Furniture.KIND_FURNITURE.equals(plugin.furniture.kind(e))) continue;
+            Vector to = plugin.furniture.bottomCentre((ItemDisplay) e).toVector().add(new Vector(0, 0.5, 0)).subtract(eye.toVector());
+            double along = to.dot(dir);
+            if (along < 0 || along > 8) continue;
+            double off = to.clone().subtract(dir.clone().multiply(along)).length();
+            if (off < bestD) { bestD = off; best = (ItemDisplay) e; }
+        }
+        return best;
+    }
+
+    /** Removes every furniture piece (with its seats) within r blocks of the player; returns how many. */
+    int removeNear(Player p, double r) {
+        int n = 0;
+        for (Entity e : p.getWorld().getNearbyEntities(p.getLocation(), r, r, r, x -> x instanceof ItemDisplay))
+            if (Furniture.KIND_FURNITURE.equals(plugin.furniture.kind(e)) && e.getLocation().distance(p.getLocation()) <= r) {
+                plugin.furniture.remove((ItemDisplay) e);
+                n++;
+            }
+        return n;
+    }
+
+    private void removeOne(Player p, ItemDisplay d) {
+        String model = plugin.furniture.model(d);
+        Catalog.Model m = model == null ? null : plugin.catalog.models.get(model);
+        Location l = d.getLocation();
+        plugin.furniture.remove(d);
+        l.getWorld().spawnParticle(Particle.POOF, l.add(0, 0.5, 0), 6, 0.3, 0.3, 0.3, 0.01);
+        p.playSound(l, Sound.ENTITY_ITEM_PICKUP, 0.7f, 1.0f);
+        p.sendActionBar(Component.text("Removed " + (m == null ? "furniture" : m.label()), NamedTextColor.GOLD));
+    }
+
+    /** The remover: right-click (air, block or a seat) takes away the furniture piece you look at. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onRemover(PlayerInteractEvent e) {
+        if (e.getHand() != EquipmentSlot.HAND || !e.getAction().isRightClick() || !"remover".equals(toolOf(e.getItem()))) return;
+        Player p = e.getPlayer();
+        if (!p.hasPermission("realmcity.admin")) return;
+        e.setCancelled(true);
+        ItemDisplay d = lookedAt(p);
+        if (d == null) p.sendActionBar(Component.text("Look at a piece of furniture", NamedTextColor.RED));
+        else removeOne(p, d);
+    }
+
     ItemStack placer(String model) {
         Catalog.Model m = plugin.catalog.models.get(model);
         ItemStack it = Furniture.modelItem(model);
@@ -449,6 +504,14 @@ final class Editor implements Listener {
         if (e.getHand() != EquipmentSlot.HAND || !(e.getRightClicked() instanceof Interaction box)) return;
         if (e instanceof PlayerInteractAtEntityEvent) return;
         String k = plugin.furniture.kind(box);
+        Player rp = e.getPlayer();
+        if (k != null && "remover".equals(toolOf(rp.getInventory().getItemInMainHand())) && rp.hasPermission("realmcity.admin")) {
+            e.setCancelled(true);
+            ItemDisplay d = plugin.furniture.linked(box);
+            if (d == null) d = lookedAt(rp);
+            if (d != null) removeOne(rp, d);
+            return;
+        }
         if (!Furniture.KIND_EDIT_HIT.equals(k) && !Furniture.KIND_SEAT.equals(k)) return;
         if (onToolUse(e.getPlayer(), box)) e.setCancelled(true);
     }
