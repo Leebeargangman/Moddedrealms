@@ -45,6 +45,7 @@ final class Licences implements Listener, TabExecutor {
     static final List<Kind> KINDS = List.of(
             new Kind("B", "Car licence (B)", "Drive cars, vans and taxis", true),
             new Kind("TAXI", "Taxi licence", "Work as a taxi driver (needs B)", true),
+            new Kind("GUN", "Gun licence", "Buy a gun at the gun dealer. Carry it only at home or a range", true),
             new Kind("A", "Motorbike licence (A)", "Ride motorbikes: coming with the motorbikes", false),
             new Kind("C", "Bus and truck licence (C)", "Drive buses and trucks: coming with the buses", false));
 
@@ -66,6 +67,13 @@ final class Licences implements Listener, TabExecutor {
             new Question("Your passenger wants to get out. What first?", "Stop safely at the kerb", "Slow down a bit", "Open the door while moving"),
             new Question("Which licence do you need before a taxi licence?", "The car licence (B)", "None at all", "The motorbike licence (A)"),
             new Question("A passenger waits too long for you. What happens?", "They give up and walk off", "They wait forever", "They drive themselves"));
+
+    private static final List<Question> GUN = List.of(
+            new Question("Where may you carry your gun?", "Only at home or at a shooting range", "Anywhere in the city", "Anywhere, if it's in your pocket"),
+            new Question("The police see your gun out in the street. What happens?", "You're arrested and the gun is taken", "Nothing: you have a licence", "They give you a medal"),
+            new Question("How do you carry a gun to the range?", "You don't: you buy and leave it there or at home", "In your hand, ready", "Pointed at people"),
+            new Question("An officer stops you and asks to search you. You...", "Stand still and let them", "Run away", "Pull out your gun"),
+            new Question("What does a gun licence let you do?", "Buy a gun at the gun dealer", "Shoot anyone you like", "Skip the police"));
 
     private static final class Theory {
         final String kind;
@@ -105,6 +113,7 @@ final class Licences implements Listener, TabExecutor {
         return plugin.getConfig().getLong("licences." + kind.toLowerCase() + ".price", switch (kind) {
             case "B" -> 1000;
             case "TAXI" -> 1500;
+            case "GUN" -> 2500;
             case "A" -> 800;
             default -> 3000;
         });
@@ -133,6 +142,10 @@ final class Licences implements Listener, TabExecutor {
         if (has(p, "B")) return null;
         Test t = tests.get(p.getUniqueId());
         if (t != null && t.car == c) return null;
+        if (!c.work && plugin.getConfig().getBoolean("licences.unlicensed-driving", true)) {
+            p.sendActionBar(net.kyori.adventure.text.Component.text("No licence: if the police see you, your car goes to the impound", net.kyori.adventure.text.format.NamedTextColor.RED));
+            return null;
+        }
         return "You need a car licence (B) to drive. Get one at the driving school: phone, Licences. You can still ride as a passenger.";
     }
 
@@ -197,7 +210,7 @@ final class Licences implements Listener, TabExecutor {
             }
             plugin.money.grant(p, "paid:" + kind);
             plugin.money.grant(p, "tried:" + kind);
-            plugin.tell(p, "Paid " + Money.fmt(cost) + " to the driving school. You have " + Money.fmt(plugin.money.cash(p)) + ".");
+            plugin.tell(p, "Paid " + Money.fmt(cost) + (kind.equals("GUN") ? " for the gun licence" : " to the driving school") + ". You have " + Money.fmt(plugin.money.cash(p)) + ".");
         }
         if (kind.equals("B") && plugin.money.has(p, "theory:B")) startDriving(p);
         else startTheory(p, kind);
@@ -206,7 +219,7 @@ final class Licences implements Listener, TabExecutor {
     // ---------------------------------------------------------------------------------------------- theory
 
     private void startTheory(Player p, String kind) {
-        List<Question> pool = new ArrayList<>(kind.equals("TAXI") ? TAXI : ROAD);
+        List<Question> pool = new ArrayList<>(kind.equals("TAXI") ? TAXI : kind.equals("GUN") ? GUN : ROAD);
         Collections.shuffle(pool, random);
         Theory t = new Theory(kind, pool.subList(0, 3));
         theory.put(p.getUniqueId(), t);
@@ -513,6 +526,7 @@ final class Licences implements Listener, TabExecutor {
                 Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2500), Duration.ofMillis(500))));
         plugin.tell(p, "You've got your " + (k == null ? kind : k.name) + "!" + (kind.equals("B")
                 ? " You can drive now: buy a car at the car dealer (phone) or take the delivery job in a van."
+                : kind.equals("GUN") ? " Buy a gun at the gun dealer (phone, Gun dealer). Keep it at home or a range: carrying it anywhere else gets you arrested."
                 : " Start a taxi shift from the phone."));
     }
 

@@ -50,6 +50,8 @@ final class Car {
     double x, y, z;
     float yaw;
     boolean locked = true;
+    long impoundFine; // at the impound lot until the owner pays this
+    transient boolean windowSmashed; // the police smashed a window: it won't lock again until a restart
     boolean work; // a job's car, lent for one shift (taxi, delivery van): removed when the shift ends
     transient boolean npc;
 
