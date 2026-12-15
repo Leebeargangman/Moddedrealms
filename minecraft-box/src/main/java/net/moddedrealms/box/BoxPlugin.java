@@ -58,6 +58,9 @@ public final class BoxPlugin extends JavaPlugin {
     Golem golem;
     Clones clones;
     Guns guns;
+    Launchers launchers;
+    Portals portals;
+    SupplyDrops drops;
     Cosmetics cosmetics;
     Train train;
     Ballistics ballistics;
@@ -105,6 +108,7 @@ public final class BoxPlugin extends JavaPlugin {
         mines = new Mines(this);
         realms = new Realms(this); // adds the 75 mines in the bigger boxes
         spawn = new Spawn(this);
+        portals = new Portals(this);
         plots = new Plots(this);
         menus = new Menus(this);
         storage = new Storage(this);
@@ -112,6 +116,8 @@ public final class BoxPlugin extends JavaPlugin {
         golem = new Golem(this);
         clones = new Clones(this);
         guns = new Guns(this);
+        launchers = new Launchers(this);
+        drops = new SupplyDrops(this);
         cosmetics = new Cosmetics(this);
         train = new Train(this);
         dmobKey = new NamespacedKey(this, "dmob");
@@ -165,6 +171,7 @@ public final class BoxPlugin extends JavaPlugin {
         boolean frostFirst = !st.getBoolean("frost-built");
         spawn.clear(world);
         spawn.build(world, first);
+        portals.buildBox1(world);
         train.build(world, frostFirst);
         mines.buildAll(world);
         crates.build(world);
@@ -204,6 +211,7 @@ public final class BoxPlugin extends JavaPlugin {
             enchants.second();
             quests.guideTick(ticks / 20);
             realms.second();
+            drops.second();
             boxBosses.second();
             bots.second();
         }, 40, 20);
@@ -212,6 +220,8 @@ public final class BoxPlugin extends JavaPlugin {
             ticks++;
             ballistics.tick();
             guns.tick();
+            launchers.tick();
+            drops.tick();
             medical.tick();
             machines.tick();
             vehicles.tick();
@@ -226,6 +236,7 @@ public final class BoxPlugin extends JavaPlugin {
             if (ticks % 2 == 0) cosmetics.tick(ticks / 2);
         }, 1, 1);
         Bukkit.getScheduler().runTaskTimer(this, train::keepCarts, 40, 100);
+        Bukkit.getScheduler().runTaskTimer(this, () -> portals.tick(ticks), 40, 4);
         Bukkit.getScheduler().runTaskTimer(this, this::consoleIn, 20, 20);
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -271,6 +282,8 @@ public final class BoxPlugin extends JavaPlugin {
         if (bosses != null) bosses.shutdown();
         if (dungeon != null) dungeon.shutdown();
         if (ballistics != null) ballistics.clear();
+        if (launchers != null) launchers.clear();
+        if (drops != null) drops.clear();
         if (clones != null) clones.shutdown();
         if (golem != null) golem.shutdown();
         if (world != null) spawn.clear(world);
@@ -355,6 +368,8 @@ public final class BoxPlugin extends JavaPlugin {
         opPowers.stop(pl);
         medical.clear(pl);
         guns.quit(pl);
+        launchers.quit(pl);
+        portals.quit(pl);
         rifts.quit(pl);
         dungeon.quit(pl);
         vehicles.quit(pl);
@@ -600,11 +615,24 @@ public final class BoxPlugin extends JavaPlugin {
                 Bukkit.broadcast(Component.text(pl.getName() + " unlocked Mine #" + m.n + " (" + m.ore + ")!", m.color));
         if (p.rank == Train.RANK)
             Bukkit.broadcast(Component.text(pl.getName() + " can now ride the train to Frostpeak!", NamedTextColor.AQUA, TextDecoration.BOLD));
-        for (int t = 3; t <= Realms.tiers(); t++)
+        for (int t = 2; t <= Realms.tiers(); t++)
             if (Realms.tierRank(t) == p.rank) {
                 Realms.Realm r = realms.get(t);
-                Bukkit.broadcast(Component.text("🔓 " + pl.getName() + " unlocked " + r.name + " (Box " + t + ")!", r.color, TextDecoration.BOLD));
-                pl.sendMessage(Component.text("Go there from /boxes. Up to " + Realms.cloneCap(t) + " clones work in it" + (Realms.cloneCap(t) > Realms.cloneCap(t - 1) ? " - make more in Workers!" : "."), NamedTextColor.GRAY));
+                if (t >= 3) Bukkit.broadcast(Component.text("🔓 " + pl.getName() + " unlocked " + r.name + " (Box " + t + ")!", r.color, TextDecoration.BOLD));
+                int tt = t;
+                Bukkit.getScheduler().runTaskLater(this, () -> {
+                    if (!pl.isOnline()) return;
+                    pl.showTitle(Title.title(Component.text("NEW BOX UNLOCKED", NamedTextColor.GOLD, TextDecoration.BOLD),
+                            Component.text(r.name + " (Box " + tt + ")", r.color)));
+                    pl.playSound(pl.getLocation(), Sound.BLOCK_END_PORTAL_SPAWN, 0.5f, 1.4f);
+                    String cmd = "/boxes " + tt;
+                    pl.sendMessage(Component.text("🔓 " + r.name + " is open for you! ", r.color, TextDecoration.BOLD)
+                            .append(Component.text("[CLICK TO GO]", NamedTextColor.GREEN, TextDecoration.BOLD)
+                                    .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand(cmd))
+                                    .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Component.text("Travel to " + r.name, NamedTextColor.GREEN)))));
+                    pl.sendMessage(Component.text("Or walk into any Box Portal, or type " + cmd + ". First visit pays tokens and a crate key."
+                            + (Realms.cloneCap(tt) > Realms.cloneCap(tt - 1) ? " Up to " + Realms.cloneCap(tt) + " clones work there - make more in Workers!" : ""), NamedTextColor.GRAY));
+                }, 40);
             }
         if (p.rank == 3) pl.sendMessage(Component.text("You can hire your first Clone now: Workers menu!", NamedTextColor.AQUA));
         if (p.rank == enchants.rebirthRank(p))
@@ -667,6 +695,9 @@ public final class BoxPlugin extends JavaPlugin {
             l.add(Component.text("Rank ", NamedTextColor.GRAY).append(Component.text(p.rank, NamedTextColor.LIGHT_PURPLE))
                     .append(p.rebirths > 0 ? Component.text("  ✪" + p.rebirths, NamedTextColor.GOLD) : Component.empty()));
             l.add(Component.text("Next ", NamedTextColor.GRAY).append(Component.text(next, NamedTextColor.YELLOW)));
+            int nb = Realms.nextTier(p.rank);
+            if (nb > 0) l.add(Component.text("New box ", NamedTextColor.GRAY).append(Component.text("R" + Realms.tierRank(nb) + " ", NamedTextColor.YELLOW))
+                    .append(Component.text(realms.get(nb).name, realms.get(nb).color)));
             l.add(Component.text("  "));
             int tier = realms.tierOf(pl);
             if (tier >= 2) {
@@ -750,7 +781,7 @@ public final class BoxPlugin extends JavaPlugin {
             case "boosters" -> menus.boosters(pl);
             case "thanks" -> events.thanks(pl);
             case "travel" -> menus.travel(pl);
-            case "boxes" -> realms.menu(pl);
+            case "boxes" -> realms.command(pl, args);
             case "settings" -> menus.settings(pl);
             case "storage" -> storage.command(pl, args);
             case "tokens" -> pl.sendMessage(Component.text("You have " + Enchants.tokens(p.tokens) + " tokens. Spend them in /enchants and the Token Shop.", NamedTextColor.AQUA));
@@ -789,6 +820,12 @@ public final class BoxPlugin extends JavaPlugin {
         return true;
     }
 
+    @Override
+    public java.util.List<String> onTabComplete(CommandSender sender, Command cmd, String label, String[] args) {
+        if (cmd.getName().equals("boxes") && args.length == 1) return realms.names(args[0]);
+        return super.onTabComplete(sender, cmd, label, args);
+    }
+
     /** "1.5k", "2m", "300" */
     static double parse(String s) {
         s = s.trim().toLowerCase();
@@ -809,7 +846,7 @@ public final class BoxPlugin extends JavaPlugin {
     private boolean admin(CommandSender s, String[] a) {
         if (a.length == 0) {
             s.sendMessage("/boxadmin give <player> <amount> | setrank <player> <rank> | orbs <player> <n> | power <player> <power> | tokens <player> <n> | eggs <player> <n> "
-                    + "| booster <player> <money|tokens|global> <n> | rebirths <player> <n> | event <money_rush|token_storm|key_all|lucky_mine> | guide <player> <step|-1> "
+                    + "| booster <player> <money|tokens|global> <n> | rebirths <player> <n> | event <money_rush|token_storm|key_all|lucky_mine> | drop [player] | guide <player> <step|-1> "
                     + "| golem | storm | resetmines | rebuild | reload | save | bots <on|off|count <n>|list|clear> | boxboss <box> | realm <box> <tp|rebuild> "
                     + "| oporbs <player> <cosmic|godly|omega> <n>");
             return true;
@@ -955,6 +992,15 @@ public final class BoxPlugin extends JavaPlugin {
                 }
                 events.giveBooster(p, a[2], (int) parse(a[3]));
                 s.sendMessage(p.name + " has " + p.boosters(a[2]) + " " + a[2] + " boosters");
+            }
+            case "drop" -> {
+                Player at = a.length > 1 ? Bukkit.getPlayerExact(a[1]) : s instanceof Player sp ? sp : null;
+                if (at == null) {
+                    s.sendMessage("/boxadmin drop <player> - a supply drop next to them");
+                    return true;
+                }
+                drops.start(at.getLocation().clone().add(3, 0, 0));
+                s.sendMessage("Supply drop on its way to " + at.getName() + ".");
             }
             case "event" -> {
                 try {

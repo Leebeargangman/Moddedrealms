@@ -296,8 +296,8 @@ final class Menus {
                 List.of(t("Box has hunger: eat to heal", NamedTextColor.GRAY))), c -> food(pl));
         set(m, 20, item(Material.COAL_BLOCK, t("Gens", NamedTextColor.YELLOW).decorate(TextDecoration.BOLD),
                 List.of(t("Money makers for your plot", NamedTextColor.GRAY), t("Gens: " + p.gens.size() + "/" + e.maxGens(p), NamedTextColor.GRAY))), c -> gens(pl));
-        set(m, 22, item(Material.IRON_HOE, t("Guns", NamedTextColor.RED).decorate(TextDecoration.BOLD),
-                List.of(t("TrenchWar guns and bullets", NamedTextColor.GRAY))), c -> guns(pl));
+        set(m, 22, item(Material.IRON_HOE, t("Guns & Launchers", NamedTextColor.RED).decorate(TextDecoration.BOLD),
+                List.of(t("TrenchWar guns and bullets", NamedTextColor.GRAY), t("NEW: RPG, Grenade Launcher, grenades", NamedTextColor.GOLD))), c -> guns(pl));
         set(m, 24, item(Material.NETHERITE_SWORD, t("Fighter kit & medical", NamedTextColor.RED).decorate(TextDecoration.BOLD),
                 List.of(t("Sword, armour, Dungeon medical supplies", NamedTextColor.GRAY))), c -> gear(pl));
         set(m, 31, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> main(pl));
@@ -357,7 +357,7 @@ final class Menus {
 
     void guns(Player pl) {
         Profile p = plugin.profiles.get(pl);
-        Menu m = open(pl, 3, "Guns - " + Econ.money(p.balance));
+        Menu m = open(pl, 4, "Guns & Launchers - " + Econ.money(p.balance));
         for (int g = 0; g < Guns.TIERS.length; g++) {
             Guns.Tier tier = Guns.TIERS[g];
             int gg = g;
@@ -381,11 +381,53 @@ final class Menus {
                 guns(pl);
             });
         }
-        set(m, 22, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> shop(pl));
+        launchers(pl, p, m);
+        set(m, 31, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> shop(pl));
         pl.openInventory(m.inv);
     }
 
-    void gear(Player pl) {
+        /** The bottom row of the gun shop: launchers, their ammo and hand grenades. */
+    private void launchers(Player pl, Profile p, Menu m) {
+        Launchers L = plugin.launchers;
+        int slot = 19;
+        for (Launchers.Kind k : Launchers.Kind.values()) {
+            boolean locked = p.rank < k.rank;
+            double cost = L.launcherCost(k), ammo = L.ammoCost(p, k.ammo);
+            int pack = k.ammo == Launchers.Ammo.ROCKET ? 8 : 12;
+            set(m, slot, item(locked ? Material.BARRIER : k == Launchers.Kind.SWARM ? Material.FIREWORK_ROCKET : Material.CROSSBOW, t(k.label, k.color).decorate(TextDecoration.BOLD),
+                    List.of(t(k.blurb, NamedTextColor.GRAY), t("Blast " + k.blast.radius() + " blocks • digs out mine blocks", NamedTextColor.GOLD),
+                            locked ? t("Needs Rank " + k.rank, NamedTextColor.RED) : price(p, cost),
+                            t("Tap: buy • Shift-tap: " + pack + " " + k.ammo.label.toLowerCase() + "s (" + Econ.money(ammo * pack) + ")", NamedTextColor.DARK_GRAY))), c -> {
+                if (locked) {
+                    plugin.deny(pl, "The " + k.label + " needs Rank " + k.rank);
+                    return;
+                }
+                if (c.isShiftClick()) {
+                    if (buy(pl, p, ammo * pack)) plugin.storage.give(pl, L.ammo(k.ammo, pack));
+                } else if (buy(pl, p, cost)) {
+                    plugin.storage.give(pl, L.launcher(k));
+                    plugin.storage.give(pl, L.ammo(k.ammo, pack));
+                    pl.sendMessage(t("Bought the " + k.label + " (+" + pack + " " + k.ammo.label.toLowerCase() + "s)! Q loads it, right-click fires. "
+                            + "Shoot a mine you've unlocked to blast it out, or your feet for a rocket jump.", k.color));
+                }
+                guns(pl);
+            });
+            slot += 2;
+        }
+        boolean locked = p.rank < Launchers.GRENADE_RANK;
+        double gc = L.grenadeCost(p);
+        set(m, 25, item(locked ? Material.BARRIER : Material.FIREWORK_STAR, t("Hand Grenades x4", NamedTextColor.DARK_GREEN).decorate(TextDecoration.BOLD),
+                List.of(t("Throw (right-click): bounces, then blows", NamedTextColor.GRAY), locked ? t("Needs Rank " + Launchers.GRENADE_RANK, NamedTextColor.RED) : price(p, gc * 4))), c -> {
+            if (locked) {
+                plugin.deny(pl, "Hand grenades need Rank " + Launchers.GRENADE_RANK);
+                return;
+            }
+            if (buy(pl, p, gc * 4)) plugin.storage.give(pl, L.grenade(4));
+            guns(pl);
+        });
+    }
+
+void gear(Player pl) {
         Profile p = plugin.profiles.get(pl);
         Econ e = plugin.econ;
         Menu m = open(pl, 3, "Kit & medical - " + Econ.money(p.balance));
@@ -419,7 +461,7 @@ final class Menus {
 
     void garage(Player pl) {
         Profile p = plugin.profiles.get(pl);
-        Menu m = open(pl, 4, "Garage - " + Econ.money(p.balance));
+        Menu m = open(pl, 5, "Garage - " + Econ.money(p.balance));
         set(m, 4, item(Material.BOOK, t("Machines & vehicles", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
                 List.of(t("Machines go on your plot and mine for you", NamedTextColor.GRAY), t("Vehicles: buy once, spawn any time", NamedTextColor.GRAY),
                         t("Machines: " + p.machines.size() + "/" + plugin.machines.max(p), NamedTextColor.GRAY))), null);
@@ -447,7 +489,8 @@ final class Menus {
             });
             slot += 2;
         }
-        int[] vslots = {19, 20, 21, 22, 23, 24, 25, 28};
+        int[] vslots = {19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34};
+        int hereTier = plugin.realms.tierOf(pl);
         slot = 0;
         for (Vehicles.Type vt : Vehicles.Type.values()) {
             boolean owned = p.vehicles.contains(vt.name());
@@ -455,7 +498,9 @@ final class Menus {
             double cost = plugin.vehicles.cost(vt);
             List<Component> lore = new ArrayList<>();
             lore.add(t(vt.blurb, NamedTextColor.GRAY));
-            if (vt.tier > 1) lore.add(t("Works in " + Realms.tierName(vt.tier) + " (Box " + vt.tier + ") and up", NamedTextColor.DARK_GRAY));
+            if (vt.tier > 1) lore.add(t("Only in " + Realms.tierName(vt.tier) + " (Box " + vt.tier + ") and bigger boxes", vt.tier > hereTier ? NamedTextColor.RED : NamedTextColor.DARK_GRAY));
+            else lore.add(t("Works in every box", NamedTextColor.DARK_GRAY));
+            if (vt.digs()) lore.add(t("Digs a " + vt.digW + "x" + vt.digH + " tunnel • look down to drill down", NamedTextColor.GOLD));
             lore.add(owned ? t("Click to ride!", NamedTextColor.GREEN) : locked ? t("Needs Rank " + vt.rank, NamedTextColor.RED) : price(p, cost));
             set(m, vslots[slot], item(locked && !owned ? Material.BARRIER : vt.icon, t(vt.label, owned ? NamedTextColor.GREEN : NamedTextColor.YELLOW).decorate(TextDecoration.BOLD), lore), c -> {
                 if (!owned) {
@@ -471,7 +516,7 @@ final class Menus {
             });
             slot++;
         }
-        set(m, 31, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> main(pl));
+        set(m, 40, item(Material.ARROW, t("Back", NamedTextColor.GRAY), List.of()), c -> main(pl));
         pl.openInventory(m.inv);
     }
 

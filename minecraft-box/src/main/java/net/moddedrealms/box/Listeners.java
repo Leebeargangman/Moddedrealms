@@ -241,6 +241,20 @@ final class Listeners implements Listener {
             if (right) plugin.guns.trigger(pl, e.getItem());
             return;
         }
+        if (plugin.launchers.kind(e.getItem()) != null) {
+            e.setCancelled(true);
+            if (right && e.getHand() == EquipmentSlot.HAND) plugin.launchers.trigger(pl, pl.getInventory().getItemInMainHand());
+            return;
+        }
+        if (plugin.launchers.isGrenade(e.getItem())) {
+            e.setCancelled(true);
+            if (right && e.getHand() == EquipmentSlot.HAND) plugin.launchers.throwGrenade(pl, pl.getInventory().getItemInMainHand());
+            return;
+        }
+        if (plugin.launchers.isAmmo(e.getItem())) {
+            e.setCancelled(true); // rockets look like fireworks: don't let them fly off on their own
+            return;
+        }
         if (plugin.isTagged(e.getItem(), "menu") && right) {
             e.setCancelled(true);
             plugin.menus.main(pl);
@@ -330,6 +344,12 @@ final class Listeners implements Listener {
             } else if (plugin.guns.gunTier(pl.getInventory().getItemInMainHand()) != null) {
                 e.setCancelled(true);
                 plugin.guns.trigger(pl, pl.getInventory().getItemInMainHand());
+            } else if (plugin.launchers.kind(pl.getInventory().getItemInMainHand()) != null) {
+                e.setCancelled(true);
+                plugin.launchers.trigger(pl, pl.getInventory().getItemInMainHand());
+            } else if (plugin.launchers.isGrenade(pl.getInventory().getItemInMainHand())) {
+                e.setCancelled(true);
+                plugin.launchers.throwGrenade(pl, pl.getInventory().getItemInMainHand());
             } else if (id != null) e.setCancelled(true);
             return;
         }
@@ -340,6 +360,7 @@ final class Listeners implements Listener {
 
     private void npc(Player pl, String id) {
         switch (id) {
+            case "npc:drop" -> plugin.drops.claim(pl);
             case "npc:shop" -> plugin.menus.shop(pl);
             case "npc:rankup" -> plugin.menus.rankup(pl);
             case "npc:workers" -> plugin.menus.workers(pl);
@@ -637,6 +658,7 @@ final class Listeners implements Listener {
     @EventHandler
     public void onHeld(org.bukkit.event.player.PlayerItemHeldEvent e) {
         plugin.guns.switched(e.getPlayer());
+        plugin.launchers.switched(e.getPlayer());
     }
 
     @EventHandler
@@ -687,6 +709,11 @@ final class Listeners implements Listener {
             // Q with a gun reloads it (dropping still works from the inventory screen)
             e.setCancelled(true);
             org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> plugin.guns.reloadKey(e.getPlayer()));
+            return;
+        }
+        if (plugin.launchers.kind(it) != null && e.getPlayer().getOpenInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING) {
+            e.setCancelled(true); // Q with a launcher reloads it too
+            org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> plugin.launchers.reloadKey(e.getPlayer()));
             return;
         }
         if (plugin.isTagged(it, "pickaxe") || plugin.isTagged(it, "menu") || plugin.isTagged(it, "power")) e.setCancelled(true);

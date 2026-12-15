@@ -93,6 +93,9 @@ final class Profile {
     String trail, aura, killfx, title;
     final List<Machine> machines = new ArrayList<>();
     final Set<String> vehicles = new LinkedHashSet<>();
+    // 1.10.0: boxes visited (first visit pays), times through a Box Portal (the guide's last step)
+    final Set<Integer> visitedBoxes = new java.util.TreeSet<>();
+    int portalUses;
     double bank; // money in the Gen Bank
     boolean autoBank; // gen income goes straight to the bank
     double robbedLoss; // lost in heists while away (told on next join)
@@ -223,6 +226,8 @@ final class Profile {
         for (Machine x : machines) mc.add(x.x + "," + x.y + "," + x.z + "," + x.type + "," + x.level + "," + x.stored + "," + x.yaw);
         s.set("machines", mc);
         s.set("vehicles", new ArrayList<>(vehicles));
+        s.set("visited-boxes", new ArrayList<>(visitedBoxes));
+        s.set("portal-uses", portalUses);
         s.set("bank", bank);
         s.set("auto-bank", autoBank);
         s.set("robbed-loss", robbedLoss);
@@ -318,6 +323,8 @@ final class Profile {
             }
         }
         p.vehicles.addAll(s.getStringList("vehicles"));
+        p.visitedBoxes.addAll(s.getIntegerList("visited-boxes"));
+        p.portalUses = s.getInt("portal-uses");
         p.bank = s.getDouble("bank");
         p.autoBank = s.getBoolean("auto-bank");
         p.robbedLoss = s.getDouble("robbed-loss");

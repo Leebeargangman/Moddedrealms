@@ -154,6 +154,21 @@ final class Models {
 
     // ---------------------------------------------------------------- making and moving
 
+    /** A model's size in blocks: {width (x), height (y), length (z)}, still and moving parts together. */
+    float[] size(String id) {
+        Def d = defs.get(id);
+        if (d == null) return new float[]{1, 1, 1};
+        float[] lo = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE}, hi = {-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+        for (List<Cuboid> list : List.of(d.parts, d.anim))
+            for (Cuboid c : list)
+                for (int i = 0; i < 3; i++) {
+                    lo[i] = Math.min(lo[i], Math.min(c.from()[i], c.to()[i]));
+                    hi[i] = Math.max(hi[i], Math.max(c.from()[i], c.to()[i]));
+                }
+        if (lo[0] > hi[0]) return new float[]{1, 1, 1};
+        return new float[]{(hi[0] - lo[0]) / 16 * d.scale, (hi[1] - lo[1]) / 16 * d.scale, (hi[2] - lo[2]) / 16 * d.scale};
+    }
+
     Instance spawn(String id, Location at, boolean moving) {
         Def d = defs.get(id);
         if (d == null) return null;
