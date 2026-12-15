@@ -2,7 +2,7 @@ name: ModdedrealmsBox
 version: '${project.version}'
 main: net.moddedrealms.box.BoxPlugin
 api-version: '1.21'
-description: "Box: mines, daily rewards, quests, pickaxe enchants, rebirths, pets, boosters, events, superpowers, clones, TrenchWar guns and medics, the Dungeon with bosses and crate keys, the Ore Golem, Frostpeak, plots with gens and workers."
+description: "Box: mines, daily rewards, quests, pickaxe enchants, rebirths, pets, boosters, events, superpowers, clones, TrenchWar guns and medics, RPGs and grenades, Box Portals, supply drops, the Dungeon with bosses and crate keys, the Ore Golem, Frostpeak, plots with gens and workers."
 author: Moddedrealms
 softdepend: [LuckPerms, ModdedrealmsGuard, Vulcan]
 commands:
@@ -80,7 +80,8 @@ commands:
     description: Go to spawn, your plot, the mines, the Dungeon and more
     aliases: [warp, warps]
   boxes:
-    description: The 17 boxes - travel to any you've unlocked
+    description: The 17 boxes - travel to any you've unlocked (/boxes [name|number|next])
+    usage: /boxes [name|number|next]
     aliases: [realms, box2, worlds]
   storage:
     description: Extra storage - a backpack of chest pages (/storage [page])

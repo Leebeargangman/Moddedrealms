@@ -291,6 +291,7 @@ final class Realms {
         final Set<Long> tickets = new HashSet<>();
         TextDisplay bossLabel;
         Location spawn, arena, plaza;
+        Portals.Gate gate;
         double arenaR, plazaR;
 
         Realm(int tier, Def def, String name, TextColor color) {
@@ -708,6 +709,9 @@ final class Realms {
             r.ents.add(plugin.spawn.label(top.clone().add(0, 2.6, 0), Component.text(m.ore, NamedTextColor.WHITE).appendNewline()
                     .append(Component.text("Rank " + Mines.rankFor(m.n) + "+", NamedTextColor.YELLOW)), 1.3f));
         }
+        // the Box Portal at the back of the plaza, behind where you arrive
+        r.gate = plugin.portals.build(w, r.cx, g, p.getBlockZ() + 11, d.wall(), d.trim(), d.color(), r.ents);
+        plugin.portals.addGate(r.gate);
         r.bossLabel = plugin.spawn.label(r.arena.clone().add(0, 7, 0), Component.text("BOSS ARENA", NamedTextColor.RED, TextDecoration.BOLD), 2f);
         r.ents.add(r.bossLabel);
         // the cubes may have been mined while nobody was here: top them up
@@ -737,6 +741,8 @@ final class Realms {
         if (r.def == null) return;
         for (Entity e : r.ents) e.remove();
         r.ents.clear();
+        if (r.gate != null) plugin.portals.removeGate(r.gate);
+        r.gate = null;
         r.bossLabel = null;
         for (long k : r.tickets) plugin.world.removePluginChunkTicket((int) (k >> 32), (int) k, plugin);
         r.tickets.clear();
@@ -802,7 +808,8 @@ final class Realms {
             Bukkit.getScheduler().runTask(plugin, () -> plugin.toSpawn(p));
             return;
         }
-        if (from != 0 && r.def != null) {
+        if (r.tier >= 2 && pr.visitedBoxes.add(r.tier)) firstVisit(p, pr, r);
+        else if (from != 0 && r.def != null) {
             p.showTitle(Title.title(Component.text(r.name.toUpperCase(), r.color, TextDecoration.BOLD),
                     Component.text("Box " + r.tier + " • " + perkLine(r.tier).replace("Here: ", ""), NamedTextColor.WHITE)));
             p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.6f, 1.2f);
@@ -829,6 +836,73 @@ final class Realms {
             p.setAllowFlight(false);
             plugin.antiCheat.exempt(p, 3000);
         }
+    }
+
+    /** The first time anyone sets foot in a box: a welcome, a short tour of where things are, and a reward. */
+    private void firstVisit(Player p, Profile pr, Realm r) {
+        int tokens = 100 * r.tier;
+        Power.Rarity key = r.tier >= 13 ? Power.Rarity.LEGENDARY : r.tier >= 8 ? Power.Rarity.EPIC : Power.Rarity.RARE;
+        plugin.events.addTokens(pr, tokens);
+        plugin.storage.give(p, plugin.crates.key(key, 1));
+        p.showTitle(Title.title(Component.text(r.name.toUpperCase(), r.color, TextDecoration.BOLD),
+                Component.text("First visit! +" + tokens + " tokens and a " + key.label + " Crate Key", NamedTextColor.GOLD)));
+        p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1.1f);
+        Mines.Mine first = r.mines.get(0), last = r.mines.get(r.mines.size() - 1);
+        p.sendMessage(Component.text("━━ Welcome to " + r.name + " (Box " + r.tier + ") ━━", r.color, TextDecoration.BOLD));
+        if (r.tier == 2) {
+            p.sendMessage(Component.text("⛏ Mines #" + first.n + "-" + last.n + " are all around you. The Frost Shop sells the best gens.", NamedTextColor.WHITE));
+            p.sendMessage(Component.text("🚂 The train takes you back to Box 1, or type /boxes to go anywhere.", NamedTextColor.GRAY));
+        } else {
+            p.sendMessage(Component.text("⛏ Mines #" + first.n + "-" + last.n + " ring the hall - bigger and richer than the last box's.", NamedTextColor.WHITE));
+            p.sendMessage(Component.text("⚔ The Boss Arena is in the middle: " + plugin.boxBosses.bossName(r) + " wakes there now and then.", NamedTextColor.WHITE));
+            p.sendMessage(Component.text("🛒 Here at the plaza: this box's Shop (its own gen and vehicle), Rank Up, Garage and All Boxes.", NamedTextColor.WHITE));
+            p.sendMessage(Component.text("🌀 The Box Portal behind you (or /boxes) goes to any box you've unlocked.", NamedTextColor.GRAY));
+        }
+        p.sendMessage(Component.text("✦ " + perkLine(r.tier), NamedTextColor.AQUA));
+        int next = nextTier(pr.rank);
+        if (next > 0) p.sendMessage(Component.text("Next box: " + get(next).name + " at Rank " + tierRank(next) + ".", NamedTextColor.DARK_GRAY));
+    }
+
+    /** The first box this rank hasn't opened yet, or 0 if every box is open. */
+    static int nextTier(int rank) {
+        for (int t = 2; t <= tiers(); t++) if (tierRank(t) > rank) return t;
+        return 0;
+    }
+
+    /** "/boxes", "/boxes 5", "/boxes ember", "/boxes next" (the newest you've unlocked), "/boxes spawn". */
+    void command(Player pl, String[] args) {
+        if (args.length == 0) {
+            menu(pl);
+            return;
+        }
+        String q = String.join("", args).toLowerCase().replace(" ", "").replace("'", "");
+        Profile p = plugin.profiles.get(pl);
+        int tier = -1;
+        if (q.equals("next") || q.equals("best") || q.equals("newest") || q.equals("top")) tier = pl.hasPermission("box.admin") ? tiers() : highestTier(p.rank);
+        else if (q.equals("spawn") || q.equals("home") || q.equals("box1")) tier = 1;
+        else if (q.matches("(box)?\\d+")) tier = Integer.parseInt(q.replaceAll("\\D", ""));
+        else for (Realm r : all) if (r.name.toLowerCase().replace(" ", "").replace("'", "").startsWith(q)) {
+                tier = r.tier;
+                break;
+            }
+        if (tier < 1 || tier > tiers()) {
+            plugin.deny(pl, "No box called \"" + String.join(" ", args) + "\" - try /boxes for the list");
+            return;
+        }
+        travel(pl, tier);
+    }
+
+    /** Tab completion for /boxes: the names of the boxes (and numbers). */
+    List<String> names(String start) {
+        List<String> out = new ArrayList<>();
+        String s = start.toLowerCase();
+        for (String x : List.of("next", "spawn")) if (x.startsWith(s)) out.add(x);
+        for (Realm r : all) {
+            String n = r.name.toLowerCase().replace(" ", "").replace("'", "");
+            if (n.startsWith(s)) out.add(n);
+        }
+        for (int t = 1; t <= tiers(); t++) if (String.valueOf(t).startsWith(s) && !s.isEmpty()) out.add(String.valueOf(t));
+        return out;
     }
 
     private void perks(Player p, int tier) {
@@ -888,12 +962,28 @@ final class Realms {
             if (tier >= 2) lore.add(Menus.t("Boss: " + plugin.boxBosses.bossName(r), NamedTextColor.RED));
             lore.add(Menus.t(perkLine(tier).replace("Here: ", ""), NamedTextColor.AQUA));
             if (tier >= 3 && !r.built) lore.add(Menus.t("Being built...", NamedTextColor.DARK_GRAY));
+            if (tier >= 2 && open && !p.visitedBoxes.contains(tier)) lore.add(Menus.t("★ Not visited yet: first visit pays tokens + a key!", NamedTextColor.GOLD));
             lore.add(open ? Menus.t(here == tier ? "You're here" : "Click to go!", NamedTextColor.GREEN) : Menus.t("Needs Rank " + need + " (you're " + p.rank + ")", NamedTextColor.RED));
             ItemStack it = Menus.item(open ? icon : Material.BARRIER, Menus.t(r.name, r.color).decorate(TextDecoration.BOLD), lore);
             if (here == tier) it.editMeta(x -> x.setEnchantmentGlintOverride(true));
             int tt = tier;
             mm.set(m, MENU_SLOTS[tier - 1], it, c -> travel(pl, tt));
         }
+        int next = nextTier(p.rank);
+        List<Component> how = new ArrayList<>();
+        if (next > 0) {
+            int from = tierRank(next - 1 >= 1 ? next - 1 : 1), to = tierRank(next);
+            double f = Math.max(0, Math.min(1, (p.rank - from) / (double) Math.max(1, to - from)));
+            StringBuilder bar = new StringBuilder();
+            for (int i = 0; i < 10; i++) bar.append(i < Math.round(f * 10) ? '▰' : '▱');
+            how.add(Menus.t("Next: " + get(next).name + " at Rank " + to, get(next).color));
+            how.add(Menus.t(bar + " Rank " + p.rank + "/" + to, NamedTextColor.GRAY));
+        } else how.add(Menus.t("You've unlocked every box!", NamedTextColor.GREEN));
+        how.add(Menus.t("Rank up to open bigger boxes.", NamedTextColor.GRAY));
+        how.add(Menus.t("Click a box below to go there.", NamedTextColor.GRAY));
+        how.add(Menus.t("Box Portals at each plaza bring you here.", NamedTextColor.DARK_GRAY));
+        how.add(Menus.t("Or type /boxes <name>, e.g. /boxes ember", NamedTextColor.DARK_GRAY));
+        mm.set(m, 4, Menus.item(Material.COMPASS, Menus.t("How boxes work", NamedTextColor.GOLD).decorate(TextDecoration.BOLD), how), null);
         mm.set(m, 40, Menus.item(Material.ARROW, Menus.t("Back", NamedTextColor.GRAY), List.of()), c -> plugin.menus.travel(pl));
         pl.openInventory(m.inv);
     }

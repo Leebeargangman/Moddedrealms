@@ -434,6 +434,7 @@ final class Quests {
             new Step("Buy a pickaxe enchant with tokens: /enchants", "ENCHANT", 1),
             new Step("Hatch your free Pet Egg: /pets", "PET", 1),
             new Step("Go to your plot (/plot) and tap your gen to collect it", "GENS", 1),
+            new Step("Walk into the Box Portal by spawn: it goes to all 17 boxes", "PORTAL", 1),
     };
 
     private double guideCounter(Profile p, String c) {
@@ -448,6 +449,7 @@ final class Quests {
                 yield n;
             }
             case "PET" -> p.pets.size();
+            case "PORTAL" -> p.portalUses;
             default -> p.genCollects;
         };
     }
@@ -510,6 +512,7 @@ final class Quests {
                 }
                 case "RANK" -> new Location(plugin.world, 7.5, BoxPlugin.GROUND + 2, Spawn.SPAWN_Z - 4.5);
                 case "DAILY" -> new Location(plugin.world, -8.5, BoxPlugin.GROUND + 2, Spawn.SPAWN_Z + 2.5);
+                case "PORTAL" -> new Location(plugin.world, Portals.BOX1_X + 0.5, BoxPlugin.GROUND + 2, Portals.BOX1_Z + 0.5);
                 default -> null;
             };
             if (to != null && pl.getWorld() == to.getWorld()) sparkles(pl, to);

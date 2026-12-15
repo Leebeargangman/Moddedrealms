@@ -51,15 +51,18 @@ final class Crates {
         return switch (r) {
             case RARE -> List.of(new Reward("money:0.4", 30, "Money", Material.GOLD_INGOT), new Reward("orb:1", 15, "Power Orb", Material.ENDER_EYE),
                     new Reward("med:small", 20, "Medical supplies", Material.PAPER), new Reward("ammo:64", 15, "64 bullets", Material.IRON_NUGGET),
-                    new Reward("gun", 12, "A TrenchWar sidearm or SMG", Material.IRON_HOE), new Reward("cos:RARE", 8, "A Rare cosmetic", Material.FIREWORK_ROCKET));
+                    new Reward("gun", 12, "A TrenchWar sidearm or SMG", Material.IRON_HOE), new Reward("cos:RARE", 8, "A Rare cosmetic", Material.FIREWORK_ROCKET),
+                    new Reward("boom:grenades", 10, "6 Hand Grenades", Material.FIREWORK_STAR));
             case EPIC -> List.of(new Reward("money:1.5", 25, "Lots of money", Material.GOLD_BLOCK), new Reward("orb:1", 20, "Power Orb", Material.ENDER_EYE),
                     new Reward("orb:2", 5, "2 Power Orbs", Material.ENDER_EYE), new Reward("gun", 20, "A TrenchWar rifle or shotgun", Material.DIAMOND_HOE),
                     new Reward("med:big", 10, "A field hospital", Material.LEATHER), new Reward("cos:EPIC", 10, "An Epic cosmetic", Material.FIREWORK_ROCKET),
-                    new Reward("ammo:128", 10, "128 bullets", Material.GOLD_NUGGET));
+                    new Reward("ammo:128", 10, "128 bullets", Material.GOLD_NUGGET),
+                    new Reward("boom:rpg", 8, "An RPG + 6 rockets", Material.CROSSBOW));
             default -> List.of(new Reward("money:5", 20, "A fortune", Material.EMERALD_BLOCK), new Reward("orb:2", 20, "2 Power Orbs", Material.ENDER_EYE),
                     new Reward("orb:3", 5, "3 Power Orbs", Material.ENDER_EYE), new Reward("gun", 25, "A TrenchWar machine gun or sniper", Material.NETHERITE_HOE),
                     new Reward("cos:LEGENDARY", 15, "A Legendary cosmetic", Material.NETHER_STAR), new Reward("cos:MYTHICAL", 3, "A Mythical cosmetic", Material.DRAGON_EGG),
-                    new Reward("ammo:256", 12, "256 netherite bullets", Material.NETHERITE_SCRAP));
+                    new Reward("ammo:256", 12, "256 netherite bullets", Material.NETHERITE_SCRAP),
+                    new Reward("boom:swarm", 8, "A Swarm Launcher + 12 rockets", Material.FIREWORK_ROCKET));
         };
     }
 
@@ -222,6 +225,25 @@ final class Crates {
                 give(p, plugin.guns.lootGun(g));
                 give(p, plugin.guns.bullets(g.bulletTier(), 64));
                 what = "a " + g.name + " (+64 " + Guns.TIERS[g.bulletTier()].name().toLowerCase() + " bullets)";
+            }
+            case "boom" -> {
+                Launchers L = plugin.launchers;
+                switch (k[1]) {
+                    case "rpg" -> {
+                        give(p, L.launcher(Launchers.Kind.RPG));
+                        give(p, L.ammo(Launchers.Ammo.ROCKET, 6));
+                        what = "an RPG (+6 rockets)";
+                    }
+                    case "swarm" -> {
+                        give(p, L.launcher(Launchers.Kind.SWARM));
+                        give(p, L.ammo(Launchers.Ammo.ROCKET, 12));
+                        what = "a Swarm Launcher (+12 rockets)";
+                    }
+                    default -> {
+                        give(p, L.grenade(6));
+                        what = "6 Hand Grenades";
+                    }
+                }
             }
             default -> {
                 Power.Rarity want = Power.Rarity.valueOf(k[1]);
