@@ -255,7 +255,8 @@ final class Phone implements Listener, TabExecutor {
         });
         else if (!mine.isEmpty()) set(s, 21, icon(Material.MINECART, "My car", NamedTextColor.WHITE,
                 mine.getFirst().impoundFine > 0 ? "Impounded! Click to pay the " + Money.fmt(mine.getFirst().impoundFine) + " fine."
-                        : mine.size() == 1 ? "The GPS takes you to your car." : "The GPS takes you to your first car.", "/car list shows them all."), () -> {
+                        : mine.size() == 1 ? "The GPS takes you to your car." : "The GPS takes you to your first car.", "/car list shows them all.",
+                plugin.fuel.status(mine.getFirst())), () -> {
             p.closeInventory();
             callCar(p, mine.getFirst());
         });
@@ -271,6 +272,25 @@ final class Phone implements Listener, TabExecutor {
         set(s, 25, icon(Material.BELL, "Call a taxi", NamedTextColor.YELLOW, "A taxi comes to the kerb by you", "and takes you anywhere in the city.",
                 "From " + Money.fmt(plugin.getConfig().getLong("rides.taxi.base", 8)) + " + " + Money.fmt(Math.round(plugin.getConfig().getDouble("rides.taxi.per-block", 0.08) * 100))
                         + " per 100 m.", plugin.rides.hires.containsKey(p.getUniqueId()) ? "Your taxi is on its way." : "Click to call one."), () -> plugin.rides.call(p));
+        Car fuelCar = null;
+        for (Car c : mine) if (c.usesFuel(plugin) && (fuelCar == null || c.fuel < fuelCar.fuel)) fuelCar = c;
+        if (plugin.fuel.enabled()) {
+            String st = fuelCar == null ? "" : "Your " + fuelCar.lay(plugin.catalog).name.toLowerCase() + ": " + plugin.fuel.status(fuelCar);
+            set(s, 29, icon(Material.LAVA_BUCKET, "Fuel", NamedTextColor.GOLD, "Fill up (or charge) at a petrol station.",
+                    "Petrol " + Money.fmt(Math.round(plugin.getConfig().getDouble("fuel.petrol-price", 1.2) * 100)) + " a full tank.",
+                    "Stranded? Click for roadside rescue.", st), () -> {
+                p.closeInventory();
+                plugin.fuel.refuel(p);
+            });
+        }
+        set(s, 28, icon(Material.LIGHTNING_ROD, "E-scooter", NamedTextColor.GREEN, "Hire one at a scooter stand.",
+                Money.fmt(plugin.scooters.unlockFee()) + " to unlock, " + Money.fmt(plugin.scooters.perMinute()) + " a minute.", "No licence needed.",
+                plugin.scooters.hiring(p) ? "Click to hand yours back." : "Click to hire (or find a stand)."), () -> {
+            p.closeInventory();
+            if (plugin.scooters.hiring(p)) p.performCommand("scooter end");
+            else if (plugin.scooters.nearestStand(p.getLocation()) != null && plugin.scooters.nearestStand(p.getLocation()).distance(p.getLocation()) <= 12) plugin.scooters.rent(p);
+            else p.performCommand("scooter find");
+        });
         set(s, 30, icon(Material.LEATHER, "Gloves   " + Money.fmt(plugin.prints.price()), NamedTextColor.YELLOW,
                 "Buy at the gun dealer. No licence needed.", "Hold in your off hand to leave no prints."), () -> {
             p.closeInventory();
@@ -290,9 +310,35 @@ final class Phone implements Listener, TabExecutor {
         return plugin.getConfig().getLong("dealer.prices." + engine, PRICES.getOrDefault(engine, 5000L));
     }
 
+    // what each vehicle costs at the dealer (dealer.vehicles.<id> overrides); the saloon is priced by its engine
+    private static final Map<String, Long> VEHICLE_PRICES = Map.ofEntries(Map.entry("old", 1500L), Map.entry("hatch", 3000L),
+            Map.entry("bike", 3500L), Map.entry("estate", 4500L), Map.entry("van", 5500L), Map.entry("pickup", 6000L),
+            Map.entry("suv", 8000L), Map.entry("coupe", 9000L), Map.entry("electric", 11000L), Map.entry("sports", 15000L),
+            Map.entry("limo", 20000L));
+    private static final Map<String, String> VEHICLE_FEEL = Map.ofEntries(Map.entry("old", "Old but cheap. Easy to steal..."),
+            Map.entry("hatch", "Small, nippy, easy to park"), Map.entry("bike", "Fast and light, two seats"),
+            Map.entry("estate", "Room for everyone and the shopping"), Map.entry("van", "Big and boxy, two seats"),
+            Map.entry("pickup", "Tough, a two-seat cab"), Map.entry("suv", "Tall and strong"),
+            Map.entry("coupe", "Two seats, quick and sharp"), Map.entry("electric", "Silent, cheap to charge"),
+            Map.entry("sports", "The fastest thing on the road"), Map.entry("limo", "Six seats of pure luxury"));
+
+    /** Vehicles the dealer sells (not the scooter, the bus, the tow truck or police vehicles). */
+    private List<String> forSale() {
+        List<String> out = new ArrayList<>();
+        for (String id : plugin.catalog.vehicles.keySet())
+            if (VEHICLE_PRICES.containsKey(id) || plugin.getConfig().isSet("dealer.vehicles." + id)) out.add(id);
+        out.sort((x, y) -> Long.compare(vehiclePrice(x), vehiclePrice(y)));
+        return out;
+    }
+
+    private long vehiclePrice(String id) {
+        return plugin.getConfig().getLong("dealer.vehicles." + id, VEHICLE_PRICES.getOrDefault(id, 6000L));
+    }
+
     private long cheapest() {
         long min = Long.MAX_VALUE;
         for (String e : plugin.catalog.engines.keySet()) min = Math.min(min, price(e));
+        for (String v : forSale()) min = Math.min(min, vehiclePrice(v));
         return min == Long.MAX_VALUE ? 0 : min;
     }
 
@@ -302,8 +348,44 @@ final class Phone implements Listener, TabExecutor {
         return n;
     }
 
+    private static final Map<String, Material> ICONS = Map.ofEntries(Map.entry("bike", Material.SADDLE),
+            Map.entry("van", Material.CHEST_MINECART), Map.entry("pickup", Material.HOPPER_MINECART),
+            Map.entry("electric", Material.LIGHTNING_ROD), Map.entry("limo", Material.GOLD_INGOT),
+            Map.entry("sports", Material.BLAZE_POWDER), Map.entry("old", Material.COBWEB));
+
     private void dealer(Player p) {
-        Screen s = screen("Car dealer   " + Money.fmt(plugin.money.cash(p)));
+        Screen s = screen("Car dealer   " + Money.fmt(plugin.money.cash(p)), 4);
+        long have = plugin.money.cash(p);
+        long saloonFrom = Long.MAX_VALUE;
+        for (String e : plugin.catalog.engines.keySet()) saloonFrom = Math.min(saloonFrom, price(e));
+        boolean ok = have >= saloonFrom;
+        set(s, 10, icon(ok ? Material.MINECART : Material.GRAY_DYE, "Saloon", ok ? NamedTextColor.GREEN : NamedTextColor.GRAY,
+                "The classic four-door. Pick an engine.", "4 seats", "From " + Money.fmt(saloonFrom), "Click to pick an engine."), () -> engines(p));
+        int slot = 11;
+        for (String id : forSale()) {
+            if (slot % 9 == 8) slot += 2;
+            if (slot > 25) break;
+            Catalog.Layout l = plugin.catalog.layout(id);
+            long cost = vehiclePrice(id);
+            boolean afford = have >= cost;
+            Material m = ICONS.getOrDefault(id, Material.MINECART);
+            set(s, slot++, icon(afford ? m : Material.GRAY_DYE, l.name, afford ? NamedTextColor.GREEN : NamedTextColor.GRAY,
+                    VEHICLE_FEEL.getOrDefault(id, ""), l.seats.size() + (l.seats.size() == 1 ? " seat, " : " seats, ")
+                            + (l.electric() ? "electric" : plugin.catalog.engine(l.engine).name),
+                    "Price: " + Money.fmt(cost), afford ? "Click to pick a colour." : "You need " + Money.fmt(cost - have) + " more."),
+                    () -> colours(p, id, null));
+        }
+        int max = plugin.getConfig().getInt("dealer.max-cars", 3);
+        set(s, 31, icon(Material.OAK_SIGN, "How it works", NamedTextColor.WHITE, "Your new car is parked at the kerb", "next to you. You can own " + max + " cars.",
+                "You own " + carsOwned(p) + ". Find one: phone, My car.", "Driving needs a car licence (B).",
+                plugin.fuel.enabled() ? "Fill up at a petrol station: phone, Fuel." : ""), null);
+        set(s, 35, icon(Material.ARROW, "Back", NamedTextColor.WHITE), () -> open(p));
+        p.openInventory(s.inv);
+    }
+
+    /** The saloon comes with a choice of engines. */
+    private void engines(Player p) {
+        Screen s = screen("Saloon: pick an engine");
         List<String> engines = new ArrayList<>(plugin.catalog.engines.keySet());
         engines.sort((x, y) -> Long.compare(price(x), price(y)));
         int slot = 10;
@@ -316,14 +398,11 @@ final class Phone implements Listener, TabExecutor {
             set(s, slot, icon(afford ? Material.MINECART : Material.GRAY_DYE, "Saloon, " + en.name, afford ? NamedTextColor.GREEN : NamedTextColor.GRAY,
                     feel[Math.min(i++, feel.length - 1)], "Top speed " + Math.round(en.top * 100) + "%, pull " + Math.round(en.pull * 100) + "%",
                     "Price: " + Money.fmt(cost), afford ? "Click to pick a colour." : "You need " + Money.fmt(cost - plugin.money.cash(p)) + " more."),
-                    () -> colours(p, e));
+                    () -> colours(p, null, e));
             slot += slot == 12 ? 2 : 1;
             if (slot > 16) break;
         }
-        int max = plugin.getConfig().getInt("dealer.max-cars", 3);
-        set(s, 22, icon(Material.OAK_SIGN, "How it works", NamedTextColor.WHITE, "Your new car is parked at the kerb", "next to you. You can own " + max + " cars.",
-                "You own " + carsOwned(p) + ". Bring one to you: phone, My car.", "Driving needs a car licence (B)."), null);
-        set(s, 26, icon(Material.ARROW, "Back", NamedTextColor.WHITE), () -> open(p));
+        set(s, 26, icon(Material.ARROW, "Back", NamedTextColor.WHITE), () -> dealer(p));
         p.openInventory(s.inv);
     }
 
@@ -331,20 +410,27 @@ final class Phone implements Listener, TabExecutor {
             "green", Material.GREEN_CONCRETE, "red", Material.RED_CONCRETE, "silver", Material.LIGHT_GRAY_CONCRETE,
             "white", Material.WHITE_CONCRETE, "yellow", Material.YELLOW_CONCRETE);
 
-    private void colours(Player p, String engine) {
+    /** Colours for a vehicle (model null: the saloon with this engine). */
+    private void colours(Player p, String model, String engine) {
+        Catalog.Layout l = plugin.catalog.layout(model);
+        String what = model == null ? "saloon with the " + plugin.catalog.engines.get(engine).name : l.name.toLowerCase();
+        long cost = model == null ? price(engine) : vehiclePrice(model);
         Screen s = screen("Pick a colour");
         int slot = 10;
-        for (String c : plugin.catalog.colours) {
+        for (String c : l.colours) {
             if (slot > 16) break;
             String name = Character.toUpperCase(c.charAt(0)) + c.substring(1);
             set(s, slot++, icon(WOOL.getOrDefault(c, Material.WHITE_CONCRETE), name, NamedTextColor.WHITE,
-                    "Buy the " + plugin.catalog.engines.get(engine).name + " in " + c, "for " + Money.fmt(price(engine)) + "."), () -> buy(p, engine, c));
+                    "Buy the " + what + " in " + c, "for " + Money.fmt(cost) + "."), () -> buy(p, model, engine, c));
         }
-        set(s, 26, icon(Material.ARROW, "Back", NamedTextColor.WHITE), () -> dealer(p));
+        set(s, 26, icon(Material.ARROW, "Back", NamedTextColor.WHITE), () -> {
+            if (model == null) engines(p);
+            else dealer(p);
+        });
         p.openInventory(s.inv);
     }
 
-    private void buy(Player p, String engine, String colour) {
+    private void buy(Player p, String model, String engine, String colour) {
         p.closeInventory();
         if (!inCity(p)) {
             plugin.deny(p, "The car dealer delivers in Realm City.");
@@ -355,21 +441,23 @@ final class Phone implements Listener, TabExecutor {
             plugin.deny(p, "You already own " + max + " cars, the most you can have.");
             return;
         }
-        long cost = price(engine);
+        Catalog.Layout l = plugin.catalog.layout(model);
+        long cost = model == null ? price(engine) : vehiclePrice(model);
         if (!plugin.money.take(p, cost)) {
-            plugin.deny(p, "That car costs " + Money.fmt(cost) + " and you have " + Money.fmt(plugin.money.cash(p)) + ".");
+            plugin.deny(p, "That costs " + Money.fmt(cost) + " and you have " + Money.fmt(plugin.money.cash(p)) + ".");
             return;
         }
         var at = plugin.jobs.kerbNear(p.getLocation());
-        Car c = plugin.cars.add(p.getUniqueId().toString(), colour, at, false);
-        c.engine = engine;
+        Car c = plugin.cars.add(p.getUniqueId().toString(), model, colour, at, false);
+        c.engine = model == null ? engine : plugin.catalog.engines.containsKey(l.engine) ? l.engine : null;
         plugin.cars.moveTo(c, at);
         if (!c.spawned()) c.spawn(plugin);
         p.playSound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, SoundCategory.PLAYERS, 0.7f, 1.2f);
-        plugin.tell(p, "You bought a " + colour + " saloon with the " + plugin.catalog.engine(engine).name + " for " + Money.fmt(cost)
-                + "! It's parked at the kerb next to you. Punch a door to lock or unlock it." + (plugin.licences.has(p, "B") ? ""
-                : " You'll need a car licence (B) to drive it: phone, Licences."));
-        plugin.getLogger().info(p.getName() + " bought a car (" + engine + ", " + colour + ") for " + cost);
+        String what = model == null ? colour + " saloon with the " + plugin.catalog.engine(engine).name : colour + " " + l.name.toLowerCase();
+        plugin.tell(p, "You bought a " + what + " for " + Money.fmt(cost) + "! It's parked at the kerb next to you."
+                + (l.doors.isEmpty() ? " Right-click it to get on." : " Punch a door to lock or unlock it.")
+                + (plugin.licences.has(p, "B") ? "" : " You'll need a car licence (B) to drive it: phone, Licences."));
+        plugin.getLogger().info(p.getName() + " bought a vehicle (" + (model == null ? "saloon " + engine : model) + ", " + colour + ") for " + cost);
     }
 
     private String range(String job, int base, double per, int lo, int hi) {

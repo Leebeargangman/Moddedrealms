@@ -6,7 +6,7 @@ It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); se
 to players.
 
 ```bash
-JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.15.0.jar
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.16.0.jar
 ```
 
 ## Designs (admins)
@@ -354,6 +354,33 @@ never stops. Each piece holds a whole number of engine cycles so pieces join cle
 are chosen so the engine hums instead of puffing. NPC cars play their engines quieter. Starting, stopping, doors, horn, tyre squeal, crashes and the lock chirp have their own sounds.
 
 Player cars are saved in `cars.json` and stay parked where they were left; they are drawn only while a player is near.
+
+### Vehicles, fuel and e-scooters (1.16)
+
+The fleet (ChatGPT's models, `furniture.json` → `"vehicles"`): the saloon plus hatchback (`hatch`), `estate`, coupé
+(`coupe`), `suv`, `pickup`, sports car (`sports`), old banger (`old`), the electric Autopilot (`electric`), limousine
+(`limo`), e-scooter (`scooter`), motorbike (`bike`), city bus (`bus`), tow truck (`tow`), delivery van (`van`) and
+police versions (`police_saloon`, `police_suv`, `police_bike`). Each has its own size (collisions, exits, bullets),
+seats, doors, wheels, steering wheel (or none: bikes and scooters) and engine. `Catalog.Layout` holds one layout;
+a car's `model` picks it (none = the original saloon, so every pre-1.16 car stays as it was).
+
+- `/car spawn [vehicle] [colour] [engine]`, `/car give <player> [vehicle] [colour] [engine]`, `/car vehicles`.
+- Top speed and pull per vehicle: defaults in `Cars.SPEED`/`Cars.PULL`, override with `vehicles.<id>.speed` / `.pull`.
+- The dealer (phone) sells the saloon (pick an engine) and 11 others (`dealer.vehicles.<id>` prices). Not for sale:
+  scooters (hire them), the bus, the tow truck and police vehicles.
+- Bikes and scooters have no doors: right-click the vehicle to get on. E-scooters need no licence.
+- NPC traffic mixes the fleet (`traffic.mix.<id>` weights); the delivery job gets the delivery van.
+- Electric vehicles are silent (a quiet whine), no gears or exhaust smoke.
+
+**Fuel.** Players' own vehicles have a tank or battery (`fuel` in `cars.json`, the HUD shows it). A full one lasts
+`fuel.range.car`/`bike`/`electric` blocks. Petrol stations are service spots: `/city service petrol here`
+(`petrol2`..`petrol4` for more). Until one is marked nothing runs out. Park within `fuel.station-radius` and use
+phone → Fuel or `/car refuel` (pays per percent: `fuel.petrol-price`, `fuel.charge-price`). Stranded under 10%,
+the same button is roadside rescue: 20% anywhere for `fuel.rescue-price`. Job, police and NPC cars never need fuel.
+
+**E-scooters.** Scooter stands: `/city service scooters here` (`scooters2`..`scooters4`). At a stand, phone →
+E-scooter or `/scooter` hires one (`scooters.unlock`, then `scooters.per-minute` while riding). Get off and walk
+away: the hire ends after `scooters.park-seconds`. `/scooter end`, `/scooter find`. Hired scooters aren't saved.
 
 ## Roads and NPC traffic (admins)
 

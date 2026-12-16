@@ -139,7 +139,7 @@ final class Licences implements Listener, TabExecutor {
 
     /** Why this player can't take the driver's seat of this car, or null if they can. */
     String cantDrive(Player p, Car c) {
-        if (has(p, "B")) return null;
+        if (has(p, "B") || "scooter".equals(c.lay(plugin.catalog).kind)) return null; // e-scooters need no licence
         Test t = tests.get(p.getUniqueId());
         if (t != null && t.car == c) return null;
         if (!c.work && plugin.getConfig().getBoolean("licences.unlicensed-driving", true)) {

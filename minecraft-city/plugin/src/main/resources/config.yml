@@ -202,6 +202,47 @@ dealer:
     diesel: 5000
     flat6: 9000
     v8: 12000
+  # the other vehicles (1.16), by id; the saloon is priced by its engine above
+  vehicles:
+    old: 1500
+    hatch: 3000
+    bike: 3500
+    estate: 4500
+    van: 5500
+    pickup: 6000
+    suv: 8000
+    coupe: 9000
+    electric: 11000
+    sports: 15000
+    limo: 20000
+
+# each vehicle type's top speed and pull next to the saloon's, e.g. vehicles.bus.speed: 0.7 (defaults in Cars.java)
+vehicles: {}
+
+# players' own vehicles use fuel (or charge). Nothing runs out until a petrol station is marked:
+# /city service petrol here (and petrol2 .. petrol4)
+fuel:
+  enabled: true
+  # blocks a full tank (or battery) lasts
+  range:
+    car: 12000
+    bike: 12000
+    electric: 9000
+  # money per percent of a tank; motorbikes pay half
+  petrol-price: 1.2
+  charge-price: 0.6
+  # how close to the station's mark the car must be
+  station-radius: 16
+  # stranded with under 10%: a can (or a quick charge) to 20%, anywhere
+  rescue-price: 60
+
+# e-scooters for hire at scooter stands: /city service scooters here (and scooters2 .. scooters4)
+scooters:
+  unlock: 5
+  per-minute: 2
+  stand-radius: 12
+  # get off for this long and the hire ends
+  park-seconds: 30
 
 # Calling an NPC taxi (phone, or /taxi): fare = base + per-block x the length of the drive
 rides:

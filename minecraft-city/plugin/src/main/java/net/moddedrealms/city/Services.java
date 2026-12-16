@@ -34,6 +34,8 @@ final class Services implements Listener {
         NAMES.put("guns", "Gun dealer");
         NAMES.put("depot", "Vehicle depot (vans and taxis)");
         NAMES.put("bank", "Bank");
+        for (int i = 1; i <= 4; i++) NAMES.put(i == 1 ? "petrol" : "petrol" + i, "Petrol station" + (i == 1 ? "" : " " + i));
+        for (int i = 1; i <= 4; i++) NAMES.put(i == 1 ? "scooters" : "scooters" + i, "Scooter stand" + (i == 1 ? "" : " " + i));
     }
 
     private final CityPlugin plugin;
