@@ -27,8 +27,24 @@ Read `furniture.json` → `vehicles` by ID. Keep the legacy `car` section for en
   no doors, fixed handlebars and null steering. Interact with the body to mount. Seat 0 drives.
   On the bus, the right entry serves seats 1–8. Allocate the first free passenger seat there.
 - `electric` means no combustion engine audio or exhaust. Other engines use the original sound keys.
-  `parts` follows door order. Detach the corresponding display for damage. `damaged` is null until
-  wreck bodies are available.
+  `parts` follows door order.
+
+## Vehicle damage (1.17)
+
+![Wrecks, detached doors and handheld device](previews/wrecks.png)
+
+`damage.py` builds the variants alongside the fleet. Run `python3 wreck_preview.py` to render this sheet.
+
+- Swap only the body for `vehicles[id].damaged` with `<colour>` replaced as usual.
+  Keep the scale, wheels, steering and any attached doors. The 1.16 Java loader skips
+  `vehicles.saloon` in favour of `car`, so use `veh_saloon_<colour>_wrecked` for that layout.
+  The old black and white police vans use `car_van_<colour>_wrecked`. Hide separate police kits on wrecks.
+- For detached part i, remove the hinged display and use `doors[i].model + "_" + colour + "_loose"`
+  for the debris. For example, `car_door_fl_red_loose` is the red saloon driver's door.
+  These models lie flat, paint up. Use the body display settings and vehicle scale at the road surface,
+  with yaw only. The origin is the centre of the debris, not the hinge. Two-wheelers have no door parts.
+- The handheld item uses `minecraft:item_model="realmcity:hacking_device"`. It has its own menu and
+  first-person transforms and stays out of the furniture menu.
 
 Models are only for what vanilla can't do well: sofas and chairs, kitchens, screens, bathrooms, cars and street
 props. Beds, bookshelves, plants in pots, rugs (carpet) and lights (froglights in the ceiling) are vanilla blocks,

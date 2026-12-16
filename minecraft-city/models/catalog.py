@@ -43,7 +43,7 @@ def bounds(m):
 
 
 def catalog():
-    furniture = [n for n in MODELS if not n.startswith(("car_", "veh_"))]
+    furniture = [n for n in MODELS if n != "hacking_device" and not n.startswith(("car_", "veh_"))]
     listed = {n for _, ns in GROUPS if ns for n in ns}
     groups = []
     for title, names in GROUPS:
