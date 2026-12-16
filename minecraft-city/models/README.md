@@ -3,10 +3,32 @@
 Every Realm City model is our own: cuboids written in code (`models.py`) with textures drawn in code
 (`textures.py`), so they can be changed, recoloured or redrawn at any time. Nothing is bought or copied.
 
-The set: a four-door saloon in seven colours (a body with the cabin, seats and dashboard inside, four doors that
-swing on hinges, four wheels and a steering wheel, so the city plugin can open the doors, spin and steer the wheels
-and turn the steering wheel), the furniture for one flat (living room, kitchen, dining, bathroom, work corner), the
-props for one street corner, and the car sounds. 79 models, 124 textures, 26 sounds, a 482 KB resource pack.
+The pack includes the city fleet, furniture for a flat, street props and car sounds.
+The saloon and its original parts still work with the 1.15 plugin.
+
+## Vehicles (1.16)
+
+![Fleet on one-block paving with 3.5-block lanes](previews/vehicles.png)
+![Open doors and seat anchors at a common scale](previews/seats.png)
+
+`vehicles.py` adds the fleet to the pack through `catalog.py`. Run `python3 fleet_preview.py` for both sheets.
+After building, run `python3 check_fleet.py hosted/realmcity-<hash>.zip` to check the catalog and packed parts.
+
+Read `furniture.json` → `vehicles` by ID. Keep the legacy `car` section for engines and older saves.
+
+- Replace the literal `<colour>` in `body` with a value from that vehicle's `colours`. As before, append
+  `_<colour>` to each door's `model`. Use `wheel_model` and `steering.model` verbatim. The three
+  `police_*` bodies include their own light bars. Skip the separate saloon kit on them.
+- `size` is length, body width (excluding mirrors), height in blocks. All other dimensions and positions
+  use that vehicle's model units. Apply its `scale` to every display. Convert positions from (8, 0, 8)
+  using `scale / 16`, with +x left and +z forward. Door hinges are [x, z] at ground level.
+  `swing` is signed yaw in degrees, already multiplied by `side`.
+- Wheel centres are rear first, front last. Steer the last half. Two-wheelers have two centres,
+  no doors, fixed handlebars and null steering. Interact with the body to mount. Seat 0 drives.
+  On the bus, the right entry serves seats 1–8. Allocate the first free passenger seat there.
+- `electric` means no combustion engine audio or exhaust. Other engines use the original sound keys.
+  `parts` follows door order. Detach the corresponding display for damage. `damaged` is null until
+  wreck bodies are available.
 
 Models are only for what vanilla can't do well: sofas and chairs, kitchens, screens, bathrooms, cars and street
 props. Beds, bookshelves, plants in pots, rugs (carpet) and lights (froglights in the ceiling) are vanilla blocks,
@@ -25,7 +47,7 @@ small models sit flush on top.
 | --- | --- |
 | `citykit.py` | The model toolkit: cuboids, Minecraft model JSON, and a small renderer for preview pictures |
 | `textures.py` | Every texture, drawn with Pillow (car paint and panels, glass, wood, fabric, screens, signs, posters) |
-| `models.py` | Every model. Units are 1/16 block, (8, 0, 8) is the bottom centre, +z is the front |
+| `models.py` | Base models. Units are 1/16 block, (8, 0, 8) is the bottom centre, +z is the front |
 | `build_pack.py` | Builds `hosted/realmcity-<sha>.zip`: item models `realmcity:<name>`, their textures and the sounds; also writes the plugin's `furniture.json` |
 | `sounds.py` | Every car sound, made in code: the engine at nine rpm bands on and off the throttle, start, stop, doors, horn, tyre squeal, crash, lock |
 | `catalog.py` | `furniture.json` for the plugin: each model's scale, size and seats, the furniture menu, the car layout (doors, seats, wheels, steering wheel) |

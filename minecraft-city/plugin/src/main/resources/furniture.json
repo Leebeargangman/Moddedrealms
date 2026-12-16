@@ -733,6 +733,1975 @@
    ]
   }
  ],
+ "vehicles": {
+  "saloon": {
+   "scale": 1.5,
+   "wheels": [
+    [
+     0.2,
+     3.6,
+     -5.5
+    ],
+    [
+     15.8,
+     3.6,
+     -5.5
+    ],
+    [
+     0.2,
+     3.6,
+     22.5
+    ],
+    [
+     15.8,
+     3.6,
+     22.5
+    ]
+   ],
+   "wheel_radius": 3.6,
+   "doors": [
+    {
+     "model": "car_door_fl",
+     "hinge": [
+      17.5,
+      19.0
+     ],
+     "side": 1,
+     "seat": 0,
+     "length": 12.0,
+     "swing": 68
+    },
+    {
+     "model": "car_door_fr",
+     "hinge": [
+      -1.5,
+      19.0
+     ],
+     "side": -1,
+     "seat": 1,
+     "length": 12.0,
+     "swing": -68
+    },
+    {
+     "model": "car_door_rl",
+     "hinge": [
+      17.5,
+      7.0
+     ],
+     "side": 1,
+     "seat": 2,
+     "length": 9.0,
+     "swing": 68
+    },
+    {
+     "model": "car_door_rr",
+     "hinge": [
+      -1.5,
+      7.0
+     ],
+     "side": -1,
+     "seat": 3,
+     "length": 9.0,
+     "swing": -68
+    }
+   ],
+   "seats": [
+    [
+     12.0,
+     5.8,
+     9.4
+    ],
+    [
+     4.0,
+     5.8,
+     9.4
+    ],
+    [
+     12.0,
+     5.8,
+     -1.4
+    ],
+    [
+     4.0,
+     5.8,
+     -1.4
+    ]
+   ],
+   "steering": {
+    "model": "car_steering",
+    "centre": [
+     12.0,
+     11.9,
+     15.0
+    ],
+    "tilt": 24.0
+   },
+   "exhaust": [
+    12.5,
+    3.0,
+    -16.2
+   ],
+   "length": 48.0,
+   "width": 19.0,
+   "height": 19.0,
+   "kit_shift": 2.0,
+   "name": "Saloon",
+   "kind": "car",
+   "engine": "i4",
+   "colours": [
+    "black",
+    "blue",
+    "green",
+    "red",
+    "silver",
+    "white",
+    "yellow"
+   ],
+   "body": "veh_saloon_<colour>",
+   "wheel_model": "car_wheel",
+   "parts": [
+    "door_fl",
+    "door_fr",
+    "door_rl",
+    "door_rr"
+   ],
+   "damaged": null,
+   "size": [
+    4.5,
+    1.78125,
+    1.78125
+   ]
+  },
+  "hatch": {
+   "name": "Hatchback",
+   "kind": "car",
+   "engine": "i3",
+   "colours": [
+    "yellow",
+    "red",
+    "blue"
+   ],
+   "body": "veh_hatch_<colour>",
+   "scale": 1.5,
+   "size": [
+    3.5625,
+    1.78125,
+    1.81875
+   ],
+   "length": 38,
+   "width": 19.0,
+   "height": 19.4,
+   "wheel_model": "car_wheel",
+   "wheel_radius": 3.6,
+   "wheels": [
+    [
+     -0.1,
+     3.6,
+     -3.0
+    ],
+    [
+     16.1,
+     3.6,
+     -3.0
+    ],
+    [
+     -0.1,
+     3.6,
+     21.1
+    ],
+    [
+     16.1,
+     3.6,
+     21.1
+    ]
+   ],
+   "seats": [
+    [
+     12,
+     5.4,
+     9.0
+    ],
+    [
+     4,
+     5.4,
+     9.0
+    ]
+   ],
+   "doors": [
+    {
+     "model": "veh_hatch_door_0",
+     "seat": 0,
+     "side": 1,
+     "hinge": [
+      17.5,
+      17.0
+     ],
+     "length": 11,
+     "swing": 68
+    },
+    {
+     "model": "veh_hatch_door_1",
+     "seat": 1,
+     "side": -1,
+     "hinge": [
+      -1.5,
+      17.0
+     ],
+     "length": 11,
+     "swing": -68
+    }
+   ],
+   "steering": {
+    "model": "car_steering",
+    "centre": [
+     12,
+     11.2,
+     13.5
+    ],
+    "tilt": 24
+   },
+   "exhaust": [
+    8,
+    3,
+    -11.0
+   ],
+   "parts": [
+    "door_0",
+    "door_1"
+   ],
+   "damaged": null
+  },
+  "estate": {
+   "name": "Estate",
+   "kind": "car",
+   "engine": "i4",
+   "colours": [
+    "green",
+    "silver",
+    "white"
+   ],
+   "body": "veh_estate_<colour>",
+   "scale": 1.5625,
+   "size": [
+    4.6875,
+    1.78125,
+    1.9125
+   ],
+   "length": 48.0,
+   "width": 18.24,
+   "height": 19.584,
+   "wheel_model": "veh_wheel_9600",
+   "wheel_radius": 3.456,
+   "wheels": [
+    [
+     0.224,
+     3.456,
+     -8.32
+    ],
+    [
+     15.776,
+     3.456,
+     -8.32
+    ],
+    [
+     0.224,
+     3.456,
+     24.416
+    ],
+    [
+     15.776,
+     3.456,
+     24.416
+    ]
+   ],
+   "seats": [
+    [
+     11.84,
+     5.184,
+     12.8
+    ],
+    [
+     4.16,
+     5.184,
+     12.8
+    ],
+    [
+     11.84,
+     5.184,
+     2.24
+    ],
+    [
+     4.16,
+     5.184,
+     2.24
+    ]
+   ],
+   "doors": [
+    {
+     "model": "veh_estate_door_0",
+     "seat": 0,
+     "side": 1,
+     "hinge": [
+      17.12,
+      20.48
+     ],
+     "length": 10.56,
+     "swing": 68
+    },
+    {
+     "model": "veh_estate_door_1",
+     "seat": 1,
+     "side": -1,
+     "hinge": [
+      -1.12,
+      20.48
+     ],
+     "length": 10.56,
+     "swing": -68
+    },
+    {
+     "model": "veh_estate_door_2",
+     "seat": 2,
+     "side": 1,
+     "hinge": [
+      17.12,
+      9.92
+     ],
+     "length": 10.56,
+     "swing": 68
+    },
+    {
+     "model": "veh_estate_door_3",
+     "seat": 3,
+     "side": -1,
+     "hinge": [
+      -1.12,
+      9.92
+     ],
+     "length": 10.56,
+     "swing": -68
+    }
+   ],
+   "steering": {
+    "model": "veh_steering_9600",
+    "centre": [
+     11.84,
+     11.136,
+     17.12
+    ],
+    "tilt": 24
+   },
+   "exhaust": [
+    8.0,
+    2.88,
+    -16.0
+   ],
+   "parts": [
+    "door_0",
+    "door_1",
+    "door_2",
+    "door_3"
+   ],
+   "damaged": null
+  },
+  "coupe": {
+   "name": "Coup\u00e9",
+   "kind": "car",
+   "engine": "flat6",
+   "colours": [
+    "blue",
+    "silver",
+    "red"
+   ],
+   "body": "veh_coupe_<colour>",
+   "scale": 1.5,
+   "size": [
+    4.125,
+    1.78125,
+    1.7625
+   ],
+   "length": 44,
+   "width": 19.0,
+   "height": 18.8,
+   "wheel_model": "car_wheel",
+   "wheel_radius": 3.6,
+   "wheels": [
+    [
+     -0.1,
+     3.6,
+     -6.0
+    ],
+    [
+     16.1,
+     3.6,
+     -6.0
+    ],
+    [
+     -0.1,
+     3.6,
+     20.1
+    ],
+    [
+     16.1,
+     3.6,
+     20.1
+    ]
+   ],
+   "seats": [
+    [
+     12,
+     4.8,
+     8.0
+    ],
+    [
+     4,
+     4.8,
+     8.0
+    ]
+   ],
+   "doors": [
+    {
+     "model": "veh_coupe_door_0",
+     "seat": 0,
+     "side": 1,
+     "hinge": [
+      17.5,
+      16.0
+     ],
+     "length": 11,
+     "swing": 68
+    },
+    {
+     "model": "veh_coupe_door_1",
+     "seat": 1,
+     "side": -1,
+     "hinge": [
+      -1.5,
+      16.0
+     ],
+     "length": 11,
+     "swing": -68
+    }
+   ],
+   "steering": {
+    "model": "car_steering",
+    "centre": [
+     12,
+     10.4,
+     12.5
+    ],
+    "tilt": 24
+   },
+   "exhaust": [
+    8,
+    3,
+    -14.0
+   ],
+   "parts": [
+    "door_0",
+    "door_1"
+   ],
+   "damaged": null
+  },
+  "suv": {
+   "name": "SUV",
+   "kind": "car",
+   "engine": "diesel",
+   "colours": [
+    "silver",
+    "black",
+    "blue"
+   ],
+   "body": "veh_suv_<colour>",
+   "scale": 1.5,
+   "size": [
+    4.5,
+    1.875,
+    2.11875
+   ],
+   "length": 48,
+   "width": 20,
+   "height": 22.6,
+   "wheel_model": "car_wheel",
+   "wheel_radius": 3.6,
+   "wheels": [
+    [
+     -0.6,
+     3.6,
+     -8.0
+    ],
+    [
+     16.6,
+     3.6,
+     -8.0
+    ],
+    [
+     -0.6,
+     3.6,
+     26.1
+    ],
+    [
+     16.6,
+     3.6,
+     26.1
+    ]
+   ],
+   "seats": [
+    [
+     12,
+     6,
+     14.0
+    ],
+    [
+     4,
+     6,
+     14.0
+    ],
+    [
+     12,
+     6,
+     3.0
+    ],
+    [
+     4,
+     6,
+     3.0
+    ]
+   ],
+   "doors": [
+    {
+     "model": "veh_suv_door_0",
+     "seat": 0,
+     "side": 1,
+     "hinge": [
+      18,
+      22.0
+     ],
+     "length": 11,
+     "swing": 68
+    },
+    {
+     "model": "veh_suv_door_1",
+     "seat": 1,
+     "side": -1,
+     "hinge": [
+      -2,
+      22.0
+     ],
+     "length": 11,
+     "swing": -68
+    },
+    {
+     "model": "veh_suv_door_2",
+     "seat": 2,
+     "side": 1,
+     "hinge": [
+      18,
+      11.0
+     ],
+     "length": 11,
+     "swing": 68
+    },
+    {
+     "model": "veh_suv_door_3",
+     "seat": 3,
+     "side": -1,
+     "hinge": [
+      -2,
+      11.0
+     ],
+     "length": 11,
+     "swing": -68
+    }
+   ],
+   "steering": {
+    "model": "car_steering",
+    "centre": [
+     12,
+     13.6,
+     18.5
+    ],
+    "tilt": 24
+   },
+   "exhaust": [
+    8,
+    3,
+    -16.0
+   ],
+   "parts": [
+    "door_0",
+    "door_1",
+    "door_2",
+    "door_3"
+   ],
+   "damaged": null
+  },
+  "pickup": {
+   "name": "Pickup",
+   "kind": "car",
+   "engine": "diesel",
+   "colours": [
+    "red",
+    "green",
+    "black"
+   ],
+   "body": "veh_pickup_<colour>",
+   "scale": 1.5625,
+   "size": [
+    4.6875,
+    1.875,
+    2.025
+   ],
+   "length": 48.0,
+   "width": 19.2,
+   "height": 20.736,
+   "wheel_model": "veh_wheel_9600",
+   "wheel_radius": 3.456,
+   "wheels": [
+    [
+     -0.256,
+     3.456,
+     -8.32
+    ],
+    [
+     16.256,
+     3.456,
+     -8.32
+    ],
+    [
+     -0.256,
+     3.456,
+     26.336
+    ],
+    [
+     16.256,
+     3.456,
+     26.336
+    ]
+   ],
+   "seats": [
+    [
+     11.84,
+     5.76,
+     14.72
+    ],
+    [
+     4.16,
+     5.76,
+     14.72
+    ]
+   ],
+   "doors": [
+    {
+     "model": "veh_pickup_door_0",
+     "seat": 0,
+     "side": 1,
+     "hinge": [
+      17.6,
+      22.4
+     ],
+     "length": 10.56,
+     "swing": 68
+    },
+    {
+     "model": "veh_pickup_door_1",
+     "seat": 1,
+     "side": -1,
+     "hinge": [
+      -1.6,
+      22.4
+     ],
+     "length": 10.56,
+     "swing": -68
+    }
+   ],
+   "steering": {
+    "model": "veh_steering_9600",
+    "centre": [
+     11.84,
+     13.056,
+     19.04
+    ],
+    "tilt": 24
+   },
+   "exhaust": [
+    8.0,
+    2.88,
+    -16.0
+   ],
+   "parts": [
+    "door_0",
+    "door_1"
+   ],
+   "damaged": null
+  },
+  "sports": {
+   "name": "Sports car",
+   "kind": "car",
+   "engine": "v8",
+   "colours": [
+    "red",
+    "yellow",
+    "black"
+   ],
+   "body": "veh_sports_<colour>",
+   "scale": 1.5,
+   "size": [
+    4.3125,
+    1.78125,
+    1.7625
+   ],
+   "length": 46,
+   "width": 19.0,
+   "height": 18.8,
+   "wheel_model": "car_wheel",
+   "wheel_radius": 3.6,
+   "wheels": [
+    [
+     -0.1,
+     3.6,
+     -7.0
+    ],
+    [
+     16.1,
+     3.6,
+     -7.0
+    ],
+    [
+     -0.1,
+     3.6,
+     21.1
+    ],
+    [
+     16.1,
+     3.6,
+     21.1
+    ]
+   ],
+   "seats": [
+    [
+     12,
+     4.8,
+     9.0
+    ],
+    [
+     4,
+     4.8,
+     9.0
+    ]
+   ],
+   "doors": [
+    {
+     "model": "veh_sports_door_0",
+     "seat": 0,
+     "side": 1,
+     "hinge": [
+      17.5,
+      17.0
+     ],
+     "length": 11,
+     "swing": 68
+    },
+    {
+     "model": "veh_sports_door_1",
+     "seat": 1,
+     "side": -1,
+     "hinge": [
+      -1.5,
+      17.0
+     ],
+     "length": 11,
+     "swing": -68
+    }
+   ],
+   "steering": {
+    "model": "car_steering",
+    "centre": [
+     12,
+     10.0,
+     13.5
+    ],
+    "tilt": 24
+   },
+   "exhaust": [
+    8,
+    3,
+    -15.0
+   ],
+   "parts": [
+    "door_0",
+    "door_1"
+   ],
+   "damaged": null
+  },
+  "old": {
+   "name": "Old banger",
+   "kind": "car",
+   "engine": "i3",
+   "colours": [
+    "green",
+    "blue"
+   ],
+   "body": "veh_old_<colour>",
+   "scale": 1.5,
+   "size": [
+    4.3125,
+    1.78125,
+    1.81875
+   ],
+   "length": 46,
+   "width": 19.0,
+   "height": 19.4,
+   "wheel_model": "car_wheel",
+   "wheel_radius": 3.6,
+   "wheels": [
+    [
+     -0.1,
+     3.6,
+     -7.1
+    ],
+    [
+     16.1,
+     3.6,
+     -7.1
+    ],
+    [
+     -0.1,
+     3.6,
+     23.1
+    ],
+    [
+     16.1,
+     3.6,
+     23.1
+    ]
+   ],
+   "seats": [
+    [
+     12,
+     5.4,
+     11.0
+    ],
+    [
+     4,
+     5.4,
+     11.0
+    ],
+    [
+     12,
+     5.4,
+     0.0
+    ],
+    [
+     4,
+     5.4,
+     0.0
+    ]
+   ],
+   "doors": [
+    {
+     "model": "veh_old_door_0",
+     "seat": 0,
+     "side": 1,
+     "hinge": [
+      17.5,
+      19.0
+     ],
+     "length": 11,
+     "swing": 68
+    },
+    {
+     "model": "veh_old_door_1",
+     "seat": 1,
+     "side": -1,
+     "hinge": [
+      -1.5,
+      19.0
+     ],
+     "length": 11,
+     "swing": -68
+    },
+    {
+     "model": "veh_old_door_2",
+     "seat": 2,
+     "side": 1,
+     "hinge": [
+      17.5,
+      8.0
+     ],
+     "length": 11,
+     "swing": 68
+    },
+    {
+     "model": "veh_old_door_3",
+     "seat": 3,
+     "side": -1,
+     "hinge": [
+      -1.5,
+      8.0
+     ],
+     "length": 11,
+     "swing": -68
+    }
+   ],
+   "steering": {
+    "model": "car_steering",
+    "centre": [
+     12,
+     11.6,
+     15.5
+    ],
+    "tilt": 24
+   },
+   "exhaust": [
+    8,
+    3,
+    -15.0
+   ],
+   "parts": [
+    "door_0",
+    "door_1",
+    "door_2",
+    "door_3"
+   ],
+   "damaged": null
+  },
+  "electric": {
+   "name": "Autopilot",
+   "kind": "car",
+   "engine": "electric",
+   "colours": [
+    "white",
+    "silver",
+    "black"
+   ],
+   "body": "veh_electric_<colour>",
+   "scale": 1.5,
+   "size": [
+    4.5,
+    1.78125,
+    1.81875
+   ],
+   "length": 48,
+   "width": 19.0,
+   "height": 19.4,
+   "wheel_model": "car_wheel",
+   "wheel_radius": 3.6,
+   "wheels": [
+    [
+     -0.1,
+     3.6,
+     -8.0
+    ],
+    [
+     16.1,
+     3.6,
+     -8.0
+    ],
+    [
+     -0.1,
+     3.6,
+     24.1
+    ],
+    [
+     16.1,
+     3.6,
+     24.1
+    ]
+   ],
+   "seats": [
+    [
+     12,
+     5.4,
+     12.0
+    ],
+    [
+     4,
+     5.4,
+     12.0
+    ],
+    [
+     12,
+     5.4,
+     1.0
+    ],
+    [
+     4,
+     5.4,
+     1.0
+    ]
+   ],
+   "doors": [
+    {
+     "model": "veh_electric_door_0",
+     "seat": 0,
+     "side": 1,
+     "hinge": [
+      17.5,
+      20.0
+     ],
+     "length": 11,
+     "swing": 68
+    },
+    {
+     "model": "veh_electric_door_1",
+     "seat": 1,
+     "side": -1,
+     "hinge": [
+      -1.5,
+      20.0
+     ],
+     "length": 11,
+     "swing": -68
+    },
+    {
+     "model": "veh_electric_door_2",
+     "seat": 2,
+     "side": 1,
+     "hinge": [
+      17.5,
+      9.0
+     ],
+     "length": 11,
+     "swing": 68
+    },
+    {
+     "model": "veh_electric_door_3",
+     "seat": 3,
+     "side": -1,
+     "hinge": [
+      -1.5,
+      9.0
+     ],
+     "length": 11,
+     "swing": -68
+    }
+   ],
+   "steering": {
+    "model": "car_steering",
+    "centre": [
+     12,
+     11.1,
+     16.5
+    ],
+    "tilt": 24
+   },
+   "exhaust": [
+    8,
+    3,
+    -16.0
+   ],
+   "parts": [
+    "door_0",
+    "door_1",
+    "door_2",
+    "door_3"
+   ],
+   "damaged": null
+  },
+  "limo": {
+   "name": "Limousine",
+   "kind": "car",
+   "engine": "v8",
+   "colours": [
+    "black",
+    "white"
+   ],
+   "body": "veh_limo_<colour>",
+   "scale": 2.0,
+   "size": [
+    6.0,
+    1.78125,
+    1.81875
+   ],
+   "length": 48.0,
+   "width": 14.25,
+   "height": 14.55,
+   "wheel_model": "veh_wheel_7500",
+   "wheel_radius": 2.7,
+   "wheels": [
+    [
+     1.925,
+     2.7,
+     -10.0
+    ],
+    [
+     14.075,
+     2.7,
+     -10.0
+    ],
+    [
+     1.925,
+     2.7,
+     26.075
+    ],
+    [
+     14.075,
+     2.7,
+     26.075
+    ]
+   ],
+   "seats": [
+    [
+     11.0,
+     4.05,
+     17.0
+    ],
+    [
+     5.0,
+     4.05,
+     17.0
+    ],
+    [
+     11.0,
+     4.05,
+     8.75
+    ],
+    [
+     5.0,
+     4.05,
+     8.75
+    ],
+    [
+     11.0,
+     4.05,
+     0.5
+    ],
+    [
+     5.0,
+     4.05,
+     0.5
+    ]
+   ],
+   "doors": [
+    {
+     "model": "veh_limo_door_0",
+     "seat": 0,
+     "side": 1,
+     "hinge": [
+      15.125,
+      23.0
+     ],
+     "length": 8.25,
+     "swing": 68
+    },
+    {
+     "model": "veh_limo_door_1",
+     "seat": 1,
+     "side": -1,
+     "hinge": [
+      0.875,
+      23.0
+     ],
+     "length": 8.25,
+     "swing": -68
+    },
+    {
+     "model": "veh_limo_door_2",
+     "seat": 2,
+     "side": 1,
+     "hinge": [
+      15.125,
+      14.75
+     ],
+     "length": 8.25,
+     "swing": 68
+    },
+    {
+     "model": "veh_limo_door_3",
+     "seat": 3,
+     "side": -1,
+     "hinge": [
+      0.875,
+      14.75
+     ],
+     "length": 8.25,
+     "swing": -68
+    },
+    {
+     "model": "veh_limo_door_4",
+     "seat": 4,
+     "side": 1,
+     "hinge": [
+      15.125,
+      6.5
+     ],
+     "length": 8.25,
+     "swing": 68
+    },
+    {
+     "model": "veh_limo_door_5",
+     "seat": 5,
+     "side": -1,
+     "hinge": [
+      0.875,
+      6.5
+     ],
+     "length": 8.25,
+     "swing": -68
+    }
+   ],
+   "steering": {
+    "model": "veh_steering_7500",
+    "centre": [
+     11.0,
+     8.7,
+     20.375
+    ],
+    "tilt": 24
+   },
+   "exhaust": [
+    8.0,
+    2.25,
+    -16.0
+   ],
+   "parts": [
+    "door_0",
+    "door_1",
+    "door_2",
+    "door_3",
+    "door_4",
+    "door_5"
+   ],
+   "damaged": null
+  },
+  "scooter": {
+   "name": "E-scooter",
+   "kind": "scooter",
+   "engine": "electric",
+   "colours": [
+    "green",
+    "yellow"
+   ],
+   "body": "veh_scooter_<colour>",
+   "scale": 1.5,
+   "size": [
+    1.5,
+    0.84375,
+    1.40625
+   ],
+   "length": 16,
+   "width": 9,
+   "height": 15,
+   "wheel_model": "veh_wheel_4028",
+   "wheel_radius": 1.45,
+   "wheels": [
+    [
+     8,
+     1.45,
+     2
+    ],
+    [
+     8,
+     1.45,
+     14
+    ]
+   ],
+   "seats": [
+    [
+     8,
+     2.6,
+     7
+    ]
+   ],
+   "doors": [],
+   "steering": null,
+   "exhaust": [
+    8,
+    3,
+    0.0
+   ],
+   "parts": [],
+   "damaged": null
+  },
+  "bike": {
+   "name": "Motorbike",
+   "kind": "bike",
+   "engine": "i4",
+   "colours": [
+    "red",
+    "black",
+    "blue"
+   ],
+   "body": "veh_bike_<colour>",
+   "scale": 1.5,
+   "size": [
+    2.25,
+    0.9375,
+    1.5
+   ],
+   "length": 24,
+   "width": 10,
+   "height": 16,
+   "wheel_model": "car_wheel",
+   "wheel_radius": 3.6,
+   "wheels": [
+    [
+     8,
+     3.6,
+     0
+    ],
+    [
+     8,
+     3.6,
+     16
+    ]
+   ],
+   "seats": [
+    [
+     8,
+     9,
+     6
+    ]
+   ],
+   "doors": [],
+   "steering": null,
+   "exhaust": [
+    8,
+    3,
+    -4.0
+   ],
+   "parts": [],
+   "damaged": null
+  },
+  "bus": {
+   "name": "City bus",
+   "kind": "bus",
+   "engine": "diesel",
+   "colours": [
+    "blue"
+   ],
+   "body": "veh_bus_<colour>",
+   "scale": 2.375,
+   "size": [
+    7.125,
+    2.15625,
+    2.71875
+   ],
+   "length": 48.0,
+   "width": 14.52632,
+   "height": 18.31579,
+   "wheel_model": "veh_wheel_7895",
+   "wheel_radius": 2.84211,
+   "wheels": [
+    [
+     1.62105,
+     2.84211,
+     -6.52632
+    ],
+    [
+     14.37895,
+     2.84211,
+     -6.52632
+    ],
+    [
+     1.62105,
+     2.84211,
+     20.63158
+    ],
+    [
+     14.37895,
+     2.84211,
+     20.63158
+    ]
+   ],
+   "seats": [
+    [
+     11.15789,
+     5.05263,
+     25.05263
+    ],
+    [
+     4.84211,
+     5.05263,
+     15.57895
+    ],
+    [
+     11.15789,
+     5.05263,
+     15.57895
+    ],
+    [
+     4.84211,
+     5.05263,
+     8.0
+    ],
+    [
+     11.15789,
+     5.05263,
+     8.0
+    ],
+    [
+     4.84211,
+     5.05263,
+     0.42105
+    ],
+    [
+     11.15789,
+     5.05263,
+     0.42105
+    ],
+    [
+     4.84211,
+     5.05263,
+     -7.15789
+    ],
+    [
+     11.15789,
+     5.05263,
+     -7.15789
+    ]
+   ],
+   "doors": [
+    {
+     "model": "veh_bus_door_0",
+     "seat": 0,
+     "side": 1,
+     "hinge": [
+      15.26316,
+      30.73684
+     ],
+     "length": 6.94737,
+     "swing": 68
+    },
+    {
+     "model": "veh_bus_door_1",
+     "seat": 1,
+     "side": -1,
+     "hinge": [
+      0.73684,
+      30.73684
+     ],
+     "length": 6.94737,
+     "swing": -68
+    }
+   ],
+   "steering": {
+    "model": "veh_steering_6316",
+    "centre": [
+     11.15789,
+     8.21053,
+     28.52632
+    ],
+    "tilt": 24
+   },
+   "exhaust": [
+    8.0,
+    1.89474,
+    -16.0
+   ],
+   "parts": [
+    "door_0",
+    "door_1"
+   ],
+   "damaged": null
+  },
+  "tow": {
+   "name": "Tow truck",
+   "kind": "truck",
+   "engine": "diesel",
+   "colours": [
+    "yellow"
+   ],
+   "body": "veh_tow_<colour>",
+   "scale": 1.8125,
+   "size": [
+    5.4375,
+    1.875,
+    2.4375
+   ],
+   "length": 48.0,
+   "width": 16.55172,
+   "height": 21.51724,
+   "wheel_model": "veh_wheel_8276",
+   "wheel_radius": 2.97931,
+   "wheels": [
+    [
+     0.88276,
+     2.97931,
+     -9.37931
+    ],
+    [
+     15.11724,
+     2.97931,
+     -9.37931
+    ],
+    [
+     0.88276,
+     2.97931,
+     27.11724
+    ],
+    [
+     15.11724,
+     2.97931,
+     27.11724
+    ]
+   ],
+   "seats": [
+    [
+     11.31034,
+     4.96552,
+     17.10345
+    ],
+    [
+     4.68966,
+     4.96552,
+     17.10345
+    ]
+   ],
+   "doors": [
+    {
+     "model": "veh_tow_door_0",
+     "seat": 0,
+     "side": 1,
+     "hinge": [
+      16.27586,
+      23.72414
+     ],
+     "length": 9.10345,
+     "swing": 68
+    },
+    {
+     "model": "veh_tow_door_1",
+     "seat": 1,
+     "side": -1,
+     "hinge": [
+      -0.27586,
+      23.72414
+     ],
+     "length": 9.10345,
+     "swing": -68
+    }
+   ],
+   "steering": {
+    "model": "veh_steering_8276",
+    "centre": [
+     11.31034,
+     11.25517,
+     20.82759
+    ],
+    "tilt": 24
+   },
+   "exhaust": [
+    8.0,
+    2.48276,
+    -16.0
+   ],
+   "parts": [
+    "door_0",
+    "door_1"
+   ],
+   "damaged": null
+  },
+  "van": {
+   "name": "Delivery van",
+   "kind": "van",
+   "engine": "diesel",
+   "colours": [
+    "white"
+   ],
+   "body": "veh_van_<colour>",
+   "scale": 1.625,
+   "size": [
+    4.875,
+    1.875,
+    2.4375
+   ],
+   "length": 48.0,
+   "width": 18.46154,
+   "height": 24.0,
+   "wheel_model": "veh_wheel_9231",
+   "wheel_radius": 3.32308,
+   "wheels": [
+    [
+     0.06154,
+     3.32308,
+     -8.61538
+    ],
+    [
+     15.93846,
+     3.32308,
+     -8.61538
+    ],
+    [
+     0.06154,
+     3.32308,
+     26.55385
+    ],
+    [
+     15.93846,
+     3.32308,
+     26.55385
+    ]
+   ],
+   "seats": [
+    [
+     11.69231,
+     5.53846,
+     15.38462
+    ],
+    [
+     4.30769,
+     5.53846,
+     15.38462
+    ]
+   ],
+   "doors": [
+    {
+     "model": "veh_van_door_0",
+     "seat": 0,
+     "side": 1,
+     "hinge": [
+      17.23077,
+      22.76923
+     ],
+     "length": 10.15385,
+     "swing": 68
+    },
+    {
+     "model": "veh_van_door_1",
+     "seat": 1,
+     "side": -1,
+     "hinge": [
+      -1.23077,
+      22.76923
+     ],
+     "length": 10.15385,
+     "swing": -68
+    }
+   ],
+   "steering": {
+    "model": "veh_steering_9231",
+    "centre": [
+     11.69231,
+     12.55385,
+     19.53846
+    ],
+    "tilt": 24
+   },
+   "exhaust": [
+    8.0,
+    2.76923,
+    -16.0
+   ],
+   "parts": [
+    "door_0",
+    "door_1"
+   ],
+   "damaged": null
+  },
+  "police_saloon": {
+   "scale": 1.5,
+   "wheels": [
+    [
+     0.2,
+     3.6,
+     -5.5
+    ],
+    [
+     15.8,
+     3.6,
+     -5.5
+    ],
+    [
+     0.2,
+     3.6,
+     22.5
+    ],
+    [
+     15.8,
+     3.6,
+     22.5
+    ]
+   ],
+   "wheel_radius": 3.6,
+   "doors": [
+    {
+     "model": "veh_police_car_door_fl",
+     "hinge": [
+      17.5,
+      19.0
+     ],
+     "side": 1,
+     "seat": 0,
+     "length": 12.0,
+     "swing": 68
+    },
+    {
+     "model": "veh_police_car_door_fr",
+     "hinge": [
+      -1.5,
+      19.0
+     ],
+     "side": -1,
+     "seat": 1,
+     "length": 12.0,
+     "swing": -68
+    },
+    {
+     "model": "veh_police_car_door_rl",
+     "hinge": [
+      17.5,
+      7.0
+     ],
+     "side": 1,
+     "seat": 2,
+     "length": 9.0,
+     "swing": 68
+    },
+    {
+     "model": "veh_police_car_door_rr",
+     "hinge": [
+      -1.5,
+      7.0
+     ],
+     "side": -1,
+     "seat": 3,
+     "length": 9.0,
+     "swing": -68
+    }
+   ],
+   "seats": [
+    [
+     12.0,
+     5.8,
+     9.4
+    ],
+    [
+     4.0,
+     5.8,
+     9.4
+    ],
+    [
+     12.0,
+     5.8,
+     -1.4
+    ],
+    [
+     4.0,
+     5.8,
+     -1.4
+    ]
+   ],
+   "steering": {
+    "model": "car_steering",
+    "centre": [
+     12.0,
+     11.9,
+     15.0
+    ],
+    "tilt": 24.0
+   },
+   "exhaust": [
+    12.5,
+    3.0,
+    -16.2
+   ],
+   "length": 48.0,
+   "width": 19.0,
+   "height": 20.6,
+   "kit_shift": 2.0,
+   "name": "Police saloon",
+   "kind": "car",
+   "engine": "v8",
+   "colours": [
+    "black"
+   ],
+   "body": "veh_police_saloon_<colour>",
+   "wheel_model": "car_wheel",
+   "parts": [
+    "door_fl",
+    "door_fr",
+    "door_rl",
+    "door_rr"
+   ],
+   "damaged": null,
+   "size": [
+    4.5,
+    1.78125,
+    1.9312500000000001
+   ]
+  },
+  "police_suv": {
+   "name": "Police SUV",
+   "kind": "car",
+   "engine": "v8",
+   "colours": [
+    "white"
+   ],
+   "body": "veh_police_suv_<colour>",
+   "scale": 1.5,
+   "size": [
+    4.5,
+    1.875,
+    2.175
+   ],
+   "length": 48,
+   "width": 20,
+   "height": 23.2,
+   "wheel_model": "car_wheel",
+   "wheel_radius": 3.6,
+   "wheels": [
+    [
+     -0.6,
+     3.6,
+     -8.0
+    ],
+    [
+     16.6,
+     3.6,
+     -8.0
+    ],
+    [
+     -0.6,
+     3.6,
+     26.1
+    ],
+    [
+     16.6,
+     3.6,
+     26.1
+    ]
+   ],
+   "seats": [
+    [
+     12,
+     6,
+     14.0
+    ],
+    [
+     4,
+     6,
+     14.0
+    ],
+    [
+     12,
+     6,
+     3.0
+    ],
+    [
+     4,
+     6,
+     3.0
+    ]
+   ],
+   "doors": [
+    {
+     "model": "veh_police_suv_door_0",
+     "seat": 0,
+     "side": 1,
+     "hinge": [
+      18,
+      22.0
+     ],
+     "length": 11,
+     "swing": 68
+    },
+    {
+     "model": "veh_police_suv_door_1",
+     "seat": 1,
+     "side": -1,
+     "hinge": [
+      -2,
+      22.0
+     ],
+     "length": 11,
+     "swing": -68
+    },
+    {
+     "model": "veh_police_suv_door_2",
+     "seat": 2,
+     "side": 1,
+     "hinge": [
+      18,
+      11.0
+     ],
+     "length": 11,
+     "swing": 68
+    },
+    {
+     "model": "veh_police_suv_door_3",
+     "seat": 3,
+     "side": -1,
+     "hinge": [
+      -2,
+      11.0
+     ],
+     "length": 11,
+     "swing": -68
+    }
+   ],
+   "steering": {
+    "model": "car_steering",
+    "centre": [
+     12,
+     13.6,
+     18.5
+    ],
+    "tilt": 24
+   },
+   "exhaust": [
+    8,
+    3,
+    -16.0
+   ],
+   "parts": [
+    "door_0",
+    "door_1",
+    "door_2",
+    "door_3"
+   ],
+   "damaged": null
+  },
+  "police_bike": {
+   "name": "Police motorbike",
+   "kind": "bike",
+   "engine": "i4",
+   "colours": [
+    "white"
+   ],
+   "body": "veh_police_bike_<colour>",
+   "scale": 1.5,
+   "size": [
+    2.25,
+    1.125,
+    1.5
+   ],
+   "length": 24,
+   "width": 12,
+   "height": 16,
+   "wheel_model": "car_wheel",
+   "wheel_radius": 3.6,
+   "wheels": [
+    [
+     8,
+     3.6,
+     0
+    ],
+    [
+     8,
+     3.6,
+     16
+    ]
+   ],
+   "seats": [
+    [
+     8,
+     9,
+     6
+    ]
+   ],
+   "doors": [],
+   "steering": null,
+   "exhaust": [
+    8,
+    3,
+    -4.0
+   ],
+   "parts": [],
+   "damaged": null
+  }
+ },
  "car": {
   "scale": 1.5,
   "wheels": [
