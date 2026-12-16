@@ -51,7 +51,7 @@ final class Fuel {
         return best;
     }
 
-    private boolean atStation(Car c) {
+    boolean atStation(Car c) {
         Location s = nearest(new Location(c.bukkitWorld(plugin), c.x, c.y, c.z));
         double r = plugin.getConfig().getDouble("fuel.station-radius", 16);
         return s != null && Math.hypot(s.getX() - c.x, s.getZ() - c.z) <= r && Math.abs(s.getY() - c.y) < 8;
@@ -64,7 +64,7 @@ final class Fuel {
     }
 
     /** The car the player is filling: the one they sit in, else their own car nearest them (within 12 blocks). */
-    private Car carFor(Player p) {
+    Car carFor(Player p) {
         Car in = plugin.jobs.riding(p);
         if (in != null && p.getUniqueId().toString().equals(in.owner)) return in;
         Car best = null;

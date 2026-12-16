@@ -52,6 +52,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     Fingerprints prints;
     Fuel fuel;
     Scooters scooters;
+    Wrecks wrecks;
+    Theft theft;
     private int ticks;
 
     @Override
@@ -89,6 +91,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         prints = new Fingerprints(this);
         fuel = new Fuel(this);
         scooters = new Scooters(this);
+        wrecks = new Wrecks(this);
+        theft = new Theft(this);
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
         pm.registerEvents(editor, this);
@@ -192,6 +196,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         builder.tick();
         if (ticks % 20 == 0) consoleIn();
         if (ticks % 20 == 0) scooters.tick();
+        if (ticks % 5 == 0) wrecks.tick(ticks);
+        if (ticks % 5 == 0) theft.tick(ticks);
         if (ticks % 20 == 0) furniture.tick();
         if (ticks % 600 == 0) designs.saveBuildings();
     }

@@ -236,6 +236,31 @@ fuel:
   # stranded with under 10%: a can (or a quick charge) to 20%, anywhere
   rescue-price: 60
 
+# crash damage (1.17): a crash above min-speed (blocks a tick; 0.22 is about 16 km/h) costs per-speed x the extra speed
+# in health (out of 100). Under 50 it smokes, a hit of door-hit or more knocks a door off, at 0 it's a wreck.
+# Wrecks are towed (phone, My car, or /car tow) and fixed at the impound lot; the owner pays the bill + tow-fee.
+# Damage is fixed at a petrol station with /car repair. Police, fire, ambulance, job cars and hired scooters take none.
+damage:
+  enabled: true
+  min-speed: 0.22
+  per-speed: 120
+  door-hit: 18
+  repair-per-point: 12
+  door-price: 150
+  tow-fee: 250
+  # a player's wreck nobody deals with is towed after this long; an NPC one is towed away for good
+  abandoned-wreck-seconds: 600
+  npc-wreck-seconds: 30
+
+# car theft (1.17): sneak and click a door of someone else's locked car. Old cars are forced by hand, newer ones need
+# the hacking device (gun dealer). The owner can report it stolen (/car report): then whoever drives it is wanted.
+theft:
+  enabled: true
+  force-seconds: 6
+  hack-seconds: 4
+  device-price: 3000
+  device-uses: 3
+
 # e-scooters for hire at scooter stands: /city service scooters here (and scooters2 .. scooters4)
 scooters:
   unlock: 5

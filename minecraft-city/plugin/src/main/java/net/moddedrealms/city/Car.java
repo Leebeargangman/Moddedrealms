@@ -56,6 +56,10 @@ final class Car {
     long impoundFine; // at the impound lot until the owner pays this
     transient boolean windowSmashed; // the police smashed a window: it won't lock again until a restart
     boolean work; // a job's car, lent for one shift (taxi, delivery van): removed when the shift ends
+    double health = 100; // crash damage (1.17): smoke under 50, a wreck at 0 (Wrecks)
+    int lostDoors; // doors that came off in crashes (bit i: door i), until it is repaired
+    String stolenBy; // who broke into it (Theft), until the owner gets it back
+    boolean reported; // the owner reported it stolen: whoever drives it is wanted
     transient boolean npc;
 
     // runtime
@@ -91,6 +95,12 @@ final class Car {
     transient double[] doorAngle;
     transient int[] doorCloseAt;
     transient int lastTransformTick = -1;
+    transient int wreckedAt; // when it became a wreck (Wrecks tows it away after a while)
+    transient java.util.List<ItemDisplay> debris; // doors lying in the road
+
+    boolean wrecked() {
+        return health <= 0;
+    }
 
     int flats() {
         int n = 0;
@@ -132,8 +142,8 @@ final class Car {
 
     /** The body model: the vehicle in its colour, or the police van. */
     String bodyModel(Catalog c) {
-        if ("van".equals(kind) && model == null) return "car_van_" + colour;
-        return lay(c).body(colour);
+        if ("van".equals(kind) && model == null) return "car_van_" + colour + (wrecked() ? "_wrecked" : "");
+        return wrecked() ? lay(c).wreck(colour) : lay(c).body(colour);
     }
 
     /** This vehicle's layout (set when it is first looked up; the saloon if the model is unknown). */
@@ -268,7 +278,7 @@ final class Car {
         Catalog.Layout L = lay(c);
         double s = L.scale;
         body = tag(plugin, Furniture.display(loc(w, x, y, z, yaw + 180), bodyModel(c), s, false, 2), "body", -1);
-        if ("police".equals(service) && !"van".equals(kind) && model == null) {
+        if ("police".equals(service) && !"van".equals(kind) && model == null && !wrecked()) {
             double[] kp = at(c, 8, 0, 8 + L.kitShift);
             kit = tag(plugin, Furniture.display(loc(w, kp[0], kp[1], kp[2], yaw + 180), "interceptor".equals(kind) ? "car_kit_interceptor" : "car_kit_police", s, false, 2), "kit", -1);
         }
@@ -282,8 +292,8 @@ final class Car {
         for (int i = 0; i < n; i++) {
             Catalog.Door d = L.doors.get(i);
             double[] h = at(c, d.hingeX, 0, d.hingeZ);
-            doors[i] = tag(plugin, Furniture.display(loc(w, h[0], h[1], h[2], yaw + 180), d.model + "_" + colour, s, false, 2), "door", i);
-            doorTransform(c, i, 0);
+            if ((lostDoors & 1 << i) == 0) doors[i] = tag(plugin, Furniture.display(loc(w, h[0], h[1], h[2], yaw + 180), d.model + "_" + colour, s, false, 2), "door", i);
+            if (doors[i] != null) doorTransform(c, i, 0);
             hitboxes[i] = doorHitbox(plugin, w, doorBox(c, i), i, 0.9f, 1.5f);
         }
         if (n == 0) hitboxes[0] = doorHitbox(plugin, w, doorBox(c, -1), 0, (float) Math.max(0.9, halfWidth(c) * 2 + 0.2), 1.4f);
@@ -400,6 +410,8 @@ final class Car {
         beacon = null;
         badge = null;
         if (doors != null) for (Entity e : doors) if (e != null) e.remove();
+        if (debris != null) for (Entity e : debris) e.remove();
+        debris = null;
         if (wheels != null) for (Entity e : wheels) if (e != null) e.remove();
         if (hitboxes != null) for (Entity e : hitboxes) if (e != null) e.remove();
         body = steeringWheel = null;
@@ -421,7 +433,7 @@ final class Car {
 
     /** Opens (or closes) a door with a swing over a few ticks. */
     void swing(CityPlugin plugin, int i, boolean open) {
-        if (!spawned() || i < 0 || i >= doors.length) return;
+        if (!spawned() || i < 0 || i >= doors.length || doors[i] == null) return;
         double want = open ? DOOR_OPEN : 0;
         if (doorAngle[i] == want) return;
         doorAngle[i] = want;
@@ -429,7 +441,7 @@ final class Car {
         Location l = doors[i].getLocation();
         if (open) l.getWorld().playSound(l, "realmcity:car.door_open", SoundCategory.NEUTRAL, 0.9f, 1f);
         else plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-            if (spawned()) l.getWorld().playSound(doors[i].getLocation(), "realmcity:car.door_close", SoundCategory.NEUTRAL, 1f, 0.95f + (float) Math.random() * 0.1f);
+            if (spawned() && doors[i] != null) l.getWorld().playSound(doors[i].getLocation(), "realmcity:car.door_close", SoundCategory.NEUTRAL, 1f, 0.95f + (float) Math.random() * 0.1f);
         }, 5);
     }
 
@@ -472,6 +484,7 @@ final class Car {
             kit.teleport(loc(w, kp[0], kp[1], kp[2], yaw + 180));
         }
         for (int i = 0; i < doors.length; i++) {
+            if (doors[i] == null) continue; // came off in a crash
             Catalog.Door d = L.doors.get(i);
             double[] h = at(c, d.hingeX, 0, d.hingeZ);
             doors[i].teleport(loc(w, h[0], h[1], h[2], yaw + 180));
@@ -663,6 +676,7 @@ final class Car {
                 sound(plugin, "car.crash", (float) Math.min(1, v * 1.4), 0.9f + (float) Math.random() * 0.2f);
                 w.spawnParticle(Particle.CRIT, x + f[0] * halfLength(c), y + 0.6, z + f[1] * halfLength(c), 12, 0.4, 0.3, 0.4, 0.2);
                 crashCooldown = 10;
+                plugin.wrecks.crash(this, hitCar, v);
             }
             if (skidding) { // back to how it was moving relative to where it still points
                 double[] fo = forward();
@@ -839,6 +853,10 @@ final class Car {
 
     void startEngine(CityPlugin plugin) {
         if (engineOn || startTicks > 0) return;
+        if (wrecked()) {
+            sound(plugin, "car.start", 0.4f, 0.6f);
+            return;
+        }
         if (usesFuel(plugin) && fuel <= 0) {
             sound(plugin, "car.start", 0.5f, 0.7f);
             return;

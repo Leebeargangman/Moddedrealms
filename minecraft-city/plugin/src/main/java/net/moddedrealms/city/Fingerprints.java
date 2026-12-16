@@ -25,7 +25,11 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.persistence.PersistentDataType;
 
-/** Latest touch per person per surface. Only a check or an arrest reveals the matches. */
+/**
+ * Latest touch per person per surface. Only a check or an arrest reveals the matches. A crime scene (1.17: a car
+ * broken into, a robbery) is a surface named "scene|<crime>|<where>": prints there are evidence, so an arrest within
+ * two hours adds that crime to the charges, and police on duty who take matching prints make the person wanted.
+ */
 final class Fingerprints implements Listener {
     private static final long LIFETIME = Duration.ofHours(2).toMillis();
     private final CityPlugin plugin;
@@ -83,13 +87,43 @@ final class Fingerprints implements Listener {
         if (c.impoundFine == 0) touch(p, "car " + c.id);
     }
 
+    /** Bare hands at a crime scene: evidence of that crime. */
+    void scene(Player p, String crime, String where) {
+        touch(p, SCENE + crime + "|" + where);
+    }
+
+    private static final String SCENE = "scene|";
+
     private void touch(Player p, String surface) {
         if (!plugin.police.enabled() || p.getWorld() != plugin.city.world() || plugin.police.isHeld(p)) return;
-        var hand = p.getInventory().getItemInOffHand();
-        if (hand.getType() == Material.LEATHER && "gloves".equals(hand.getPersistentDataContainer()
-                .get(plugin.kKind, PersistentDataType.STRING))) return;
+        if (gloved(p)) return;
         surfaces.computeIfAbsent(surface, k -> new HashMap<>()).put(p.getUniqueId(), System.currentTimeMillis());
         dirty = true;
+    }
+
+    boolean gloved(Player p) {
+        var hand = p.getInventory().getItemInOffHand();
+        return hand.getType() == Material.LEATHER && "gloves".equals(hand.getPersistentDataContainer()
+                .get(plugin.kKind, PersistentDataType.STRING));
+    }
+
+    /** The crimes their prints were found at (last 2 hours), oldest first. */
+    java.util.List<String> evidence(UUID id) {
+        expire();
+        return surfaces.entrySet().stream().filter(e -> e.getKey().startsWith(SCENE) && e.getValue().containsKey(id))
+                .sorted(Comparator.comparingLong(e -> e.getValue().get(id)))
+                .map(e -> e.getKey().split("\\|", 3)[1]).distinct().toList();
+    }
+
+    /** Charged: their prints at crime scenes are used up (not charged again next time). */
+    private void spend(UUID id) {
+        for (var e : surfaces.entrySet()) if (e.getKey().startsWith(SCENE)) dirty |= e.getValue().remove(id) != null;
+    }
+
+    private static String readable(String surface) {
+        if (!surface.startsWith(SCENE)) return surface;
+        String[] s = surface.split("\\|", 3);
+        return s[1] + " (" + s[2] + ")";
     }
 
     void clear(Car c) {
@@ -108,15 +142,26 @@ final class Fingerprints implements Listener {
         }
         plugin.tell(target, officer.getName() + " took your fingerprints.");
         plugin.tell(officer, report(target));
+        // prints at a crime scene: wanted for it (once)
+        if (plugin.police.isHeld(target)) return;
+        for (String crime : evidence(target.getUniqueId())) {
+            plugin.police.offence(target, crime + " (fingerprints)", 2, true);
+            plugin.tell(officer, "Their prints put them at a crime scene: " + crime + ". They're wanted now.");
+        }
+        spend(target.getUniqueId());
     }
 
-    void arrest(Player p) {
-        if (!plugin.police.enabled()) return;
+    /** Arrested: the matches are read out, and the crimes their prints were found at are returned (to be charged). */
+    java.util.List<String> arrest(Player p) {
+        if (!plugin.police.enabled()) return java.util.List.of();
         String report = report(p);
         plugin.tell(p, report);
         plugin.getLogger().info(report);
         for (Player officer : plugin.getServer().getOnlinePlayers())
             if (officer != p && plugin.police.onDuty(officer)) plugin.tell(officer, report);
+        var crimes = evidence(p.getUniqueId());
+        spend(p.getUniqueId());
+        return crimes;
     }
 
     private String report(Player p) {
@@ -127,7 +172,7 @@ final class Fingerprints implements Listener {
         String prefix = "Fingerprint check for " + p.getName() + " (last 2 hours): ";
         if (matches.isEmpty()) return prefix + "no matches.";
         return prefix + matches.size() + " matched. Latest: " + matches.stream().limit(3)
-                .map(Map.Entry::getKey).collect(Collectors.joining(", ")) + ".";
+                .map(e -> readable(e.getKey())).collect(Collectors.joining(", ")) + ".";
     }
 
     private void expire() {

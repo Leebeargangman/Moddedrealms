@@ -422,7 +422,8 @@ final class CityCommand implements TabExecutor {
                 List<Car> mine = cars.ownedBy(p);
                 if (mine.isEmpty()) { plugin.tell(s, "You don't have a car yet."); return; }
                 for (Car c : mine)
-                    plugin.tell(s, c.id + ": " + c.colour + " " + c.lay(plugin.catalog).name.toLowerCase() + " (" + (c.lay(plugin.catalog).electric() ? "electric" : plugin.catalog.engine(c.engine).name) + ") " + plugin.fuel.status(c) + " at " + (int) c.x + " " + (int) c.y + " " + (int) c.z + " in " + c.world + (c.locked ? ", locked" : ", unlocked"));
+                    plugin.tell(s, c.id + ": " + c.colour + " " + c.lay(plugin.catalog).name.toLowerCase() + " (" + (c.lay(plugin.catalog).electric() ? "electric" : plugin.catalog.engine(c.engine).name) + ") " + plugin.fuel.status(c) + " at " + (int) c.x + " " + (int) c.y + " " + (int) c.z + " in " + c.world + (c.locked ? ", locked" : ", unlocked") + ", " + plugin.wrecks.status(c).toLowerCase()
+                            + (c.stolenBy != null ? (c.reported ? ", reported stolen" : ", broken into (/car report)") : ""));
             }
             case "call" -> {
                 Player p = player(s);
@@ -481,6 +482,34 @@ final class CityCommand implements TabExecutor {
             case "refuel", "fuel", "charge" -> {
                 Player p = player(s);
                 if (p != null) plugin.fuel.refuel(p);
+            }
+            case "repair", "fix" -> {
+                Player p = player(s);
+                if (p != null) plugin.wrecks.repair(p);
+            }
+            case "tow" -> {
+                Player p = player(s);
+                if (p != null) plugin.wrecks.towMine(p);
+            }
+            case "report" -> {
+                Player p = player(s);
+                if (p != null) plugin.theft.report(p);
+            }
+            case "damage" -> { // staff, for testing: /car damage <points> hurts the car nearest you (100 wrecks it)
+                if (!admin(s)) return;
+                Player p = player(s);
+                if (p == null) return;
+                Car c = cars.nearest(p.getLocation(), 10);
+                if (c == null) { plugin.deny(s, "Stand by a car"); return; }
+                double pts = a.length > 1 ? Double.parseDouble(a[1]) : 25;
+                if (pts < 0) plugin.wrecks.fix(c);
+                else plugin.wrecks.hurt(c, pts);
+                plugin.tell(s, "Car " + c.id + ": " + plugin.wrecks.status(c) + (plugin.wrecks.takesDamage(c) ? "" : " (this one takes no damage)"));
+            }
+            case "device" -> { // staff: a hacking device
+                if (!admin(s)) return;
+                Player p = player(s);
+                if (p != null) p.getInventory().addItem(plugin.theft.device(plugin.theft.uses()));
             }
             case "vehicles", "models" -> {
                 List<String> out = new ArrayList<>(List.of("saloon"));
@@ -672,8 +701,8 @@ final class CityCommand implements TabExecutor {
                         "list", "info", "check", "history", "rollback", "apply", "owner", "landmark", "remove", "demolish", "survey", "type", "types",
                         "lot", "lots", "generate"));
                 case "car" -> {
-                    opts.addAll(List.of("list", "call", "lock"));
-                    if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("give", "spawn", "park", "remove", "colours", "engines"));
+                    opts.addAll(List.of("list", "call", "lock", "refuel", "repair", "tow", "report"));
+                    if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("give", "spawn", "park", "remove", "colours", "engines", "damage", "device"));
                 }
                 case "roads" -> opts.addAll(List.of("tool", "stop", "oneway", "speed", "link", "unlink", "add", "delete", "list", "clear", "import"));
                 case "traffic" -> opts.addAll(List.of("on", "off", "max", "spawn", "clear", "emergency", "people"));

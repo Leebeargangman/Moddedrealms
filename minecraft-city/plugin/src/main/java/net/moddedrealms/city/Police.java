@@ -2436,11 +2436,21 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     // ---------------------------------------------------------------------------------------------- justice
 
     private Held hold(Player p, Wanted w) {
-        plugin.prints.arrest(p);
+        List<String> evidence = plugin.prints.arrest(p);
         Held h = new Held();
         h.level = w == null ? 1 : Math.max(1, w.level);
         h.serious = w != null && w.serious;
         if (w != null) h.crimes.addAll(w.crimes);
+        // their prints at a crime scene: that crime is charged too
+        List<String> more = new ArrayList<>();
+        for (String crime : evidence) if (h.crimes.stream().noneMatch(c -> c.startsWith(crime))) more.add(crime);
+        if (!more.isEmpty()) {
+            for (String crime : more) h.crimes.add(crime + " (fingerprints)");
+            h.level = Math.min(5, h.level + more.size());
+            h.serious = true;
+            plugin.deny(p, "Your fingerprints were found at a crime scene. Also charged with: " + String.join(", ", more) + ".");
+        }
+        plugin.theft.arrested(p);
         h.stage = "cuffed";
         h.stageAt = plugin.ticks();
         held.put(p.getUniqueId(), h);

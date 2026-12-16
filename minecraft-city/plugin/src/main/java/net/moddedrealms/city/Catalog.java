@@ -92,6 +92,7 @@ final class Catalog {
      */
     static final class Layout {
         final String id, name, kind, body, engine, wheelModel, steeringModel;
+        final String damaged; // the wrecked body (pattern veh_x_<colour>_wrecked, 1.17)
         final double scale, wheelRadius, length, width, height, steeringTilt;
         final List<double[]> wheels = new ArrayList<>(), seats = new ArrayList<>();
         final List<Door> doors = new ArrayList<>();
@@ -106,6 +107,9 @@ final class Catalog {
             kind = o.has("kind") ? o.get("kind").getAsString() : "car";
             this.body = o.has("body") && body == null ? o.get("body").getAsString() : body;
             this.engine = o.has("engine") && engine == null ? o.get("engine").getAsString() : engine;
+            // the original saloon's wreck is drawn as the 1.16 saloon's (models/README.md, vehicle damage)
+            damaged = o.has("damaged") && !o.get("damaged").isJsonNull() ? o.get("damaged").getAsString()
+                    : "saloon".equals(id) ? "veh_saloon_<colour>_wrecked" : null;
             scale = o.get("scale").getAsDouble();
             wheelRadius = o.get("wheel_radius").getAsDouble();
             length = o.get("length").getAsDouble();
@@ -157,6 +161,11 @@ final class Catalog {
         /** The body model for a colour (pattern veh_x_<colour>). */
         String body(String colour) {
             return body.replace("<colour>", colour);
+        }
+
+        /** The wrecked body for a colour (the plain body if there is none). */
+        String wreck(String colour) {
+            return damaged == null ? body(colour) : damaged.replace("<colour>", colour);
         }
     }
 
