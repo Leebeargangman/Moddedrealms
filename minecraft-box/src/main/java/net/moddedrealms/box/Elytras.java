@@ -606,6 +606,27 @@ final class Elytras implements Listener {
         plugin.launchers.boom(p, at, METEOR, "Meteor");
     }
 
+    /**
+     * The client tints worn equipment only for items in #minecraft:dyeable, so a tiny datapack in the main world adds
+     * elytra to it (item tags are sent to clients). Datapacks load at startup: when this writes it for the first time,
+     * the colours show after the next restart. Side effect: an elytra can be re-dyed in a crafting grid (looks only).
+     */
+    void ensureDatapack() {
+        try {
+            java.io.File dir = new java.io.File(Bukkit.getWorlds().get(0).getWorldFolder(), "datapacks/box_elytra");
+            java.io.File tag = new java.io.File(dir, "data/minecraft/tags/item/dyeable.json");
+            String want = "{\"replace\": false, \"values\": [\"minecraft:elytra\"]}\n";
+            if (tag.isFile() && java.nio.file.Files.readString(tag.toPath()).equals(want)) return;
+            tag.getParentFile().mkdirs();
+            java.nio.file.Files.writeString(new java.io.File(dir, "pack.mcmeta").toPath(),
+                    "{\"pack\": {\"description\": \"Box: elytra take their tier's colour\", \"min_format\": 94, \"max_format\": 120}}\n");
+            java.nio.file.Files.writeString(tag.toPath(), want);
+            plugin.getLogger().info("Wrote the box_elytra datapack (elytra colours): it loads at the next restart");
+        } catch (Exception e) {
+            plugin.getLogger().warning("Couldn't write the box_elytra datapack: " + e);
+        }
+    }
+
     void shutdown() {
         for (Player p : Bukkit.getOnlinePlayers()) weight(p, 0);
         states.clear();

@@ -170,6 +170,7 @@ public final class BoxPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new BoxPack(this), this);
         getServer().getPluginManager().registerEvents(storage, this);
         getServer().getPluginManager().registerEvents(elytras, this);
+        elytras.ensureDatapack();
 
         File state = new File(getDataFolder(), "world.yml");
         YamlConfiguration st = YamlConfiguration.loadConfiguration(state);

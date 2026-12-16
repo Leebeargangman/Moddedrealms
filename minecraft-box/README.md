@@ -123,7 +123,9 @@ seconds, and your own plot with gens and workers that keep earning.
   like a blast); Netherite: fireproof, rams mobs; Obsidian: a fast dive into the ground goes off like an RPG (digs
   mines, never hurts you). The shop also sells Flight Rockets and repairs the elytra you wear or hold. Admins:
   `/elytra give <tier> [player]`. Debug: `-Dbox.debugelytra=true`. With the Box pack the wings and icon take the
-  tier's colour (dyed_color + a dyeable elytra in the pack); without it they look like normal elytra.
+  tier's colour (dyed_color + a dyeable elytra in the pack; the plugin writes a `box_elytra` datapack into the
+  main world that puts elytra in `#minecraft:dyeable`, which the client needs: it loads at the next restart);
+  without the pack they look like normal elytra.
 - **Mining machines** (`/garage`, Rank 6/14/24): Drill Rig, Excavator, Quarry. Place on your plot's grass; they dig
   (animated) and fill up every 10 s (paid like your best mine), right-click collect, sneak + right-click upgrade,
   sneak + left-click pick up. Your Collector empties them; they run at half speed offline (2 h max). Up to 4.
