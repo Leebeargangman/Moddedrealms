@@ -112,6 +112,18 @@ seconds, and your own plot with gens and workers that keep earning.
   floor 3, Legendary from 6) and **Depthforged gear**, found only in Rifts: Abyssal Blade, Depthforged armour (full
   set sees in the dark), Runic Pickaxe (Box mines pay more), Grappling Hook, Relic of Return (gets you up when
   downed), Lantern of the Deep (off hand). Rare/Epic/Legendary by depth. `/dungeon setrift` moves the Rift.
+- **Elytra** (1.12.0, `/elytra`, the Elytra tile in `/shop`): nine elytra, Wood (Rank 2, cheapest, weakest) ->
+  Stone 8 -> Wool 15 -> Gold 25 -> Iron 40 -> Copper 70 -> Diamond 120 -> Netherite 220 -> Obsidian 350 (dearest,
+  strongest). Each has a weight (gravity while gliding: Wool x0.55 glides furthest, Obsidian x1.65 drops and dives
+  fastest), a rocket speed (Wool 1.3 ... Obsidian 3.1 blocks/tick, vanilla is about 1.7) and how long a rocket lasts
+  (Wool x2.2 needs few, Obsidian x0.5 burns through them), plus durability (160 -> 3200) and armour (1 -> 8 + toughness).
+  One perk each: Wood mends on the ground; Stone: sneak mid-glide to slam down (shockwave hurts/knocks back mobs);
+  Wool: no crash or fall damage; Gold: 40% of rockets aren't used up; Iron: half crash/fall damage; Copper: sneak +
+  jump to spring into the sky (6 s cooldown); Diamond: digs mine blocks ahead of you in mines you've unlocked (paid
+  like a blast); Netherite: fireproof, rams mobs; Obsidian: a fast dive into the ground goes off like an RPG (digs
+  mines, never hurts you). The shop also sells Flight Rockets and repairs the elytra you wear or hold. Admins:
+  `/elytra give <tier> [player]`. Debug: `-Dbox.debugelytra=true`. With the Box pack the wings and icon take the
+  tier's colour (dyed_color + a dyeable elytra in the pack); without it they look like normal elytra.
 - **Mining machines** (`/garage`, Rank 6/14/24): Drill Rig, Excavator, Quarry. Place on your plot's grass; they dig
   (animated) and fill up every 10 s (paid like your best mine), right-click collect, sneak + right-click upgrade,
   sneak + left-click pick up. Your Collector empties them; they run at half speed offline (2 h max). Up to 4.

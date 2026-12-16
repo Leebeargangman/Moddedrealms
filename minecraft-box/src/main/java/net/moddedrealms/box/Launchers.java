@@ -478,6 +478,11 @@ final class Launchers {
 
     // ---------------------------------------------------------------- boom
 
+    /** A blast from something that isn't a launcher (the Obsidian Elytra's meteor dive): same rules as a rocket. */
+    void boom(Player by, Location at, Blast b, String what) {
+        explode(new Shot(by, at, new Vector(), b, what), at);
+    }
+
     private void explode(Shot s, Location at) {
         s.dead = true;
         if (DEBUG) plugin.getLogger().info(String.format("boom %s at %.2f %.2f %.2f age %d resting %s", s.what, at.getX(), at.getY(), at.getZ(), s.age, s.resting));
@@ -530,7 +535,7 @@ final class Launchers {
     }
 
     /** Dig out the mine blocks the blast reaches (only in mines the shooter has unlocked) and pay for them. */
-    private void blastMine(Player by, Location at, double rad, String what) {
+    void blastMine(Player by, Location at, double rad, String what) {
         Profile p = plugin.profiles.get(by);
         int r = (int) Math.ceil(rad);
         int cx = at.getBlockX(), cy = at.getBlockY(), cz = at.getBlockZ();
@@ -542,6 +547,8 @@ final class Launchers {
             case "RPG" -> Toughness.power(Kind.RPG.rank) * 4;
             case "Grenade Launcher" -> Toughness.power(Kind.GRENADE_LAUNCHER.rank) * 1.5;
             case "Swarm Launcher" -> Toughness.power(Kind.SWARM.rank) * 1.2;
+            case "Drill Wings" -> Toughness.power(Elytras.Tier.DIAMOND.rank) * 1.5;
+            case "Meteor" -> Toughness.power(Elytras.Tier.OBSIDIAN.rank) * 3;
             default -> Toughness.power(GRENADE_RANK) * 1.5;
         };
         int cracked = 0, toughRank = 0;

@@ -2,7 +2,7 @@ name: ModdedrealmsBox
 version: '${project.version}'
 main: net.moddedrealms.box.BoxPlugin
 api-version: '1.21'
-description: "Box: mines, daily rewards, quests, pickaxe enchants, rebirths, pets, boosters, events, superpowers, clones, TrenchWar guns and medics, RPGs and grenades, Box Portals, supply drops, the Dungeon with bosses and crate keys, the Ore Golem, Frostpeak, plots with gens and workers."
+description: "Box: mines, daily rewards, quests, pickaxe enchants, rebirths, pets, boosters, events, superpowers, clones, TrenchWar guns and medics, RPGs and grenades, nine elytra, Box Portals, supply drops, the Dungeon with bosses and crate keys, the Ore Golem, Frostpeak, plots with gens and workers."
 author: Moddedrealms
 softdepend: [LuckPerms, ModdedrealmsGuard, Vulcan]
 commands:
@@ -41,6 +41,9 @@ commands:
   dungeon:
     description: The Dungeon (admins - /dungeon edit to change it)
     aliases: [dg, dungeons]
+  elytra:
+    description: Elytra from Wood to Obsidian, flight rockets and repairs
+    aliases: [elytras, wings]
   garage:
     description: Mining machines and vehicles
     aliases: [vehicles, vehicle, machines]

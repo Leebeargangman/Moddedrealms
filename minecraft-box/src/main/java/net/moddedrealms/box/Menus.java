@@ -281,6 +281,9 @@ final class Menus {
         set(m, 12, item(Material.ENCHANTED_BOOK, t("Enchants", NamedTextColor.DARK_AQUA).decorate(TextDecoration.BOLD),
                 List.of(t("Pickaxe enchants for tokens", NamedTextColor.GRAY), t("You have " + Enchants.tokens(p.tokens) + " tokens", NamedTextColor.AQUA))), c -> plugin.enchants.menu(pl));
         double orb = Math.max(2500, e.rankCost(Math.min(e.maxRank, p.rank + 1)) * 0.35);
+        set(m, 13, item(Material.ELYTRA, t("Elytra", NamedTextColor.WHITE).decorate(TextDecoration.BOLD),
+                List.of(t("9 elytra: Wood to Obsidian", NamedTextColor.GRAY), t("Light ones glide longest, heavy ones go fastest", NamedTextColor.GRAY),
+                        t("NEW! Also flight rockets and repairs", NamedTextColor.GOLD))), c -> plugin.elytras.menu(pl));
         set(m, 14, item(Material.ENDER_EYE, t("Power Orb", NamedTextColor.LIGHT_PURPLE).decorate(TextDecoration.BOLD),
                 List.of(t("A random superpower: Common to Mythical", NamedTextColor.GRAY), t("Same power again = it levels up", NamedTextColor.GRAY),
                         t("You have " + p.orbs, NamedTextColor.LIGHT_PURPLE), price(p, orb))), c -> {
