@@ -253,13 +253,22 @@ final class Phone implements Listener, TabExecutor {
             p.closeInventory();
             callCar(p, shift.car);
         });
-        else if (!mine.isEmpty()) set(s, 21, icon(Material.MINECART, "My car", NamedTextColor.WHITE,
-                mine.getFirst().impoundFine > 0 ? "Impounded! Click to pay the " + Money.fmt(mine.getFirst().impoundFine) + " fine."
-                        : mine.size() == 1 ? "The GPS takes you to your car." : "The GPS takes you to your first car.", "/car list shows them all.",
-                plugin.fuel.status(mine.getFirst())), () -> {
-            p.closeInventory();
-            callCar(p, mine.getFirst());
-        });
+        else if (!mine.isEmpty()) {
+            Car first = mine.getFirst();
+            List<String> lore = new ArrayList<>(List.of(first.wrecked() ? "Wrecked! Click to call a tow truck."
+                    : first.stolenBy != null && !first.reported ? "Broken into! Click to report it stolen."
+                    : first.impoundFine > 0 ? "Impounded! Click to pay the " + Money.fmt(first.impoundFine) + " bill."
+                    : mine.size() == 1 ? "The GPS takes you to your car." : "The GPS takes you to your first car.", "/car list shows them all.",
+                    plugin.fuel.status(first), plugin.wrecks.status(first)));
+            lore.addAll(plugin.theft.notes(first));
+            set(s, 21, icon(Material.MINECART, "My car", first.wrecked() || first.stolenBy != null ? NamedTextColor.RED : NamedTextColor.WHITE,
+                    lore.toArray(String[]::new)), () -> {
+                p.closeInventory();
+                if (first.wrecked()) plugin.wrecks.tow(first, p);
+                else if (first.stolenBy != null && !first.reported) plugin.theft.report(p);
+                else callCar(p, first);
+            });
+        }
         else set(s, 21, icon(Material.MINECART, "My car", NamedTextColor.GRAY, "You don't have a car yet.",
                 "Buy one at the car dealer."), null);
         List<String> have = new ArrayList<>();
@@ -513,6 +522,13 @@ final class Phone implements Listener, TabExecutor {
                     d.capacity() + " rounds: " + Money.fmt(magPrice(id)), "Reloading uses one up."), () -> buyMag(p, id));
             slot += 4;
         }
+        ItemStack device = plugin.theft.device(plugin.theft.uses());
+        device.editMeta(m -> m.lore(List.of(plain("Price: " + Money.fmt(plugin.theft.price()) + " (" + plugin.theft.uses() + " uses)", NamedTextColor.GRAY),
+                plain("Unlocks newer cars. No licence needed.", NamedTextColor.GRAY), plain("Click to buy (at the gun dealer).", NamedTextColor.GRAY))));
+        set(s, 22, device, () -> {
+            p.closeInventory();
+            plugin.theft.buy(p);
+        });
         set(s, 26, icon(Material.ARROW, "Back", NamedTextColor.WHITE), () -> open(p));
         p.openInventory(s.inv);
     }

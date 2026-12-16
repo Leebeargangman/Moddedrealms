@@ -385,6 +385,7 @@ final class Crime implements Listener {
                     Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1800), Duration.ofMillis(400))));
             // the alarm: a robbery is always reported, the bank's at once and loudly
             plugin.police.offence(p, bank ? "robbing the bank" : "armed robbery", bank ? 4 : 3, true);
+            plugin.prints.scene(p, bank ? "robbing the bank" : "armed robbery", (bank ? "the bank" : "a shop") + " at " + h.at.getBlockX() + " " + h.at.getBlockZ());
             if (bank) w.playSound(h.at, Sound.BLOCK_BELL_USE, SoundCategory.BLOCKS, 3f, 0.8f);
             plugin.getLogger().info((bank ? "Bank robbery" : "Shop robbery") + " by " + p.getName() + " at " + h.at.getBlockX() + " " + h.at.getBlockZ());
         }

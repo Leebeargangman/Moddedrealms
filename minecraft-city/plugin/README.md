@@ -6,7 +6,7 @@ It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); se
 to players.
 
 ```bash
-JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.16.0.jar
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.17.0.jar
 ```
 
 ## Designs (admins)
@@ -381,6 +381,36 @@ the same button is roadside rescue: 20% anywhere for `fuel.rescue-price`. Job, p
 **E-scooters.** Scooter stands: `/city service scooters here` (`scooters2`..`scooters4`). At a stand, phone →
 E-scooter or `/scooter` hires one (`scooters.unlock`, then `scooters.per-minute` while riding). Get off and walk
 away: the hire ends after `scooters.park-seconds`. `/scooter end`, `/scooter find`. Hired scooters aren't saved.
+
+### Crash damage, wrecks and car theft (1.17)
+
+Models by ChatGPT (PR #69): a wrecked body per vehicle (`damaged`), every door as loose debris (`<door>_<colour>_loose`)
+and the hacking device (`realmcity:hacking_device`).
+
+**Damage** (`Wrecks`, config `damage`). A crash above `damage.min-speed` (about 16 km/h) costs health (out of 100):
+`per-speed` x the extra speed; car on car it's the closing speed, shared by weight. Under 50 the bonnet smokes; a hit
+of `door-hit` or more (or a badly hurt car) loses a door, which lies in the road; at 0 it's a wreck (wrecked body, the
+engine won't start). The HUD and `/car list` show the damage. NPC traffic bumping into NPC traffic does no harm.
+Police, fire and ambulance cars, job cars and hired scooters take no damage.
+- `/car repair` at a petrol station fixes damage: `repair-per-point` per point + `door-price` per lost door.
+- A wreck: phone → My car or `/car tow`. A tow truck pulls up and takes it to the impound lot (`/city service impound
+  here`; none marked: it's fixed where it stands) and it's fixed there. The owner pays the bill + `tow-fee` in the phone
+  (My car) to drive it away. Wrecks left alone are towed after `abandoned-wreck-seconds`; NPC wrecks are towed away for
+  good after `npc-wreck-seconds`.
+- `/car damage <points>` (staff): hurts the car nearest you (100 wrecks it, a negative number fixes it).
+
+**Theft** (`Theft`, config `theft`). Sneak and right-click a door of someone else's locked car. An old banger (`old`)
+is forced by hand (`force-seconds`); anything newer needs the hacking device in your hand (`hack-seconds`; sold at the
+gun dealer for `device-price`, `device-uses` uses; staff: `/car device`). Stay crouched by the door until it opens.
+The owner is told and can report it (phone → My car, or `/car report`): from then on whoever drives it is wanted for
+stealing a car. When the thief is arrested, the cars they broke into go back to the impound lot with no fine. The
+owner getting back in ends it. Police, job, NPC and hired vehicles can't be broken into. (The police smashing a locked
+car's window to pull a suspect out has been in since 1.8: `police.window-seconds`.)
+
+**Prints as evidence** (`Fingerprints`). A break-in or a robbery done bare-handed leaves prints at a crime scene
+(`scene|<crime>|<where>` in `fingerprints.json`). Arrested within 2 hours for anything, that crime is charged too
+(wanted level +1 each, serious). An officer on duty taking prints that match a scene (`/police prints <player>`)
+makes the person wanted for it. Charged prints are used up. Gloves in the off hand still leave none.
 
 ## Roads and NPC traffic (admins)
 

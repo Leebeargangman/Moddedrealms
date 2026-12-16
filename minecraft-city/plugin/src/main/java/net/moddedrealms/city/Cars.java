@@ -223,6 +223,7 @@ final class Cars implements Listener {
             bar = bar.append(Component.text("   " + (l.electric() ? "battery " : "fuel ") + f + "%",
                     f <= 10 ? NamedTextColor.RED : f <= 25 ? NamedTextColor.GOLD : NamedTextColor.GREEN));
         }
+        if (c.health < 100) bar = bar.append(Component.text("   damage " + Math.round(100 - c.health) + "%", c.health < 50 ? NamedTextColor.RED : NamedTextColor.GOLD));
         p.sendActionBar(bar.append(Component.text("   sneak to get out, Ctrl horn, space handbrake", NamedTextColor.DARK_GRAY)));
     }
 
@@ -301,6 +302,7 @@ final class Cars implements Listener {
             return;
         }
         if (c.locked && !mine && !hired) {
+            if (plugin.theft.breakIn(p, c)) return;
             plugin.deny(p, "This car is locked");
             p.playSound(c.body.getLocation(), Sound.BLOCK_IRON_DOOR_CLOSE, SoundCategory.NEUTRAL, 0.5f, 1.6f);
             return;
@@ -335,6 +337,7 @@ final class Cars implements Listener {
                 plugin.deny(p, why);
                 return;
             }
+            if (c.wrecked()) plugin.deny(p, "It's a wreck: it won't start." + (mine ? " Call a tow truck: phone, My car (or /car tow)." : ""));
         }
         if (c.rental && seat == 0 && !mine) {
             plugin.deny(p, "Someone else has hired this scooter");
@@ -349,6 +352,7 @@ final class Cars implements Listener {
             if (p.getLocation().distanceSquared(c.body.getLocation()) > 36) return;
             c.seat(plugin, s).addPassenger(p);
             if (s == 0) {
+                plugin.theft.driving(p, c);
                 c.startEngine(plugin);
                 plugin.tell(p, "W/S drive, A/D steer, space handbrake, Ctrl horn, sneak to get out.");
                 if (c.usesFuel(plugin) && c.fuel <= 0)
