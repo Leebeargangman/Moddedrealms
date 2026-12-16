@@ -115,12 +115,39 @@ final class Crime implements Listener {
         return n;
     }
 
-    /** At the bank: every note they carry goes into their account. */
-    void payIn(Player p) {
+    void giveNotes(Player p, long amount) {
+        if (amount <= 0) return;
+        var left = p.getInventory().addItem(cash(amount));
+        for (ItemStack note : left.values())
+            p.getWorld().dropItemNaturally(p.getLocation(), note).setOwner(p.getUniqueId());
+        plugin.tell(p, left.isEmpty() ? "Paid in notes. Open an account at the bank for direct pay."
+                : "Inventory full! Pick up your wages at your feet.");
+    }
+
+    /** Check the whole price first. Replace the last stack with exact change, even with no free slots. */
+    boolean spendNotes(Player p, long amount) {
+        if (carried(p) < amount) return false;
+        ItemStack[] items = p.getInventory().getContents();
+        for (int i = 0; i < items.length && amount > 0; i++) {
+            long value = cashValue(items[i]);
+            if (value <= 0) continue;
+            p.getInventory().setItem(i, value > amount ? cash(value - amount) : null);
+            amount -= value;
+        }
+        return true;
+    }
+
+    /** Recheck the marked bank at click time for both opening and deposits. */
+    void bank(Player p) {
         Location bank = plugin.services.get("bank");
         if (bank == null || bank.getWorld() != p.getWorld() || bank.distance(p.getLocation()) > 15) {
-            plugin.deny(p, bank == null ? "There's no bank in the city yet." : "Cash is paid in at the bank. The GPS shows the way.");
+            plugin.deny(p, bank == null ? "There's no bank in the city yet." : "Visit the bank to open an account or deposit cash. The GPS shows the way.");
             if (bank != null && plugin.jobs.of(p) == null) plugin.city.gps.put(p.getUniqueId(), new CityPlan.Target("Bank", bank.getX(), bank.getY(), bank.getZ()));
+            return;
+        }
+        if (!plugin.money.of(p).bank) {
+            plugin.money.openBank(p);
+            plugin.tell(p, "Account opened. Future wages go straight to your bank. Click Bank again to deposit notes.");
             return;
         }
         long total = 0;

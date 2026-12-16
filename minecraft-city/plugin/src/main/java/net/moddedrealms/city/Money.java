@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Player;
 
 /**
  * City money: every player's cash, earned slowly from jobs (it is not Box money and never mixes with it). Saved in
@@ -21,6 +22,8 @@ final class Money {
 
     static final class Account {
         long cash, earned, jobs;
+        // Absent only in pre-1.15 records. Never infer an account from new wages or licence purchases.
+        Boolean bank;
         String name;
         // driving licences ("A", "B", "C", "TAXI") and driving-school progress ("paid:B": the course is paid for,
         // "theory:B": the theory test is passed)
@@ -56,6 +59,11 @@ final class Money {
         if (file.exists()) try {
             Map<String, Account> m = gson.fromJson(Files.readString(file.toPath()), new TypeToken<Map<String, Account>>() {}.getType());
             if (m != null) accounts.putAll(m);
+            for (Account a : accounts.values()) {
+                if (a.bank != null) continue;
+                a.bank = a.cash > 0 || a.earned > 0 || (a.licences != null && !a.licences.isEmpty());
+                dirty = true;
+            }
         } catch (Exception e) {
             plugin.getLogger().warning("Can't read money.json: " + e.getMessage());
         }
@@ -68,6 +76,7 @@ final class Money {
     Account of(OfflinePlayer p) {
         Account a = accounts.computeIfAbsent(p.getUniqueId().toString(), k -> {
             Account n = new Account();
+            n.bank = false;
             n.cash = plugin.getConfig().getLong("money.start", 100);
             dirty = true;
             return n;
@@ -79,14 +88,24 @@ final class Money {
         return a;
     }
 
+    // Before opening, starting money and staff credits are spendable alongside physical notes.
+    // Afterwards only the bank balance is spent automatically. Carrying notes stays separate.
     long cash(OfflinePlayer p) {
-        return of(p).cash;
+        Account a = of(p);
+        Player online = p.getPlayer();
+        return a.cash + (!a.bank && online != null ? plugin.crime.carried(online) : 0);
+    }
+
+    void openBank(Player p) {
+        of(p).bank = true;
+        dirty = true;
     }
 
     /** Pay a player for work (counts towards what they have earned). */
-    void earn(OfflinePlayer p, long amount) {
+    void earn(Player p, long amount) {
         Account a = of(p);
-        a.cash += amount;
+        if (a.bank) a.cash += amount;
+        else plugin.crime.giveNotes(p, amount);
         a.earned += amount;
         a.jobs++;
         dirty = true;
@@ -98,15 +117,20 @@ final class Money {
     }
 
     void set(OfflinePlayer p, long amount) {
-        of(p).cash = amount;
-        dirty = true;
+        long current = cash(p);
+        if (amount < current) take(p, current - amount);
+        else add(p, amount - current);
     }
 
     /** Takes money if they have it. */
     boolean take(OfflinePlayer p, long amount) {
         Account a = of(p);
-        if (amount < 0 || a.cash < amount) return false;
-        a.cash -= amount;
+        if (amount < 0) return false;
+        if (amount > a.cash) {
+            Player online = p.getPlayer();
+            if (a.bank || online == null || !plugin.crime.spendNotes(online, amount - a.cash)) return false;
+            a.cash = 0;
+        } else a.cash -= amount;
         dirty = true;
         return true;
     }

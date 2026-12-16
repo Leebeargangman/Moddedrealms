@@ -2436,6 +2436,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     // ---------------------------------------------------------------------------------------------- justice
 
     private Held hold(Player p, Wanted w) {
+        plugin.prints.arrest(p);
         Held h = new Held();
         h.level = w == null ? 1 : Math.max(1, w.level);
         h.serious = w != null && w.serious;
@@ -2970,6 +2971,9 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 else plugin.tell(p, "You're not wanted. Keep it that way: no speeding near the police, no fights, mind the people on the pavements."
                             + " Want to be the police? Phone, Police officer (needs a car licence).");
             }
+            case "prints" -> {
+                if (s instanceof Player p) plugin.prints.demand(p, a.length == 2 ? plugin.getServer().getPlayerExact(a[1]) : null);
+            }
             case "backup" -> {
                 if (!(s instanceof Player p)) return true;
                 Call c = calls.get(p.getUniqueId());
@@ -3266,7 +3270,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 for (Suspect x : suspects) plugin.tell(s, " suspect " + x.name + " state " + x.state + (x.car != null && (x.state == DRIVING || x.state == IN_CAR) ? " car " + x.car.id + " at " + where(x.car)
                         + " fleeing " + x.car.fleeing + " flats " + x.car.flats() : " at " + Math.round(x.x) + " " + Math.round(x.y) + " " + Math.round(x.z)));
             }
-            default -> plugin.deny(s, "/police" + (admin ? " [backup|work|bail|wanted|release|jail|cell|gunzone|impound|gear|chase|call|units|send]" : " [backup|work|bail]"));
+            default -> plugin.deny(s, "/police" + (admin ? " [prints|backup|work|bail|wanted|release|jail|cell|gunzone|impound|gear|chase|call|units|send]" : " [prints|backup|work|bail]"));
         }
         return true;
     }
@@ -3281,9 +3285,9 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         if (cmd.getName().equals("plead")) {
             if (a.length == 1) out.addAll(List.of("guilty", "not-guilty"));
         } else if (a.length == 1) {
-            out.addAll(List.of("backup", "work", "bail"));
+            out.addAll(List.of("backup", "work", "bail", "prints"));
             if (s.hasPermission("realmcity.admin")) out.addAll(List.of("wanted", "clear", "release", "gear", "chase", "call", "units", "send", "gunzone", "impound", "cell", "jail", "shops", "npc"));
-        } else if (a.length == 2 && List.of("wanted", "clear", "free", "release", "send", "jail").contains(a[0].toLowerCase())) {
+        } else if (a.length == 2 && List.of("wanted", "clear", "free", "release", "send", "jail", "prints").contains(a[0].toLowerCase())) {
             for (Player p : plugin.getServer().getOnlinePlayers()) out.add(p.getName());
         } else if (a.length == 2 && a[0].equalsIgnoreCase("call")) out.addAll(List.of("theft", "chase"));
         else if (a.length == 3 && a[0].equalsIgnoreCase("send")) out.addAll(List.of("patrol", "interceptor", "swat"));

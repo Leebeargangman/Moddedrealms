@@ -49,6 +49,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     Guns guns;
     Police police;
     Crime crime;
+    Fingerprints prints;
     private int ticks;
 
     @Override
@@ -83,6 +84,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         guns = new Guns(this);
         police = new Police(this);
         crime = new Crime(this);
+        prints = new Fingerprints(this);
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
         pm.registerEvents(editor, this);
@@ -96,6 +98,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         pm.registerEvents(services, this);
         pm.registerEvents(guns, this);
         pm.registerEvents(crime, this);
+        pm.registerEvents(prints, this);
         pm.registerEvents(police, this);
         for (String c : new String[]{"police", "plead"}) {
             var pc = getCommand(c);
@@ -144,6 +147,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         if (traffic != null) traffic.clear();
         if (pedestrians != null) pedestrians.clear();
         if (cars != null) cars.shutdown();
+        if (prints != null) prints.save();
         if (furniture != null) furniture.shutdown();
         if (designs != null) {
             designs.markDirty();
@@ -173,7 +177,10 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         if (ticks % 10 == 0) jobs.tick();
         if (ticks % 10 == 0) licences.tick();
         if (ticks % 10 == 0) rides.tick();
-        if (ticks % 200 == 0) money.save();
+        if (ticks % 200 == 0) {
+            money.save();
+            prints.save();
+        }
         builder.tick();
         if (ticks % 20 == 0) consoleIn();
         if (ticks % 20 == 0) furniture.tick();

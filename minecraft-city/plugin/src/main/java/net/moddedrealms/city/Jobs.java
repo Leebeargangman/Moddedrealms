@@ -234,7 +234,8 @@ final class Jobs implements Listener {
                         + "stop right next to them and they get in. The app keeps " + Math.round(payD("ride.app-fee", 0.25) * 100) + "% of each fare.");
             }
         }
-        plugin.tell(p, "Pay goes straight into your bank (phone, or /money). /job quit ends the shift.");
+        plugin.tell(p, (plugin.money.of(p).bank ? "Pay goes straight into your bank."
+                : "Pay comes in cash notes until you open an account at the bank.") + " /money shows your funds. /job quit ends the shift.");
         p.playSound(p, Sound.BLOCK_NOTE_BLOCK_PLING, SoundCategory.PLAYERS, 0.7f, 1.4f);
         next(p, s);
     }

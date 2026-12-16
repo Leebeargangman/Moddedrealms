@@ -55,6 +55,10 @@ pedestrians:
   max: 24
   per-player: 8
 
+# Leather gloves, available through the phone at the marked dealer.
+fingerprints:
+  gloves-price: 50
+
 money:
   # city money new players start with (city money is earned slowly and never mixes with Box money)
   start: 100

@@ -88,7 +88,7 @@ final class Phone implements Listener, TabExecutor {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        plugin.money.of(p); // opens their account (starting money)
+        plugin.money.of(p); // starting money only
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline() && inCity(p)) give(p);
         }, 30);
@@ -169,7 +169,7 @@ final class Phone implements Listener, TabExecutor {
         Jobs.Shift shift = plugin.jobs.of(p);
         Money.Account a = plugin.money.of(p);
         Licences lic = plugin.licences;
-        Screen s = screen("Phone   " + Money.fmt(a.cash), 4);
+        Screen s = screen("Phone   " + Money.fmt(plugin.money.cash(p)), 4);
         Jobs.Kind on = shift == null ? null : shift.kind;
         boolean canDrive = lic.has(p, "B");
         if (canDrive) set(s, 10, icon(Material.CHEST_MINECART, "Delivery driver", NamedTextColor.GOLD,
@@ -238,11 +238,11 @@ final class Phone implements Listener, TabExecutor {
             if (now != null) plugin.jobs.end(p, now, false);
         });
         set(s, 19, icon(Material.GOLD_INGOT, "Bank", NamedTextColor.YELLOW,
-                "Cash: " + Money.fmt(a.cash), "Earned from jobs: " + Money.fmt(a.earned), "Jobs done: " + a.jobs,
-                "Send money: /pay <player> <amount>", "Cash you carry: " + Money.fmt(plugin.crime.carried(p)),
-                "Click at the bank to pay your cash in."), () -> {
+                (a.bank ? "Balance: " : "Starting money and credits: ") + Money.fmt(a.cash), "Earned from jobs: " + Money.fmt(a.earned), "Jobs done: " + a.jobs,
+                a.bank ? "Send money: /pay <player> <amount>" : "No account yet. Jobs pay in notes.", "Cash you carry: " + Money.fmt(plugin.crime.carried(p)),
+                a.bank ? "Click at the bank to pay your cash in." : "Click at the bank to open a free account."), () -> {
             p.closeInventory();
-            plugin.crime.payIn(p);
+            plugin.crime.bank(p);
         });
         set(s, 20, icon(Material.COMPASS, "GPS", NamedTextColor.AQUA,
                 "Point the bar at the top", "at a place in the city.", shift != null ? "On a shift it follows your job." : ""), () -> gps(p));
@@ -271,6 +271,11 @@ final class Phone implements Listener, TabExecutor {
         set(s, 25, icon(Material.BELL, "Call a taxi", NamedTextColor.YELLOW, "A taxi comes to the kerb by you", "and takes you anywhere in the city.",
                 "From " + Money.fmt(plugin.getConfig().getLong("rides.taxi.base", 8)) + " + " + Money.fmt(Math.round(plugin.getConfig().getDouble("rides.taxi.per-block", 0.08) * 100))
                         + " per 100 m.", plugin.rides.hires.containsKey(p.getUniqueId()) ? "Your taxi is on its way." : "Click to call one."), () -> plugin.rides.call(p));
+        set(s, 30, icon(Material.LEATHER, "Gloves   " + Money.fmt(plugin.prints.price()), NamedTextColor.YELLOW,
+                "Buy at the gun dealer. No licence needed.", "Hold in your off hand to leave no prints."), () -> {
+            p.closeInventory();
+            plugin.prints.buy(p);
+        });
         set(s, 31, icon(Material.BOOK, "Help", NamedTextColor.WHITE,
                 "/city or /where: where you are", "/city spawn: City Plaza", "/job: your job, /job quit: end a shift",
                 "/money: your cash, /pay: send money", "/taxi: call a taxi, /licence: licences", "Lost your phone? /phone"), null);
@@ -496,11 +501,12 @@ final class Phone implements Listener, TabExecutor {
 
     /** A screen of places; picking one calls `chosen` with its name and spot. Also the player's GPS target and car. */
     void choosePlace(Player p, String title, java.util.function.BiConsumer<String, double[]> chosen, Runnable back) {
-        Screen s = screen(title);
+        var destinations = places(p);
+        Screen s = screen(title, destinations.size() > 14 ? 4 : 3);
         int slot = 10, i = 0;
-        for (var e : places(p).entrySet()) {
-            if (slot == 17) slot = 19; // a second row
-            if (slot > 25) break;
+        for (var e : destinations.entrySet()) {
+            if (slot % 9 == 8) slot += 2;
+            if (slot >= s.inv.getSize()) break;
             String name = e.getKey();
             double[] at = e.getValue();
             set(s, slot++, icon(PLACE_ICONS[i++ % PLACE_ICONS.length], name, NamedTextColor.WHITE, i == 1 && name.equals("City Plaza")
@@ -514,7 +520,7 @@ final class Phone implements Listener, TabExecutor {
                     () -> chosen.accept("your car", new double[]{c.x, c.y, c.z}));
             break;
         }
-        if (back != null) set(s, 26, icon(Material.ARROW, "Back", NamedTextColor.WHITE), back);
+        if (back != null) set(s, s.inv.getSize() - 1, icon(Material.ARROW, "Back", NamedTextColor.WHITE), back);
         p.openInventory(s.inv);
     }
 
@@ -602,7 +608,7 @@ final class Phone implements Listener, TabExecutor {
             }
             switch (a[0].toLowerCase()) {
                 case "give" -> plugin.money.add(t, n);
-                case "take" -> plugin.money.add(t, -Math.min(n, plugin.money.cash(t)));
+                case "take" -> plugin.money.take(t, Math.min(n, plugin.money.cash(t)));
                 default -> plugin.money.set(t, n);
             }
             plugin.tell(s, t.getName() + " now has " + Money.fmt(plugin.money.cash(t)) + ".");
@@ -611,7 +617,7 @@ final class Phone implements Listener, TabExecutor {
         if (a.length >= 1 && a[0].equalsIgnoreCase("top")) {
             List<Money.Account> all = new ArrayList<>(plugin.money.accounts.values());
             all.sort((x, y) -> Long.compare(y.cash, x.cash));
-            StringBuilder sb = new StringBuilder("Richest in the city: ");
+            StringBuilder sb = new StringBuilder("Top balances (excluding notes): ");
             for (int i = 0; i < Math.min(5, all.size()); i++)
                 sb.append(i + 1).append(". ").append(all.get(i).name).append(" ").append(Money.fmt(all.get(i).cash)).append(i < Math.min(5, all.size()) - 1 ? ", " : "");
             plugin.tell(s, sb.toString());
@@ -628,7 +634,7 @@ final class Phone implements Listener, TabExecutor {
             return;
         }
         Money.Account acc = plugin.money.of(p);
-        plugin.tell(p, "You have " + Money.fmt(acc.cash) + " (" + Money.fmt(acc.earned) + " earned from " + acc.jobs + " jobs). Earn more: /job");
+        plugin.tell(p, "You have " + Money.fmt(plugin.money.cash(p)) + " (" + Money.fmt(acc.earned) + " earned from " + acc.jobs + " jobs). Earn more: /job");
     }
 
     private void pay(CommandSender s, String[] a) {
@@ -649,6 +655,14 @@ final class Phone implements Listener, TabExecutor {
         }
         if (n <= 0) {
             plugin.deny(p, "Pay at least $1.");
+            return;
+        }
+        if (!plugin.money.of(p).bank || !plugin.money.of(t).bank) {
+            plugin.deny(p, "Both players need a bank account for /pay. Open one at the bank with your phone.");
+            return;
+        }
+        if (n > Long.MAX_VALUE - plugin.money.cash(t)) {
+            plugin.deny(p, "That transfer is too large.");
             return;
         }
         if (!plugin.money.take(p, n)) {
