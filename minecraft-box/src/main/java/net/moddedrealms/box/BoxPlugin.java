@@ -60,6 +60,7 @@ public final class BoxPlugin extends JavaPlugin {
     Clones clones;
     Guns guns;
     Launchers launchers;
+    Elytras elytras;
     Portals portals;
     SupplyDrops drops;
     Toughness toughness;
@@ -119,6 +120,7 @@ public final class BoxPlugin extends JavaPlugin {
         clones = new Clones(this);
         guns = new Guns(this);
         launchers = new Launchers(this);
+        elytras = new Elytras(this);
         drops = new SupplyDrops(this);
         toughness = new Toughness(this);
         cosmetics = new Cosmetics(this);
@@ -167,6 +169,8 @@ public final class BoxPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new Listeners(this), this);
         getServer().getPluginManager().registerEvents(new BoxPack(this), this);
         getServer().getPluginManager().registerEvents(storage, this);
+        getServer().getPluginManager().registerEvents(elytras, this);
+        elytras.ensureDatapack();
 
         File state = new File(getDataFolder(), "world.yml");
         YamlConfiguration st = YamlConfiguration.loadConfiguration(state);
@@ -225,6 +229,7 @@ public final class BoxPlugin extends JavaPlugin {
             ballistics.tick();
             guns.tick();
             launchers.tick();
+            elytras.tick();
             drops.tick();
             medical.tick();
             machines.tick();
@@ -275,6 +280,7 @@ public final class BoxPlugin extends JavaPlugin {
         }
         if (webStats != null) webStats.stop();
         if (storage != null) storage.shutdown();
+        if (elytras != null) elytras.shutdown();
         if (pets != null) pets.shutdown();
         if (bots != null) bots.clear();
         if (boxBosses != null) boxBosses.shutdown();
@@ -792,6 +798,7 @@ public final class BoxPlugin extends JavaPlugin {
             case "boxes" -> realms.command(pl, args);
             case "settings" -> menus.settings(pl);
             case "storage" -> storage.command(pl, args);
+            case "elytra" -> elytras.command(pl, args);
             case "tokens" -> pl.sendMessage(Component.text("You have " + Enchants.tokens(p.tokens) + " tokens. Spend them in /enchants and the Token Shop.", NamedTextColor.AQUA));
             case "plot" -> toPlot(pl);
             case "spawn" -> toSpawn(pl);

@@ -34,9 +34,9 @@ guns:
 resource-pack:
   # The Box pack (machine and vehicle models), offered while players join. Optional: without it (and on Bedrock)
   # players see the fallback models. It must be on a host Minehut allows (raw.githubusercontent.com...).
-  url: "https://raw.githubusercontent.com/Leebeargangman/Moddedrealms/d92788b5bef84e6458a25cd423472e0ec28c7da7/minecraft-box/resourcepack/hosted/box-5ef34826ce.zip"
-  sha1: "5ef34826ce66725d524129763a8a52e41179af70"
-  prompt: "<gold>The Box pack shows machines and vehicles as real models. (Optional!)"
+  url: "https://raw.githubusercontent.com/Leebeargangman/Moddedrealms/54ed480f21ebf20fc7f128589073ef98c0c61701/minecraft-box/resourcepack/hosted/box-6c10b8761f.zip"
+  sha1: "6c10b8761fbcef3a24f6e9dfa18008b7a2c68baa"
+  prompt: "<gold>The Box pack shows machines and vehicles as real models and colours your elytra. (Optional!)"
 wither-storm:
   every-minutes: 40       # how often the Wither Storm rises over spawn (the first time after 5/8 of this)
   base-health: 900
