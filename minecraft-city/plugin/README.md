@@ -6,7 +6,7 @@ It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); se
 to players.
 
 ```bash
-JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.7.2.jar
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.15.0.jar
 ```
 
 ## Designs (admins)
@@ -130,6 +130,33 @@ City money is the city's own (`money.json`), earned slowly from jobs and never m
 start with `money.start` ($100). Everyone in the city carries a **phone** (an echo shard in the last hotbar slot;
 `/phone` gives it back): right-click it for Jobs, Bank, GPS (points the bar at the top at the plaza or a district),
 My car (brings your car, or your work car, to the nearest kerb), Licences, the Car dealer and Call a taxi.
+
+### Bank accounts and cash (1.15)
+
+Staff mark the bank with `/city service bank here`. Open **Phone → Bank** within 15 blocks of that marker
+to open a free account. Click again there to deposit all carried notes. Unspent starting money and staff credits
+carry over. Once you have an account, jobs pay into it and purchases use it anywhere. Both players need accounts
+for `/pay`. Until staff mark the bank, opening and depositing are unavailable.
+
+Before opening an account, jobs pay in physical notes. Keep a slot free or pick up your wages at your feet.
+Bills, fares and purchases use starting money and staff credits first, then notes with exact change. You can
+lose notes on death. `/money` shows spendable funds. Offline balances and `/money top` exclude carried notes.
+
+On the first upgrade, existing players with a positive balance, past earnings or licences (including training
+progress) keep account access. New players can earn wages and get licences without opening an account.
+
+### Fingerprints (1.15)
+
+Right-clicking a building door, touching a car door or leaving a car leaves a print. Buy **Gloves** on the phone
+within 12 blocks of the marked gun dealer (`/city service guns here`). They cost $50 by default
+(`fingerprints.gloves-price`). Hold them in the off hand to prevent new prints. Ordinary leather does not work.
+
+On-duty officers can take prints with `/police prints <player>` within four blocks. An arrest automatically
+reports the match count and up to three most recent locations or car IDs to the player and officers on duty.
+A match alone adds no charge. Prints survive restarts in `fingerprints.json` and expire after two real hours.
+Removing, towing or impounding a car clears its prints.
+
+### Jobs
 
 **Jobs** lend you a work car for the shift, parked at the nearest kerb and gone when the shift ends (quit, log out,
 leave the city or a restart). The bar at the top becomes the GPS for each stop, with a column of sparks over it once

@@ -94,6 +94,7 @@ final class Cars implements Listener {
 
     void remove(Car c) {
         c.despawn();
+        plugin.prints.clear(c);
         cars.remove(c.id);
         if (!c.npc) dirty = true;
     }
@@ -133,6 +134,7 @@ final class Cars implements Listener {
     void moveTo(Car c, Location l) {
         boolean was = c.spawned();
         c.despawn();
+        if (c.impoundFine != 0) plugin.prints.clear(c);
         c.world = l.getWorld().getName();
         c.x = l.getX();
         c.z = l.getZ();
@@ -258,6 +260,7 @@ final class Cars implements Listener {
             plugin.deny(p, "You're under arrest.");
             return;
         }
+        plugin.prints.car(p, c);
         // a police officer leading someone cuffed: the first click puts them in the back
         if (plugin.police.load(p, c, true)) return;
         boolean hired = c.npc && plugin.rides.hiredBy(p, c);
@@ -347,6 +350,7 @@ final class Cars implements Listener {
         Integer idx = seat.getPersistentDataContainer().get(plugin.kDoor, PersistentDataType.INTEGER);
         if (c == null || idx == null || !c.spawned()) return;
         Entity who = e.getEntity();
+        if (who instanceof Player p) plugin.prints.car(p, c);
         int door = doorOf(idx);
         Catalog.Door d = plugin.catalog.doors.get(door);
         c.swing(plugin, door, true);
@@ -387,6 +391,7 @@ final class Cars implements Listener {
         Car c = carOf(box);
         Player p = e.getPlayer();
         if (c == null) return;
+        plugin.prints.car(p, c);
         if (!p.getUniqueId().toString().equals(c.owner)) {
             if (!c.npc) p.sendActionBar(Component.text("Not your car", NamedTextColor.RED));
             return;
