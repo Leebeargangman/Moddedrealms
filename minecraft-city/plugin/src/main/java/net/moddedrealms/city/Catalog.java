@@ -85,13 +85,85 @@ final class Catalog {
 
     final Map<String, Model> models = new LinkedHashMap<>();
     final Map<String, List<String>> groups = new LinkedHashMap<>();
-    // car layout
-    double carScale, wheelRadius, carLength, carWidth, carHeight, steeringTilt;
-    final List<double[]> wheels = new ArrayList<>(), seats = new ArrayList<>();
-    final List<Door> doors = new ArrayList<>();
-    double[] steering, exhaust;
-    double kitShift = 2; // a police car's extras (push bar, light bar) sit this many car units forward of the body
-    final List<String> colours = new ArrayList<>();
+
+    /**
+     * A vehicle's layout (furniture.json "car" for the original saloon, "vehicles" for the 1.16 fleet): where the doors,
+     * seats, wheels and steering wheel sit, in its own model units (1/16 block at scale 1, (8, 0, 8) = bottom centre).
+     */
+    static final class Layout {
+        final String id, name, kind, body, engine, wheelModel, steeringModel;
+        final double scale, wheelRadius, length, width, height, steeringTilt;
+        final List<double[]> wheels = new ArrayList<>(), seats = new ArrayList<>();
+        final List<Door> doors = new ArrayList<>();
+        final double[] steering, exhaust; // steering null: handlebars (no steering wheel)
+        final double kitShift; // a police car's extras (push bar, light bar) sit this many units forward of the body
+        final List<String> colours = new ArrayList<>();
+        final double wheelbase, frontZ; // wheels with z above frontZ steer
+
+        Layout(String id, JsonObject o, String body, String engine) {
+            this.id = id;
+            name = o.has("name") ? o.get("name").getAsString() : "Saloon";
+            kind = o.has("kind") ? o.get("kind").getAsString() : "car";
+            this.body = o.has("body") && body == null ? o.get("body").getAsString() : body;
+            this.engine = o.has("engine") && engine == null ? o.get("engine").getAsString() : engine;
+            scale = o.get("scale").getAsDouble();
+            wheelRadius = o.get("wheel_radius").getAsDouble();
+            length = o.get("length").getAsDouble();
+            width = o.get("width").getAsDouble();
+            height = o.get("height").getAsDouble();
+            wheelModel = o.has("wheel_model") ? o.get("wheel_model").getAsString() : "car_wheel";
+            for (JsonElement e : o.getAsJsonArray("wheels")) wheels.add(nums(e.getAsJsonArray()));
+            for (JsonElement e : o.getAsJsonArray("seats")) seats.add(nums(e.getAsJsonArray()));
+            for (JsonElement e : o.getAsJsonArray("doors")) doors.add(new Door(e.getAsJsonObject()));
+            if (o.has("steering") && o.get("steering").isJsonObject()) {
+                JsonObject st = o.getAsJsonObject("steering");
+                steering = nums(st.getAsJsonArray("centre"));
+                steeringTilt = st.get("tilt").getAsDouble();
+                steeringModel = st.has("model") ? st.get("model").getAsString() : "car_steering";
+            } else {
+                steering = null;
+                steeringTilt = 0;
+                steeringModel = null;
+            }
+            exhaust = nums(o.getAsJsonArray("exhaust"));
+            kitShift = o.has("kit_shift") ? o.get("kit_shift").getAsDouble() : 2;
+            for (JsonElement e : o.getAsJsonArray("colours")) colours.add(e.getAsString());
+            double lo = 1e9, hi = -1e9;
+            for (double[] w : wheels) {
+                lo = Math.min(lo, w[2]);
+                hi = Math.max(hi, w[2]);
+            }
+            wheelbase = Math.max(0.5, (hi - lo) / 16 * scale);
+            frontZ = (lo + hi) / 2;
+        }
+
+        /** Model units to blocks (relative to the bottom centre, model (8, 0, 8)). */
+        double x(double units) {
+            return (units - 8) / 16 * scale;
+        }
+
+        double y(double units) {
+            return units / 16 * scale;
+        }
+
+        boolean electric() {
+            return "electric".equals(engine);
+        }
+
+        boolean twoWheeler() {
+            return "bike".equals(kind) || "scooter".equals(kind);
+        }
+
+        /** The body model for a colour (pattern veh_x_<colour>). */
+        String body(String colour) {
+            return body.replace("<colour>", colour);
+        }
+    }
+
+    /** The original saloon (furniture.json "car"): every car made before 1.16, police and job cars. */
+    Layout car;
+    final Map<String, Layout> vehicles = new LinkedHashMap<>();
+    final List<String> colours = new ArrayList<>(); // the saloon's
 
     Catalog(CityPlugin plugin) {
         try (var in = plugin.getResource("furniture.json")) {
@@ -104,35 +176,23 @@ final class Catalog {
                 groups.put(g.getAsJsonObject().get("title").getAsString(), names);
             }
             JsonObject car = root.getAsJsonObject("car");
-            carScale = car.get("scale").getAsDouble();
-            wheelRadius = car.get("wheel_radius").getAsDouble();
-            carLength = car.get("length").getAsDouble();
-            carWidth = car.get("width").getAsDouble();
-            carHeight = car.get("height").getAsDouble();
-            for (JsonElement e : car.getAsJsonArray("wheels")) wheels.add(nums(e.getAsJsonArray()));
-            for (JsonElement e : car.getAsJsonArray("seats")) seats.add(nums(e.getAsJsonArray()));
-            for (JsonElement e : car.getAsJsonArray("doors")) doors.add(new Door(e.getAsJsonObject()));
-            JsonObject st = car.getAsJsonObject("steering");
-            steering = nums(st.getAsJsonArray("centre"));
-            steeringTilt = st.get("tilt").getAsDouble();
-            exhaust = nums(car.getAsJsonArray("exhaust"));
-            if (car.has("kit_shift")) kitShift = car.get("kit_shift").getAsDouble();
-            for (JsonElement e : car.getAsJsonArray("colours")) colours.add(e.getAsString());
+            this.car = new Layout("saloon", car, "car_saloon_<colour>", null);
+            colours.addAll(this.car.colours);
             for (Map.Entry<String, JsonElement> e : car.getAsJsonObject("engines").entrySet())
                 engines.put(e.getKey(), new Engine(e.getKey(), e.getValue().getAsJsonObject()));
             defaultEngine = car.get("default_engine").getAsString();
+            if (root.has("vehicles")) for (var e : root.getAsJsonObject("vehicles").entrySet())
+                if (!e.getKey().equals("saloon")) // the saloon is the original "car" layout
+                    vehicles.put(e.getKey(), new Layout(e.getKey(), e.getValue().getAsJsonObject(), null, null));
         } catch (Exception e) {
             throw new IllegalStateException("furniture.json is missing or broken", e);
         }
     }
 
-    /** Car-model units to blocks (relative to the car's bottom centre, model (8, 0, 8)). */
-    double carX(double units) {
-        return (units - 8) / 16 * carScale;
-    }
-
-    double carY(double units) {
-        return units / 16 * carScale;
+    /** A vehicle's layout by id (null or unknown: the saloon). */
+    Layout layout(String id) {
+        Layout l = id == null ? null : vehicles.get(id);
+        return l != null ? l : car;
     }
 
     static double[] nums(JsonArray a) {

@@ -674,7 +674,7 @@ final class Crime implements Listener {
         if (target == null) return false;
         Car c = target;
         World w = c.bukkitWorld(plugin);
-        double[] door = c.at(plugin.catalog, 8 + (plugin.catalog.carWidth / 2 + 8), 0, plugin.catalog.seats.getFirst()[2]);
+        double[] door = c.at(plugin.catalog, 8 + (c.lay(plugin.catalog).width / 2 + 8), 0, c.lay(plugin.catalog).seats.getFirst()[2]);
         Mannequin t = plugin.police.person(w, new Location(w, door[0], Car.groundAt(w, door[0], door[2], c.y + 1), door[2]), CAR_THIEF);
         plugin.tell(owner, "Your car alarm! Someone is breaking into your " + c.colour + " car (" + (int) Math.hypot(c.x - owner.getX(), c.z - owner.getZ())
                 + " blocks away). Lock your car next time: punch a door.");

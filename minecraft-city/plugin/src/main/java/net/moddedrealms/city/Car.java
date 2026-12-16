@@ -47,6 +47,9 @@ final class Car {
     // saved
     String id, owner, colour, world;
     String engine; // engine type (Catalog.engines); null = the default
+    String model; // the vehicle (Catalog.vehicles: "hatch", "scooter", ...); null = the original saloon
+    double fuel = 100; // percent of a full tank (or battery)
+    boolean rental; // a hired e-scooter: taken away once the rider gets off
     double x, y, z;
     float yaw;
     boolean locked = true;
@@ -97,12 +100,12 @@ final class Car {
 
     /** A tyre shot out: a bang, a puff of rubber, and from now on the car drags and pulls to that side. */
     void burst(CityPlugin plugin, int wheel) {
-        if (flat == null) flat = new boolean[plugin.catalog.wheels.size()];
+        if (flat == null) flat = new boolean[lay(plugin.catalog).wheels.size()];
         if (wheel < 0 || wheel >= flat.length || flat[wheel]) return;
         flat[wheel] = true;
         sound(plugin, "car.tyre", 1f, 0.95f + (float) Math.random() * 0.1f);
         Catalog c = plugin.catalog;
-        double[] wc = c.wheels.get(wheel), p = at(c, wc[0], wc[1], wc[2]);
+        double[] wc = lay(c).wheels.get(wheel), p = at(c, wc[0], wc[1], wc[2]);
         if (spawned()) body.getWorld().spawnParticle(Particle.LARGE_SMOKE, p[0], p[1], p[2], 6, 0.2, 0.1, 0.2, 0.02);
     }
 
@@ -120,12 +123,30 @@ final class Car {
     }
 
     double mass() {
+        if (model != null) {
+            Catalog.Layout l = layout;
+            if (l != null) return Math.max(0.25, l.length * l.width * l.scale * l.scale / (48 * 19 * 1.5 * 1.5));
+        }
         return "van".equals(kind) ? 1.9 : "interceptor".equals(kind) ? 1.15 : 1.0;
     }
 
-    /** The body model: the saloon, or the police van. */
-    String bodyModel() {
-        return ("van".equals(kind) ? "car_van_" : "car_saloon_") + colour;
+    /** The body model: the vehicle in its colour, or the police van. */
+    String bodyModel(Catalog c) {
+        if ("van".equals(kind) && model == null) return "car_van_" + colour;
+        return lay(c).body(colour);
+    }
+
+    /** This vehicle's layout (set when it is first looked up; the saloon if the model is unknown). */
+    transient Catalog.Layout layout;
+
+    Catalog.Layout lay(Catalog c) {
+        if (layout == null) layout = c.layout(model);
+        return layout;
+    }
+
+    /** Has a fuel tank (or battery) that runs down: players' own cars and rentals, not NPC, job or police cars. */
+    boolean usesFuel(CityPlugin plugin) {
+        return !npc && !work && !rental && service == null && owner != null && plugin.fuel.enabled();
     }
 
     /**
@@ -195,7 +216,8 @@ final class Car {
 
     /** A point given in car-model units (1/16 block at scale 1, (8, 0, 8) = the car's bottom centre) in the world. */
     double[] at(Catalog c, double ux, double uy, double uz) {
-        double lx = c.carX(ux), ly = c.carY(uy), lz = c.carX(uz);
+        Catalog.Layout L = lay(c);
+        double lx = L.x(ux), ly = L.y(uy), lz = L.x(uz);
         double a = Math.toRadians(yaw), cos = Math.cos(a), sin = Math.sin(a);
         return new double[]{x + lx * cos - lz * sin, y + ly, z + lx * sin + lz * cos};
     }
@@ -212,11 +234,11 @@ final class Car {
     }
 
     double halfLength(Catalog c) {
-        return c.carLength / 2 / 16 * c.carScale;
+        return lay(c).length / 2 / 16 * lay(c).scale;
     }
 
     double halfWidth(Catalog c) {
-        return c.carWidth / 2 / 16 * c.carScale;
+        return lay(c).width / 2 / 16 * lay(c).scale;
     }
 
     /** Does this car's footprint (a turned rectangle) overlap another's? Separating-axis test in two dimensions. */
@@ -227,11 +249,11 @@ final class Car {
         axes[1] = new double[]{Math.cos(a1), Math.sin(a1)};
         axes[2] = new double[]{-Math.sin(a2), Math.cos(a2)};
         axes[3] = new double[]{Math.cos(a2), Math.sin(a2)};
-        double hl = halfLength(c) - 0.1, hw = halfWidth(c) - 0.05;
+        double hl = halfLength(c) - 0.1, hw = halfWidth(c) - 0.05, ohl = other.halfLength(c) - 0.1, ohw = other.halfWidth(c) - 0.05;
         double dx = other.x - ox, dz = other.z - oz;
         for (double[] ax : axes) {
             double r1 = hl * Math.abs(axes[0][0] * ax[0] + axes[0][1] * ax[1]) + hw * Math.abs(axes[1][0] * ax[0] + axes[1][1] * ax[1]);
-            double r2 = hl * Math.abs(axes[2][0] * ax[0] + axes[2][1] * ax[1]) + hw * Math.abs(axes[3][0] * ax[0] + axes[3][1] * ax[1]);
+            double r2 = ohl * Math.abs(axes[2][0] * ax[0] + axes[2][1] * ax[1]) + ohw * Math.abs(axes[3][0] * ax[0] + axes[3][1] * ax[1]);
             if (Math.abs(dx * ax[0] + dz * ax[1]) > r1 + r2) return false;
         }
         return true;
@@ -243,44 +265,38 @@ final class Car {
         if (spawned()) return;
         World w = bukkitWorld(plugin);
         Catalog c = plugin.catalog;
-        double s = c.carScale;
-        body = tag(plugin, Furniture.display(loc(w, x, y, z, yaw + 180), bodyModel(), s, false, 2), "body", -1);
-        if ("police".equals(service) && !"van".equals(kind)) {
-            double[] kp = at(c, 8, 0, 8 + c.kitShift);
+        Catalog.Layout L = lay(c);
+        double s = L.scale;
+        body = tag(plugin, Furniture.display(loc(w, x, y, z, yaw + 180), bodyModel(c), s, false, 2), "body", -1);
+        if ("police".equals(service) && !"van".equals(kind) && model == null) {
+            double[] kp = at(c, 8, 0, 8 + L.kitShift);
             kit = tag(plugin, Furniture.display(loc(w, kp[0], kp[1], kp[2], yaw + 180), "interceptor".equals(kind) ? "car_kit_interceptor" : "car_kit_police", s, false, 2), "kit", -1);
         }
-        int n = c.doors.size();
+        int n = L.doors.size();
         doors = new ItemDisplay[n];
-        hitboxes = new Interaction[n];
-        if (doorAngle == null || doorAngle.length != n) {
-            doorAngle = new double[n];
-            doorCloseAt = new int[n];
+        hitboxes = new Interaction[Math.max(1, n)]; // a two-wheeler: one box by the seat to climb on
+        if (doorAngle == null || doorAngle.length != Math.max(1, n)) { // at least one, so a doorless bike's door 0 is harmless
+            doorAngle = new double[Math.max(1, n)];
+            doorCloseAt = new int[Math.max(1, n)];
         }
         for (int i = 0; i < n; i++) {
-            Catalog.Door d = c.doors.get(i);
+            Catalog.Door d = L.doors.get(i);
             double[] h = at(c, d.hingeX, 0, d.hingeZ);
             doors[i] = tag(plugin, Furniture.display(loc(w, h[0], h[1], h[2], yaw + 180), d.model + "_" + colour, s, false, 2), "door", i);
             doorTransform(c, i, 0);
-            final int door = i;
-            double[] m = doorBox(c, i);
-            hitboxes[i] = w.spawn(loc(w, m[0], m[1], m[2], 0), Interaction.class, it -> {
-                it.setInteractionWidth(0.9f);
-                it.setInteractionHeight(1.5f);
-                it.setResponsive(true);
-                it.setPersistent(false);
-                it.getPersistentDataContainer().set(plugin.kKind, PersistentDataType.STRING, "cardoor");
-                it.getPersistentDataContainer().set(plugin.kCar, PersistentDataType.STRING, id);
-                it.getPersistentDataContainer().set(plugin.kDoor, PersistentDataType.INTEGER, door);
-            });
+            hitboxes[i] = doorHitbox(plugin, w, doorBox(c, i), i, 0.9f, 1.5f);
         }
-        wheels = new ItemDisplay[c.wheels.size()];
+        if (n == 0) hitboxes[0] = doorHitbox(plugin, w, doorBox(c, -1), 0, (float) Math.max(0.9, halfWidth(c) * 2 + 0.2), 1.4f);
+        wheels = new ItemDisplay[L.wheels.size()];
         for (int i = 0; i < wheels.length; i++) {
-            double[] wc = c.wheels.get(i), p = at(c, wc[0], wc[1], wc[2]);
-            wheels[i] = tag(plugin, Furniture.display(loc(w, p[0], p[1], p[2], yaw + 180), "car_wheel", s, true, 2), "wheel", i);
+            double[] wc = L.wheels.get(i), p = at(c, wc[0], wc[1], wc[2]);
+            wheels[i] = tag(plugin, Furniture.display(loc(w, p[0], p[1], p[2], yaw + 180), L.wheelModel, s, true, 2), "wheel", i);
         }
-        double[] sc = c.steering, p = at(c, sc[0], sc[1], sc[2]);
-        steeringWheel = tag(plugin, Furniture.display(loc(w, p[0], p[1], p[2], yaw + 180), "car_steering", s, true, 2), "steering", -1);
-        seats = new ItemDisplay[c.seats.size()];
+        if (L.steering != null) {
+            double[] sc = L.steering, p = at(c, sc[0], sc[1], sc[2]);
+            steeringWheel = tag(plugin, Furniture.display(loc(w, p[0], p[1], p[2], yaw + 180), L.steeringModel, s, true, 2), "steering", -1);
+        }
+        seats = new ItemDisplay[L.seats.size()];
         partTransforms(c, plugin.ticks());
         if (service != null) {
             double[] r = at(c, 8, beaconY(), 5);
@@ -309,6 +325,19 @@ final class Car {
         }
     }
 
+    /** A click box to get in by: beside a door, or (a two-wheeler, door -1 in doorBox) over the seat. */
+    private Interaction doorHitbox(CityPlugin plugin, World w, double[] m, int door, float width, float height) {
+        return w.spawn(loc(w, m[0], m[1], m[2], 0), Interaction.class, it -> {
+            it.setInteractionWidth(width);
+            it.setInteractionHeight(height);
+            it.setResponsive(true);
+            it.setPersistent(false);
+            it.getPersistentDataContainer().set(plugin.kKind, PersistentDataType.STRING, "cardoor");
+            it.getPersistentDataContainer().set(plugin.kCar, PersistentDataType.STRING, id);
+            it.getPersistentDataContainer().set(plugin.kDoor, PersistentDataType.INTEGER, door);
+        });
+    }
+
     private <T extends Entity> T tag(CityPlugin plugin, T e, String part, int index) {
         e.getPersistentDataContainer().set(plugin.kKind, PersistentDataType.STRING, "car");
         e.getPersistentDataContainer().set(plugin.kCar, PersistentDataType.STRING, id);
@@ -319,9 +348,14 @@ final class Car {
         return new Location(w, x, y, z, yaw, 0);
     }
 
-    /** Where a door's click box stands: beside the middle of the door, just outside the car. */
+    /** Where a door's click box stands: beside the middle of the door, just outside the car (no doors: the seat). */
     double[] doorBox(Catalog c, int i) {
-        Catalog.Door d = c.doors.get(i);
+        Catalog.Layout L = lay(c);
+        if (i < 0 || L.doors.isEmpty()) {
+            double[] st = L.seats.getFirst();
+            return at(c, 8, 0, st[2]);
+        }
+        Catalog.Door d = L.doors.get(i);
         double ux = d.hingeX + d.side * 3.0, uz = d.hingeZ - d.length / 2;
         return at(c, ux, 0, uz);
     }
@@ -330,7 +364,7 @@ final class Car {
     ItemDisplay seat(CityPlugin plugin, int i) {
         if (seats[i] != null && seats[i].isValid()) return seats[i];
         Catalog c = plugin.catalog;
-        double[] st = c.seats.get(i), p = at(c, st[0], st[1], st[2]);
+        double[] st = lay(c).seats.get(i), p = at(c, st[0], st[1], st[2]);
         World w = bukkitWorld(plugin);
         seats[i] = w.spawn(loc(w, p[0], p[1], p[2], yaw), ItemDisplay.class, d -> {
             d.setPersistent(false);
@@ -377,8 +411,8 @@ final class Car {
     }
 
     private void doorTransform(Catalog c, int i, int interpolate) {
-        Catalog.Door d = c.doors.get(i);
-        float s = (float) c.carScale;
+        Catalog.Door d = lay(c).doors.get(i);
+        float s = (float) lay(c).scale;
         Quaternionf q = new Quaternionf().rotateY((float) Math.toRadians(-d.side * doorAngle[i]));
         doors[i].setInterpolationDelay(0);
         doors[i].setInterpolationDuration(interpolate);
@@ -387,7 +421,7 @@ final class Car {
 
     /** Opens (or closes) a door with a swing over a few ticks. */
     void swing(CityPlugin plugin, int i, boolean open) {
-        if (!spawned()) return;
+        if (!spawned() || i < 0 || i >= doors.length) return;
         double want = open ? DOOR_OPEN : 0;
         if (doorAngle[i] == want) return;
         doorAngle[i] = want;
@@ -401,22 +435,25 @@ final class Car {
 
     /** Wheels (spin and steer) and the steering wheel. */
     private void partTransforms(Catalog c, int tick) {
-        float s = (float) c.carScale;
+        Catalog.Layout L = lay(c);
+        float s = (float) L.scale;
         double lock = maxSteer(c) * steer;
         for (int i = 0; i < wheels.length; i++) {
             Quaternionf q = new Quaternionf();
-            if (i >= 2) q.rotateY((float) Math.toRadians(-lock));
+            if (L.wheels.get(i)[2] > L.frontZ) q.rotateY((float) Math.toRadians(-lock));
             q.rotateX((float) -wheelSpin);
             wheels[i].setInterpolationDelay(0);
             wheels[i].setInterpolationDuration(1);
             Vector3f sink = new Vector3f(0, flat != null && i < flat.length && flat[i] ? -0.12f : 0, 0);
             wheels[i].setTransformation(new Transformation(sink, q, new Vector3f(s), new Quaternionf()));
         }
-        Quaternionf q = new Quaternionf().rotateX((float) Math.toRadians(-c.steeringTilt)) // top leans towards the windscreen
-               .rotateZ((float) (-steer * 2.2));
-        steeringWheel.setInterpolationDelay(0);
-        steeringWheel.setInterpolationDuration(2);
-        steeringWheel.setTransformation(new Transformation(new Vector3f(), q, new Vector3f(s), new Quaternionf()));
+        if (steeringWheel != null) {
+            Quaternionf q = new Quaternionf().rotateX((float) Math.toRadians(-L.steeringTilt)) // top leans towards the windscreen
+                   .rotateZ((float) (-steer * 2.2));
+            steeringWheel.setInterpolationDelay(0);
+            steeringWheel.setInterpolationDuration(2);
+            steeringWheel.setTransformation(new Transformation(new Vector3f(), q, new Vector3f(s), new Quaternionf()));
+        }
         lastTransformTick = tick;
     }
 
@@ -427,32 +464,37 @@ final class Car {
     /** Moves every entity to where the car is now. */
     void place(CityPlugin plugin) {
         Catalog c = plugin.catalog;
+        Catalog.Layout L = lay(c);
         World w = bukkitWorld(plugin);
         body.teleport(loc(w, x, y, z, yaw + 180));
         if (kit != null) {
-            double[] kp = at(c, 8, 0, 8 + c.kitShift);
+            double[] kp = at(c, 8, 0, 8 + L.kitShift);
             kit.teleport(loc(w, kp[0], kp[1], kp[2], yaw + 180));
         }
         for (int i = 0; i < doors.length; i++) {
-            Catalog.Door d = c.doors.get(i);
+            Catalog.Door d = L.doors.get(i);
             double[] h = at(c, d.hingeX, 0, d.hingeZ);
             doors[i].teleport(loc(w, h[0], h[1], h[2], yaw + 180));
-            double[] m = doorBox(c, i);
+        }
+        for (int i = 0; i < hitboxes.length; i++) {
+            double[] m = doorBox(c, doors.length == 0 ? -1 : i);
             hitboxes[i].teleport(loc(w, m[0], m[1], m[2], 0));
         }
         for (int i = 0; i < wheels.length; i++) {
-            double[] wc = c.wheels.get(i), p = at(c, wc[0], wc[1], wc[2]);
+            double[] wc = L.wheels.get(i), p = at(c, wc[0], wc[1], wc[2]);
             wheels[i].teleport(loc(w, p[0], p[1], p[2], yaw + 180));
         }
-        double[] sc = c.steering, p = at(c, sc[0], sc[1], sc[2]);
-        steeringWheel.teleport(loc(w, p[0], p[1], p[2], yaw + 180));
+        if (steeringWheel != null) {
+            double[] sc = L.steering, p = at(c, sc[0], sc[1], sc[2]);
+            steeringWheel.teleport(loc(w, p[0], p[1], p[2], yaw + 180));
+        }
         if (beacon != null) {
             double[] r = at(c, 8, beaconY(), 5);
             beacon.teleport(loc(w, r[0], r[1], r[2], 0));
             if (badge != null) badge.teleport(loc(w, r[0], r[1] + 0.5, r[2], 0));
         }
         for (int i = 0; i < seats.length; i++) if (seats[i] != null && seats[i].isValid()) {
-            double[] st = c.seats.get(i), q = at(c, st[0], st[1], st[2]);
+            double[] st = L.seats.get(i), q = at(c, st[0], st[1], st[2]);
             seats[i].teleport(loc(w, q[0], q[1], q[2], yaw), TeleportFlag.EntityState.RETAIN_PASSENGERS);
         }
     }
@@ -462,13 +504,17 @@ final class Car {
     /** One tick of driving. Returns false if nothing moved (a parked car with nobody in it). */
     boolean tick(CityPlugin plugin, int now) {
         Catalog c = plugin.catalog;
+        Catalog.Layout L = lay(c);
         Catalog.Engine eng = c.engine(engine);
         final double IDLE = eng.idle, RED_LINE = eng.redline;
         Controls in = controls;
         boolean hasDriver = rider(0) != null;
-        double gearing = eng.top * ("interceptor".equals(kind) ? 1.38 : "van".equals(kind) ? 0.95 : 1);
+        // each vehicle type can be set faster or slower (config vehicles.<id>.speed and .pull)
+        double kindTop = plugin.getConfig().getDouble("vehicles." + L.id + ".speed", Cars.SPEED.getOrDefault(L.id, 1.0));
+        double kindPull = plugin.getConfig().getDouble("vehicles." + L.id + ".pull", Cars.PULL.getOrDefault(L.id, 1.0));
+        double gearing = eng.top * kindTop * ("interceptor".equals(kind) ? 1.38 : "van".equals(kind) ? 0.95 : 1);
         double top = plugin.getConfig().getDouble("cars.top-speed", 1.05) * gearing;
-        double enginePull = eng.pull * ("interceptor".equals(kind) ? 1.8 : "van".equals(kind) ? 0.85 : 1);
+        double enginePull = eng.pull * kindPull * ("interceptor".equals(kind) ? 1.8 : "van".equals(kind) ? 0.85 : 1);
         int flats = flats();
         if (flats > 0) top *= Math.max(0.3, 1 - 0.22 * flats);
         // engine: starting, running, stopping
@@ -484,6 +530,12 @@ final class Car {
         }
         if (hasDriver) stopTicks = 0;
         if (stallTicks > 0 && --stallTicks == 0 && hasDriver) startEngine(plugin);
+        if (engineOn && usesFuel(plugin) && fuel <= 0) { // out of fuel: it splutters and dies
+            engineOn = false;
+            sound(plugin, "car.stop", 0.9f, 0.8f);
+            if (rider(0) instanceof org.bukkit.entity.Player p)
+                plugin.deny(p, (L.electric() ? "The battery is flat." : "Out of fuel.") + " Call roadside rescue: phone, Fuel (or /car refuel).");
+        }
         if (!engineOn) {
             in.throttle = 0;
             in.reverse = false;
@@ -531,14 +583,14 @@ final class Car {
 
         // steering (a flat tyre pulls the car to its side; the front ones more)
         double want = in.steer;
-        if (flats > 0 && v > 0.05) {
+        if (flats > 0 && v > 0.05 && flat.length == 4) {
             double pull = (flat[2] ? 0.3 : 0) - (flat[3] ? 0.3 : 0) + (flat[0] ? 0.12 : 0) - (flat[1] ? 0.12 : 0);
             want = Math.max(-1, Math.min(1, want + pull * Math.min(1, v / 0.3)));
         }
         double rate = want == 0 ? 0.15 : 0.1;
         steer += Math.max(-rate, Math.min(rate, want - steer));
         if (Math.abs(steer) < 0.01 && want == 0) steer = 0;
-        double wheelbase = (c.wheels.get(2)[2] - c.wheels.get(0)[2]) / 16 * c.carScale;
+        double wheelbase = L.wheelbase;
         double yawRate = Math.toDegrees(speed / wheelbase * Math.tan(Math.toRadians(maxSteer(c) * steer)));
         if (in.handbrake && v > 0.25) yawRate *= 1.6;
         // a handbrake turn: the back wheels lock and the tail steps out, so the car swings round as it slides on
@@ -651,7 +703,14 @@ final class Car {
         if (v > 0.12) hitPeople(plugin, c, w, f);
 
         // sound
-        if (engineOn && now >= nextEngineSound) engineSound(plugin, in.throttle > 0.1, now);
+        if (engineOn && now >= nextEngineSound && !L.electric()) engineSound(plugin, in.throttle > 0.1, now);
+        if (engineOn && L.electric() && in.throttle > 0.1 && now >= nextEngineSound) { // a quiet electric whine
+            sound(plugin, "car.engine.i3.off0", npc ? 0.08f : 0.18f, (float) Math.min(2, 1.4 + v));
+            nextEngineSound = now + 8;
+        }
+        if (engineOn && usesFuel(plugin) && v > 0.01) // a full tank lasts about fuel.range blocks
+            fuel = Math.max(0, fuel - v * 100 / plugin.getConfig().getDouble("fuel.range." + (L.electric() ? "electric" : L.twoWheeler() ? "bike" : "car"), L.electric() ? 9000 : 12000)
+                    * (in.throttle > 0.5 ? 1.3 : 1));
         if (in.horn && !hornWasDown && hornCooldown <= 0) {
             sound(plugin, "car.horn", 1f, 1f);
             hornCooldown = 8;
@@ -665,19 +724,19 @@ final class Car {
         }
         if (flats > 0 && v > 0.15 && now % 2 == 0)
             for (int i = 0; i < flat.length; i++) if (flat[i]) {
-                double[] wc = c.wheels.get(i), p = at(c, wc[0], 0.3, wc[2]);
+                double[] wc = L.wheels.get(i), p = at(c, wc[0], 0.3, wc[2]);
                 w.spawnParticle(Particle.ELECTRIC_SPARK, p[0], p[1], p[2], 2, 0.15, 0.02, 0.15, 0.05);
             }
         if (in.handbrake && v > 0.25 && now % 2 == 0) {
             double[] r = at(c, 8, 0.5, -10);
             w.spawnParticle(Particle.CLOUD, r[0], r[1], r[2], 2, 0.5, 0.05, 0.5, 0.01);
         }
-        if (engineOn && in.throttle > 0.6 && now % 6 == 0) {
-            double[] e = at(c, c.exhaust[0], c.exhaust[1], c.exhaust[2]);
+        if (engineOn && in.throttle > 0.6 && now % 6 == 0 && !L.electric()) {
+            double[] e = at(c, L.exhaust[0], L.exhaust[1], L.exhaust[2]);
             w.spawnParticle(Particle.SMOKE, e[0], e[1], e[2], 1, 0.02, 0.02, 0.02, 0.005);
         }
 
-        wheelSpin += Math.max(-0.9, Math.min(0.9, speed / (c.wheelRadius / 16 * c.carScale)));
+        wheelSpin += Math.max(-0.9, Math.min(0.9, speed / (L.wheelRadius / 16 * L.scale)));
         wheelSpin %= Math.PI * 2;
         stillTicks = v < 0.005 ? stillTicks + 1 : 0;
         return true;
@@ -687,8 +746,9 @@ final class Car {
     private double groundUnder(Catalog c, World w, double cx, double cz, float cyaw) {
         double best = -1e9;
         double a = Math.toRadians(cyaw), cos = Math.cos(a), sin = Math.sin(a);
-        for (double[] wh : c.wheels) {
-            double lx = c.carX(wh[0]) * 0.85, lz = c.carX(wh[2]);
+        Catalog.Layout L = lay(c);
+        for (double[] wh : L.wheels) {
+            double lx = L.x(wh[0]) * 0.85, lz = L.x(wh[2]);
             best = Math.max(best, groundAt(w, cx + lx * cos - lz * sin, cz + lx * sin + lz * cos, y));
         }
         return best;
@@ -779,8 +839,18 @@ final class Car {
 
     void startEngine(CityPlugin plugin) {
         if (engineOn || startTicks > 0) return;
+        if (usesFuel(plugin) && fuel <= 0) {
+            sound(plugin, "car.start", 0.5f, 0.7f);
+            return;
+        }
+        Catalog.Layout L = lay(plugin.catalog);
+        if (L.electric()) {
+            sound(plugin, "car.lock", 0.6f, 1.6f); // a beep, no engine
+            startTicks = 4;
+            return;
+        }
         sound(plugin, "car.start", 1f, 1f);
-        startTicks = 24;
+        startTicks = L.twoWheeler() ? 10 : 24;
     }
 
     /** After the move: entities follow, wheels and steering wheel update. */

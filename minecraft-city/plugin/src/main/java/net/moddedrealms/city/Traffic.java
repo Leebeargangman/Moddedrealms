@@ -306,12 +306,14 @@ final class Traffic {
             if (close != null) continue;
             double y = Car.groundAt(w, x, z, lane.y(t) + 1);
             if (Math.abs(y - lane.y(t)) > 2) continue;
-            List<String> colours = plugin.catalog.colours;
-            Car c = plugin.cars.add(null, colours.get(random.nextInt(colours.size())), new Location(w, x, y, z, (float) lane.yaw(), 0), true);
+            String model = randomModel();
+            List<String> colours = plugin.catalog.layout(model).colours;
+            Car c = plugin.cars.add(null, model, colours.get(random.nextInt(colours.size())), new Location(w, x, y, z, (float) lane.yaw(), 0), true);
             c.locked = true;
             c.spawn(plugin);
             c.engineOn = true;
-            c.engine = randomEngine();
+            String own = c.lay(plugin.catalog).engine;
+            c.engine = model == null ? randomEngine() : plugin.catalog.engines.containsKey(own) ? own : null;
             c.rpm = plugin.catalog.engine(c.engine).idle;
             c.speed = 0.2;
             Driver dr = new Driver();
@@ -322,6 +324,22 @@ final class Traffic {
             seatDriver(c);
             return c;
         }
+        return null;
+    }
+
+    /** What NPCs drive: mostly saloons and everyday cars, now and then something special (traffic.mix.<id> weights). */
+    private String randomModel() {
+        String[] ids = {"saloon", "hatch", "estate", "suv", "old", "pickup", "van", "electric", "coupe", "sports", "bike", "limo"};
+        double[] weight = {0.34, 0.14, 0.1, 0.1, 0.06, 0.06, 0.05, 0.05, 0.04, 0.03, 0.02, 0.01};
+        double total = 0;
+        double[] wt = new double[ids.length];
+        for (int i = 0; i < ids.length; i++) {
+            boolean known = i == 0 || plugin.catalog.vehicles.containsKey(ids[i]);
+            wt[i] = known ? plugin.getConfig().getDouble("traffic.mix." + ids[i], weight[i]) : 0;
+            total += wt[i];
+        }
+        double x = random.nextDouble() * total;
+        for (int i = 0; i < ids.length; i++) if ((x -= wt[i]) < 0) return i == 0 ? null : ids[i];
         return null;
     }
 
@@ -587,7 +605,7 @@ final class Traffic {
         }
         double v = Math.abs(c.speed);
         Catalog cat = plugin.catalog;
-        double wheelbase = (cat.wheels.get(2)[2] - cat.wheels.get(0)[2]) / 16 * cat.carScale;
+        double wheelbase = c.lay(cat).wheelbase;
         // steering: aim at a point a little way down the road (pure pursuit)
         double look = 3.5 + v * 8;
         if (d.next != null && d.lane.dx * d.next.dx + d.lane.dz * d.next.dz < 0.34

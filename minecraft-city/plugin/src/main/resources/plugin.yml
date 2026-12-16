@@ -40,6 +40,9 @@ commands:
     aliases: [cops]
   plead:
     description: In court, plead guilty or not guilty
+  scooter:
+    description: Hire an e-scooter at a scooter stand, /scooter end hands it back, /scooter find
+    aliases: [escooter, scooters]
 permissions:
   realmcity.admin:
     description: Edit designs, roads and traffic, give cars

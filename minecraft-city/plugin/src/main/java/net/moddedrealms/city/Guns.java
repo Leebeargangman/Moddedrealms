@@ -482,17 +482,18 @@ final class Guns implements Listener {
     private CarHit carHit(Bullet b, Vector start, Vector dir, double max) {
         Catalog cat = plugin.catalog;
         CarHit best = null;
-        double wr = cat.wheelRadius / 16 * cat.carScale * 1.15;
-        double top = cat.carY(cat.carHeight);
         for (Car c : plugin.cars.cars.values()) {
             if (!c.spawned() || !c.world.equals(b.world.getName())) continue;
+            Catalog.Layout lay = c.lay(cat);
+            double wr = lay.wheelRadius / 16 * lay.scale * 1.15;
+            double top = lay.y(lay.height);
             if (b.shooter.getVehicle() != null && c.equals(plugin.cars.carOf(b.shooter.getVehicle()))) continue; // your own car
             double cx = c.x - start.getX(), cz = c.z - start.getZ();
             double along = cx * dir.getX() + cz * dir.getZ();
             if (along < -4 || along > max + 4 || Math.abs(c.y - start.getY()) > max + 4) continue;
             // tyres: a sphere round each wheel
-            for (int i = 0; i < cat.wheels.size(); i++) {
-                double[] wc = cat.wheels.get(i), p = c.at(cat, wc[0], wc[1], wc[2]);
+            for (int i = 0; i < lay.wheels.size(); i++) {
+                double[] wc = lay.wheels.get(i), p = c.at(cat, wc[0], wc[1], wc[2]);
                 Vector o = new Vector(p[0], p[1], p[2]).subtract(start);
                 double t = o.dot(dir);
                 if (t < 0 || t > max) continue;

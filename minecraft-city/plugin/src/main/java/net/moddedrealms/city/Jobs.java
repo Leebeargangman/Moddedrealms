@@ -284,7 +284,9 @@ final class Jobs implements Listener {
             default -> "depot";
         });
         Location at = kerbNear(depot != null && depot.getWorld() == p.getWorld() ? depot : p.getLocation());
-        Car c = plugin.cars.add(p.getUniqueId().toString(), kind.colour, at, false);
+        // the delivery job gets the delivery van (1.16); the others keep the saloon (the taxi's riders sit in the back)
+        String model = kind == Kind.DELIVERY && plugin.catalog.vehicles.containsKey("van") ? "van" : null;
+        Car c = plugin.cars.add(p.getUniqueId().toString(), model, kind.colour, at, false);
         c.engine = plugin.catalog.engines.containsKey(kind.engine) ? kind.engine : null;
         c.work = true;
         if (kind == Kind.PARAMEDIC) c.service = "ambulance";
@@ -793,7 +795,7 @@ final class Jobs implements Listener {
     }
 
     private void board(Car c, int seat, Mannequin m) {
-        int door = plugin.cars.doorOf(seat);
+        int door = plugin.cars.doorOf(c, seat);
         c.swing(plugin, door, true);
         c.doorCloseAt[door] = plugin.ticks() + 16;
         m.setDescription(null);

@@ -39,6 +39,14 @@ import org.bukkit.persistence.PersistentDataType;
 final class Cars implements Listener {
 
     static final double FADE = 0.06; // engine pieces overlap by this much (sounds.py)
+    // each vehicle's top speed and pull next to the saloon's (config vehicles.<id>.speed / .pull overrides these)
+    static final Map<String, Double> SPEED = Map.ofEntries(Map.entry("scooter", 0.36), Map.entry("bike", 1.1),
+            Map.entry("police_bike", 1.15), Map.entry("bus", 0.7), Map.entry("tow", 0.85), Map.entry("van", 0.85),
+            Map.entry("limo", 0.95), Map.entry("old", 0.85), Map.entry("pickup", 0.95), Map.entry("sports", 1.18),
+            Map.entry("coupe", 1.08), Map.entry("hatch", 0.95), Map.entry("police_suv", 1.1), Map.entry("police_saloon", 1.1));
+    static final Map<String, Double> PULL = Map.ofEntries(Map.entry("scooter", 0.55), Map.entry("bike", 1.45),
+            Map.entry("police_bike", 1.5), Map.entry("bus", 0.55), Map.entry("tow", 0.75), Map.entry("van", 0.8),
+            Map.entry("limo", 0.85), Map.entry("old", 0.8), Map.entry("electric", 1.3), Map.entry("sports", 1.2));
 
     private final CityPlugin plugin;
     private final File file;
@@ -76,10 +84,17 @@ final class Cars implements Listener {
     }
 
     Car add(String owner, String colour, Location at, boolean npc) {
+        return add(owner, null, colour, at, npc);
+    }
+
+    /** A new vehicle (model: a Catalog.vehicles id, or null for the saloon) in one of its colours. */
+    Car add(String owner, String model, String colour, Location at, boolean npc) {
         Car c = new Car();
         c.id = Car.newId();
         c.owner = owner;
-        c.colour = plugin.catalog.colours.contains(colour) ? colour : plugin.catalog.colours.getFirst();
+        Catalog.Layout l = plugin.catalog.layout(model);
+        c.model = l == plugin.catalog.car ? null : l.id;
+        c.colour = l.colours.contains(colour) ? colour : l.colours.getFirst();
         c.world = at.getWorld().getName();
         c.x = at.getX();
         c.y = at.getY();
@@ -167,7 +182,7 @@ final class Cars implements Listener {
                 c.afterTick(plugin, now);
                 if (!c.npc) dirty = true;
             }
-            if (driver != null && now % 5 == 0 && !plugin.guns.holding(driver)) hud(c, driver);
+                if (driver != null && now % 5 == 0 && !plugin.guns.holding(driver)) hud(c, driver);
         }
         if (now % 1200 == 0) save();
     }
@@ -196,11 +211,19 @@ final class Cars implements Listener {
 
     private void hud(Car c, Player p) {
         int kmh = (int) Math.round(Math.abs(c.speed) * 72);
+        Catalog.Layout l = c.lay(plugin.catalog);
         String g = !c.engineOn ? (c.startTicks > 0 ? "starting" : "off") : c.gear == 0 ? "R" : String.valueOf(c.gear);
-        p.sendActionBar(Component.text(kmh + " km/h", NamedTextColor.WHITE)
-                .append(Component.text("   " + plugin.catalog.engine(c.engine).name, NamedTextColor.DARK_AQUA))
-                .append(Component.text("   gear " + g + "   " + Math.round(c.rpm / 100) * 100 + " rpm", NamedTextColor.GRAY))
-                .append(Component.text("   sneak to get out, Ctrl horn, space handbrake", NamedTextColor.DARK_GRAY)));
+        Component bar = Component.text(kmh + " km/h", NamedTextColor.WHITE);
+        if (l.electric()) bar = bar.append(Component.text("   electric", NamedTextColor.DARK_AQUA))
+                .append(Component.text(c.engineOn ? (c.gear == 0 ? "   R" : "   D") : "   off", NamedTextColor.GRAY));
+        else bar = bar.append(Component.text("   " + plugin.catalog.engine(c.engine).name, NamedTextColor.DARK_AQUA))
+                .append(Component.text("   gear " + g + "   " + Math.round(c.rpm / 100) * 100 + " rpm", NamedTextColor.GRAY));
+        if (c.usesFuel(plugin)) {
+            int f = (int) Math.ceil(c.fuel);
+            bar = bar.append(Component.text("   " + (l.electric() ? "battery " : "fuel ") + f + "%",
+                    f <= 10 ? NamedTextColor.RED : f <= 25 ? NamedTextColor.GOLD : NamedTextColor.GREEN));
+        }
+        p.sendActionBar(bar.append(Component.text("   sneak to get out, Ctrl horn, space handbrake", NamedTextColor.DARK_GRAY)));
     }
 
     /** Draws cars near players and tidies away the rest. */
@@ -286,8 +309,10 @@ final class Cars implements Listener {
             plugin.deny(p, "Wait for the car to stop");
             return;
         }
-        Catalog.Door d = plugin.catalog.doors.get(door);
-        int seat = d.seat;
+        Catalog.Layout lay = c.lay(plugin.catalog);
+        Catalog.Door d = lay.doors.isEmpty() ? null : lay.doors.get(Math.min(door, lay.doors.size() - 1));
+        int seat = d == null ? 0 : d.seat;
+        if (d == null && c.rider(0) != null) seat = 1; // a bike's pillion
         if (hired && seat <= 1) { // a hired taxi: the back seats
             seat = -1;
             for (int i : new int[]{2, 3, 1}) if (i < c.seats.length && c.rider(i) == null) { seat = i; break; }
@@ -296,9 +321,9 @@ final class Cars implements Listener {
                 return;
             }
         }
-        if (c.rider(seat) != null) { // that seat is taken: the other seat on this side, or any free one
+        if (seat >= c.seats.length || c.rider(seat) != null) { // that seat is taken: the other seat on this side, or any free one
             seat = -1;
-            for (int i = 0; i < c.seats.length; i++) if (c.rider(i) == null && (seat < 0 || plugin.catalog.doors.get(doorOf(i)).side == d.side)) seat = i;
+            for (int i = 0; i < c.seats.length; i++) if (c.rider(i) == null && (seat < 0 || d == null || sideOf(c, i) == d.side)) seat = i;
             if (seat < 0) {
                 plugin.deny(p, "The car is full");
                 return;
@@ -311,7 +336,11 @@ final class Cars implements Listener {
                 return;
             }
         }
-        final int s = seat, useDoor = doorOf(seat);
+        if (c.rental && seat == 0 && !mine) {
+            plugin.deny(p, "Someone else has hired this scooter");
+            return;
+        }
+        final int s = seat, useDoor = doorOf(c, seat);
         c.swing(plugin, useDoor, true);
         int now = plugin.ticks();
         c.doorCloseAt[useDoor] = now + 16;
@@ -322,14 +351,36 @@ final class Cars implements Listener {
             if (s == 0) {
                 c.startEngine(plugin);
                 plugin.tell(p, "W/S drive, A/D steer, space handbrake, Ctrl horn, sneak to get out.");
+                if (c.usesFuel(plugin) && c.fuel <= 0)
+                    plugin.deny(p, (c.lay(plugin.catalog).electric() ? "The battery is flat." : "The tank is empty.") + " Phone, Fuel (or /car refuel).");
             }
-        }, 6);
+        }, lay.doors.isEmpty() ? 2 : 6);
     }
 
-    /** The door that leads to a seat. */
-    int doorOf(int seat) {
-        for (int i = 0; i < plugin.catalog.doors.size(); i++) if (plugin.catalog.doors.get(i).seat == seat) return i;
-        return 0;
+    /** Which side of the vehicle a seat is on (1: the driver's side, model +x; -1: the other). */
+    int sideOf(Car c, int seat) {
+        return c.lay(plugin.catalog).seats.get(seat)[0] >= 8 ? 1 : -1;
+    }
+
+    /** The door that leads to a seat: its own, or (a bus, a limo's middle seats) the nearest door on its side. 0 if
+     *  the vehicle has no doors (Car keeps one harmless door slot for that). */
+    int doorOf(Car c, int seat) {
+        Catalog.Layout l = c.lay(plugin.catalog);
+        if (l.doors.isEmpty()) return 0;
+        for (int i = 0; i < l.doors.size(); i++) if (l.doors.get(i).seat == seat) return i;
+        if (seat < 0 || seat >= l.seats.size()) return 0;
+        double[] st = l.seats.get(seat);
+        int best = 0, side = sideOf(c, seat);
+        double bd = Double.MAX_VALUE;
+        for (int i = 0; i < l.doors.size(); i++) {
+            Catalog.Door d = l.doors.get(i);
+            double dist = Math.abs(d.hingeZ - d.length / 2 - st[2]) + (d.side == side ? 0 : 1000);
+            if (dist < bd) {
+                bd = dist;
+                best = i;
+            }
+        }
+        return best;
     }
 
     @EventHandler
@@ -351,8 +402,9 @@ final class Cars implements Listener {
         if (c == null || idx == null || !c.spawned()) return;
         Entity who = e.getEntity();
         if (who instanceof Player p) plugin.prints.car(p, c);
-        int door = doorOf(idx);
-        Catalog.Door d = plugin.catalog.doors.get(door);
+        int door = doorOf(c, idx);
+        Catalog.Layout lay = c.lay(plugin.catalog);
+        int side = lay.doors.isEmpty() ? 1 : lay.doors.get(door).side;
         c.swing(plugin, door, true);
         // police in a rush leave their door open
         c.doorCloseAt[door] = plugin.police.leaveDoorOpen(c, idx) ? 0 : plugin.ticks() + 14;
@@ -360,20 +412,22 @@ final class Cars implements Listener {
         // step out beside the door (or the other side if that is blocked)
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (!who.isValid() || !c.spawned()) return;
-            Location out = exitSpot(c, d.side, idx);
-            if (out == null) out = exitSpot(c, -d.side, idx);
+            Location out = exitSpot(c, side, idx);
+            if (out == null) out = exitSpot(c, -side, idx);
             if (out == null) out = c.body.getLocation().add(0, 2, 0);
             out.setYaw(who.getLocation().getYaw());
             out.setPitch(who.getLocation().getPitch());
             who.teleport(out);
             dirty = true;
+            if (c.rental && idx == 0 && who instanceof Player p) plugin.scooters.gotOff(p, c);
         });
     }
 
     private Location exitSpot(Car c, int side, int seat) {
         Catalog cat = plugin.catalog;
-        double[] st = cat.seats.get(seat);
-        double[] p = c.at(cat, 8 + side * (cat.carWidth / 2 + 8), 0, st[2]);
+        Catalog.Layout l = c.lay(cat);
+        double[] st = l.seats.get(seat);
+        double[] p = c.at(cat, 8 + side * (l.width / 2 + 8 / l.scale * 1.5), 0, st[2]);
         World w = c.bukkitWorld(plugin);
         double gy = Car.groundAt(w, p[0], p[2], c.y + 1);
         if (Math.abs(gy - c.y) > 1.2) return null;

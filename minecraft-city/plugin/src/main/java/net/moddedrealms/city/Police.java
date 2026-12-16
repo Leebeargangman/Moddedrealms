@@ -734,7 +734,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             plugin.deny(officer, "The back seats are full.");
             return clickedDoor;
         }
-        int door = plugin.cars.doorOf(seat);
+        int door = plugin.cars.doorOf(c, seat);
         c.swing(plugin, door, true);
         c.doorCloseAt[door] = plugin.ticks() + 16;
         if (prisoner != null) {
@@ -1183,14 +1183,14 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         c.pursuit = false;
         c.controls.clear();
         if (m.getVehicle() != null) m.leaveVehicle();
-        double[] p = c.at(plugin.catalog, 8 + (plugin.catalog.carWidth / 2 + 8), 0, plugin.catalog.seats.getFirst()[2]);
+        double[] p = c.at(plugin.catalog, 8 + (c.lay(plugin.catalog).width / 2 + 8), 0, c.lay(plugin.catalog).seats.getFirst()[2]);
         double gy = Car.groundAt(c.bukkitWorld(plugin), p[0], p[2], c.y + 1);
         u.ox = p[0];
         u.oy = gy;
         u.oz = p[2];
         m.teleport(new Location(c.bukkitWorld(plugin), p[0], gy, p[2], c.yaw - 90, 0));
         m.getPersistentDataContainer().set(plugin.kKind, PersistentDataType.STRING, OFFICER);
-        int door = plugin.cars.doorOf(0);
+        int door = plugin.cars.doorOf(c, 0);
         c.swing(plugin, door, true);
         c.doorCloseAt[door] = 0; // in a rush: the door stays open
         u.state = OUT;
@@ -1211,7 +1211,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         }
         World w = m.getWorld();
         if (u.state == BACK) {
-            double[] p = u.car.at(plugin.catalog, 8 + (plugin.catalog.carWidth / 2 + 8), 0, plugin.catalog.seats.getFirst()[2]);
+            double[] p = u.car.at(plugin.catalog, 8 + (u.car.lay(plugin.catalog).width / 2 + 8), 0, u.car.lay(plugin.catalog).seats.getFirst()[2]);
             double dist = Math.hypot(p[0] - u.ox, p[2] - u.oz);
             if (dist < 1.2 || now - u.stateAt > 20 * 20) {
                 getIn(u, now);
@@ -1232,11 +1232,11 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             tz = t.getZ();
         } else if (s != null && suspects.contains(s) && s.m != null && s.m.isValid()) {
             if (s.state == CUFFED && s.takenBy == u) { // walking them to the car
-                double[] p = u.car.at(plugin.catalog, 8 - (plugin.catalog.carWidth / 2 + 8), 0, plugin.catalog.seats.get(3)[2]);
+                double[] p = u.car.at(plugin.catalog, 8 - (u.car.lay(plugin.catalog).width / 2 + 8), 0, u.car.lay(plugin.catalog).seats.get(Math.min(3, u.car.lay(plugin.catalog).seats.size() - 1))[2]);
                 if (Math.hypot(p[0] - u.ox, p[2] - u.oz) < 1.5) {
                     int seat = backSeat(u.car);
                     if (seat >= 0) {
-                        int door = plugin.cars.doorOf(seat);
+                        int door = plugin.cars.doorOf(u.car, seat);
                         u.car.swing(plugin, door, true);
                         u.car.doorCloseAt[door] = now + 16;
                         s.m.teleport(u.car.seat(plugin, seat).getLocation());
@@ -1406,7 +1406,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     /** Behind the wheel with no car licence: if the police see it, that car goes to the impound when they're caught. */
     private void licenceCheck(Player p) {
         Car c = plugin.jobs.riding(p);
-        if (c == null || c.npc || plugin.licences.has(p, "B") || !c.seat(plugin, 0).getPassengers().contains(p) || exempt(p)) return;
+        if (c == null || c.npc || plugin.licences.has(p, "B") || "scooter".equals(c.lay(plugin.catalog).kind) || !c.seat(plugin, 0).getPassengers().contains(p) || exempt(p)) return;
         if (!policeNear(p.getLocation(), cfgD("licence-seen-distance", 24))) return;
         if (unlicensed.put(p.getUniqueId(), c) == null) offence(p, "driving without a licence", 1, false);
     }
@@ -1444,7 +1444,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         int seat = backSeat(u.car);
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
             if (!t.isOnline() || held.get(t.getUniqueId()) != h || !u.car.spawned()) return;
-            int door = plugin.cars.doorOf(Math.max(seat, 2));
+            int door = plugin.cars.doorOf(u.car, Math.max(seat, 2));
             u.car.swing(plugin, door, true);
             u.car.doorCloseAt[door] = plugin.ticks() + 16;
             if (seat >= 0) {
@@ -1477,7 +1477,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         clearSquad(u); // the team climbs in the back
         if (c.rider(0) == null) c.seat(plugin, 0).addPassenger(m);
         c.npcDriver = m;
-        int door = plugin.cars.doorOf(0);
+        int door = plugin.cars.doorOf(c, 0);
         c.doorCloseAt[door] = now + 4;
         d.parked = false;
         if (u.prisoner != null || u.prisonerSuspect != null) {
@@ -1531,10 +1531,10 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         if (w == null || !target.spawned()) return;
         Catalog cat = plugin.catalog;
         java.util.List<Integer> whole = new ArrayList<>();
-        for (int i = 0; i < cat.wheels.size(); i++) if (target.flat == null || !target.flat[i]) whole.add(i);
+        for (int i = 0; i < target.lay(cat).wheels.size(); i++) if (target.flat == null || !target.flat[i]) whole.add(i);
         if (whole.isEmpty()) return;
         int wheel = whole.get(random.nextInt(whole.size()));
-        double[] from = c.at(cat, 12, 13, 12), wc = cat.wheels.get(wheel), to = target.at(cat, wc[0], wc[1], wc[2]);
+        double[] from = c.at(cat, 12, 13, 12), wc = target.lay(cat).wheels.get(wheel), to = target.at(cat, wc[0], wc[1], wc[2]);
         if (!clearShot(w, from, to)) return;
         boolean swat = "swat".equals(u.kind);
         w.playSound(new Location(w, from[0], from[1], from[2]), swat ? "realmcity:gun.carbine" : "realmcity:gun.pistol", SoundCategory.PLAYERS, 1.8f, 1f);
@@ -1575,7 +1575,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             u.squad.add(m);
             u.squadAt.add(new double[]{at[0], gy, at[2], now + 10 + random.nextInt(20)});
         }
-        int door = plugin.cars.doorOf(1);
+        int door = plugin.cars.doorOf(c, 1);
         c.swing(plugin, door, true);
         c.doorCloseAt[door] = 0;
         Player t = targetPlayer(u);
@@ -1637,7 +1637,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         tracer(w, from, to);
         if (in != null) { // at the car: the tyres, now and then the driver
             if (random.nextDouble() < 0.35) {
-                int wheel = random.nextInt(plugin.catalog.wheels.size());
+                int wheel = random.nextInt(in.lay(plugin.catalog).wheels.size());
                 in.burst(plugin, wheel);
             }
             if (random.nextDouble() < 0.1) hurt(t, m, now);
@@ -1884,7 +1884,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         s.stolen = c;
         s.stolenAt = now;
         Mannequin m = (Mannequin) c.npcDriver;
-        double[] p = c.at(plugin.catalog, 8 + (plugin.catalog.carWidth / 2 + 8), 0, plugin.catalog.seats.getFirst()[2]);
+        double[] p = c.at(plugin.catalog, 8 + (c.lay(plugin.catalog).width / 2 + 8), 0, c.lay(plugin.catalog).seats.getFirst()[2]);
         World w = c.bukkitWorld(plugin);
         double gy = Car.groundAt(w, p[0], p[2], c.y + 1);
         if (m != null && m.isValid()) {
@@ -1893,7 +1893,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         } else m = person(w, new Location(w, p[0], gy, p[2]), SUSPECT);
         m.getPersistentDataContainer().set(plugin.kKind, PersistentDataType.STRING, SUSPECT);
         c.npcDriver = null;
-        int door = plugin.cars.doorOf(0);
+        int door = plugin.cars.doorOf(c, 0);
         c.swing(plugin, door, true);
         c.doorCloseAt[door] = 0;
         s.m = m;
@@ -2104,11 +2104,11 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             c.engine = "v8";
             c.spawn(plugin);
             plugin.traffic.park(c);
-            int door = plugin.cars.doorOf(0);
+            int door = plugin.cars.doorOf(c, 0);
             c.swing(plugin, door, true);
             c.doorCloseAt[door] = 0;
             r.cars.add(c);
-            double[] p = c.at(plugin.catalog, 8 + (plugin.catalog.carWidth / 2 + 10), 0, 4);
+            double[] p = c.at(plugin.catalog, 8 + (c.lay(plugin.catalog).width / 2 + 10), 0, 4);
             double gy = Car.groundAt(w, p[0], p[2], y + 1);
             Mannequin m = person(w, new Location(w, p[0], gy, p[2], (float) l.yaw() + 180, 0), OFFICER);
             uniform(m);
@@ -2148,7 +2148,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             double along = rx * r.sdx + rz * r.sdz, across = Math.abs(rx * -r.sdz + rz * r.sdx);
             Double was = r.crossing.put(c.id, along);
             if (was != null && Math.signum(was) != Math.signum(along) && across < 4.0) {
-                for (int i = 0; i < plugin.catalog.wheels.size(); i++) c.burst(plugin, i);
+                for (int i = 0; i < c.lay(plugin.catalog).wheels.size(); i++) c.burst(plugin, i);
                 plugin.getLogger().info("Spike strip: car " + c.id + " lost its tyres");
                 if (c.rider(0) instanceof Player pl) pl.sendActionBar(Component.text("Spike strip! Your tyres are shredded", NamedTextColor.RED));
             }
