@@ -1,0 +1,58 @@
+"""Check a built pack against the layouts shipped to Paper. Run with the path to the hosted ZIP."""
+import json
+import math
+import sys
+from zipfile import ZipFile
+from catalog import PLUGIN_RES, catalog
+from models import MODELS
+
+
+def check(path):
+    with open(PLUGIN_RES) as fp:
+        data = json.load(fp)
+    assert data == catalog(), "stale furniture.json"
+    fleet = data["vehicles"]
+    assert len(fleet) == 18
+    assert not any(n.startswith("veh_") for n in data["furniture"])
+    used = set()
+    with ZipFile(path) as pack:
+        assert pack.testzip() is None
+        for key, v in fleet.items():
+            s = v["scale"]/16
+            assert v["engine"] in data["car"]["engines"] or v["engine"] == "electric"
+            for dim, size in zip(("length", "width", "height"), v["size"]):
+                assert math.isclose(v[dim]*s, size, abs_tol=.00001), key
+            for x, y, z in v["seats"]:
+                assert abs(x-8)*2 < v["width"] and abs(z-8)*2 < v["length"] and 0 < y < v["height"], key
+            single = v["kind"] in ("scooter", "bike")
+            assert len(v["wheels"]) == (2 if single else 4)
+            assert v["wheels"][0][2] < v["wheels"][-1][2]
+            assert all(y == v["wheel_radius"] for x, y, z in v["wheels"])
+            assert bool(v["steering"]) == bool(v["doors"]) == (not single)
+            assert len(v["parts"]) == len(v["doors"])
+            for d in v["doors"]:
+                assert d["side"]*d["swing"] == 68
+                assert 0 <= d["seat"] < len(v["seats"])
+            for colour in v["colours"]:
+                names = [v["body"].replace("<colour>", colour), v["wheel_model"]]
+                names.extend(d["model"]+"_"+colour for d in v["doors"])
+                if v["steering"]:
+                    names.append(v["steering"]["model"])
+                for n in names:
+                    assert MODELS[n].scale == v["scale"], n
+                    if n in used:
+                        continue
+                    used.add(n)
+                    item = json.loads(pack.read(f"assets/realmcity/items/{n}.json"))
+                    assert item["model"]["model"] == f"realmcity:item/{n}"
+                    m = json.loads(pack.read(f"assets/realmcity/models/item/{n}.json"))
+                    for t in set(m["textures"].values()):
+                        assert "assets/realmcity/textures/"+t.split(":")[1]+".png" in pack.namelist(), t
+                    for e in m["elements"]:
+                        assert all(-16 <= a < b <= 32 for a, b in zip(e["from"], e["to"])), n
+    assert all(n in used for n in MODELS if n.startswith("veh_"))
+    print(len(fleet), "layouts,", sum(len(v["colours"]) for v in fleet.values()), "finishes,", len(used), "parts checked")
+
+
+if __name__ == "__main__":
+    check(sys.argv[1])

@@ -6,6 +6,7 @@ seats) and the car layout (where the doors, seats, wheels and steering wheel sit
 """
 import json, os, sys
 from models import MODELS, CAR
+from vehicles import VEHICLES
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_RES = os.path.join(HERE, "..", "plugin", "src", "main", "resources", "furniture.json")
@@ -42,7 +43,7 @@ def bounds(m):
 
 
 def catalog():
-    furniture = [n for n in MODELS if not n.startswith("car_")]
+    furniture = [n for n in MODELS if not n.startswith(("car_", "veh_"))]
     listed = {n for _, ns in GROUPS if ns for n in ns}
     groups = []
     for title, names in GROUPS:
@@ -60,7 +61,7 @@ def catalog():
         items[n] = e
     colours = sorted({n[len("car_saloon_"):] for n in MODELS if n.startswith("car_saloon_")})
     import sounds
-    return {"furniture": items, "groups": groups,
+    return {"furniture": items, "groups": groups, "vehicles": VEHICLES,
             "car": dict(CAR, colours=colours, engines=sounds.engine_catalog(), default_engine=sounds.DEFAULT_ENGINE)}
 
 
