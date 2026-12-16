@@ -5,6 +5,7 @@ import sys
 from zipfile import ZipFile
 from catalog import PLUGIN_RES, catalog
 from models import MODELS
+from textures import FIT
 
 
 def check(path):
@@ -38,18 +39,33 @@ def check(path):
                 names.extend(d["model"]+"_"+colour for d in v["doors"])
                 if v["steering"]:
                     names.append(v["steering"]["model"])
+                wreck = v["damaged"].replace("<colour>", colour)
+                assert wreck == names[0]+"_wrecked"
+                assert not any(b.emit for b in MODELS[wreck].boxes)
+                names.append(wreck)
+                for d in v["doors"]:
+                    loose = d["model"]+"_"+colour+"_loose"
+                    part = MODELS[loose]
+                    assert min(b.frm[1] for b in part.boxes) == 0, loose
+                    assert max(b.to[1] for b in part.boxes)*s < .25, loose
+                    assert "car_side_glass" not in part.textures()
+                    names.append(loose)
                 for n in names:
                     assert MODELS[n].scale == v["scale"], n
-                    if n in used:
-                        continue
                     used.add(n)
-                    item = json.loads(pack.read(f"assets/realmcity/items/{n}.json"))
-                    assert item["model"]["model"] == f"realmcity:item/{n}"
-                    m = json.loads(pack.read(f"assets/realmcity/models/item/{n}.json"))
-                    for t in set(m["textures"].values()):
-                        assert "assets/realmcity/textures/"+t.split(":")[1]+".png" in pack.namelist(), t
-                    for e in m["elements"]:
-                        assert all(-16 <= a < b <= 32 for a, b in zip(e["from"], e["to"])), n
+        used.update(("hacking_device", "car_van_white_wrecked", "car_van_black_wrecked"))
+        assert used.isdisjoint(data["furniture"])
+        files = set(pack.namelist())
+        for n in sorted(used):
+            item = json.loads(pack.read(f"assets/realmcity/items/{n}.json"))
+            assert item["model"]["model"] == f"realmcity:item/{n}"
+            m = json.loads(pack.read(f"assets/realmcity/models/item/{n}.json"))
+            expected = MODELS[n].json(FIT)
+            assert m["elements"] == expected["elements"] and m["textures"] == expected["textures"], n
+            for t in set(m["textures"].values()):
+                assert "assets/realmcity/textures/"+t.split(":")[1]+".png" in files, t
+            for e in m["elements"]:
+                assert all(-16 <= a < b <= 32 for a, b in zip(e["from"], e["to"])), n
     assert all(n in used for n in MODELS if n.startswith("veh_"))
     print(len(fleet), "layouts,", sum(len(v["colours"]) for v in fleet.values()), "finishes,", len(used), "parts checked")
 

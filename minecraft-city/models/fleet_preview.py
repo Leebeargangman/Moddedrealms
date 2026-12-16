@@ -7,11 +7,14 @@ from textures import font
 from preview import scene
 
 
-def assemble(v, colour, opened=False):
+def assemble(v, colour, opened=False, wreck=False):
     sc = scene()
     s = v["scale"]/16
-    sc.add(MODELS[v["body"].replace("<colour>", colour)], (0, 0, 0))
-    for door in v["doors"]:
+    sc.add(MODELS[v["damaged" if wreck else "body"].replace("<colour>", colour)], (0, 0, 0))
+    for i, door in enumerate(v["doors"]):
+        if wreck and i == 0:
+            sc.add(MODELS[door["model"]+"_"+colour+"_loose"], (v["size"][1]/2+1, 0, -.35), -32)
+            continue
         x, z = door["hinge"]
         sc.add(MODELS[door["model"]+"_"+colour], ((x-8)*s, 0, (z-8)*s), door["swing"] if opened else 0)
     for x, y, z in v["wheels"]:

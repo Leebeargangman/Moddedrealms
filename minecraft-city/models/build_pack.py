@@ -68,6 +68,11 @@ def build(out_dir):
     for name, m in MODELS.items():
         j = m.json(FIT)
         j["display"] = gun_display(m, GUNS[name]) if name in GUNS else icon_display(m)
+        if name == "hacking_device":
+            j["display"]["gui"] = {"rotation": [8, -16, 0], "translation": [0, -1, 0], "scale": [.85]*3}
+            for side, angle in (("right", -12), ("left", 12)):
+                j["display"]["firstperson_"+side+"hand"] = {
+                    "rotation": [8, angle, 0], "translation": [0, 2, 0], "scale": [.43]*3}
         files[f"assets/realmcity/models/item/{name}.json"] = json.dumps(j, indent=1).encode()
         files[f"assets/realmcity/items/{name}.json"] = json.dumps(
             {"model": {"type": "minecraft:model", "model": f"realmcity:item/{name}"}}, indent=1).encode()

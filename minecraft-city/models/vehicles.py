@@ -1,6 +1,7 @@
 """Realm City fleet. Dimensions below use the saloon's 1.5 scale, measured from the
 middle of the chassis. Frame converts long bodies AND their moving parts together."""
 from copy import deepcopy
+import damage
 from math import atan2, degrees, hypot
 from PIL import ImageDraw
 from models import CAR, MODELS, model, light_bar, WHEEL_R
@@ -404,3 +405,5 @@ road("van", "Delivery van", "diesel", ["white"], 52, 12, 2, 1, "van")
 saloon(police=True)
 road("police_suv", "Police SUV", "v8", ["white"], 48, 12, 2, 2)
 two_wheeler(police=True)
+
+damage.build(VEHICLES)

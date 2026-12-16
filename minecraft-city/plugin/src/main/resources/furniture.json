@@ -865,7 +865,7 @@
     "door_rl",
     "door_rr"
    ],
-   "damaged": null,
+   "damaged": "veh_saloon_<colour>_wrecked",
    "size": [
     4.5,
     1.78125,
@@ -969,7 +969,7 @@
     "door_0",
     "door_1"
    ],
-   "damaged": null
+   "damaged": "veh_hatch_<colour>_wrecked"
   },
   "estate": {
    "name": "Estate",
@@ -1102,7 +1102,7 @@
     "door_2",
     "door_3"
    ],
-   "damaged": null
+   "damaged": "veh_estate_<colour>_wrecked"
   },
   "coupe": {
    "name": "Coup\u00e9",
@@ -1201,7 +1201,7 @@
     "door_0",
     "door_1"
    ],
-   "damaged": null
+   "damaged": "veh_coupe_<colour>_wrecked"
   },
   "suv": {
    "name": "SUV",
@@ -1334,7 +1334,7 @@
     "door_2",
     "door_3"
    ],
-   "damaged": null
+   "damaged": "veh_suv_<colour>_wrecked"
   },
   "pickup": {
    "name": "Pickup",
@@ -1433,7 +1433,7 @@
     "door_0",
     "door_1"
    ],
-   "damaged": null
+   "damaged": "veh_pickup_<colour>_wrecked"
   },
   "sports": {
    "name": "Sports car",
@@ -1532,7 +1532,7 @@
     "door_0",
     "door_1"
    ],
-   "damaged": null
+   "damaged": "veh_sports_<colour>_wrecked"
   },
   "old": {
    "name": "Old banger",
@@ -1664,7 +1664,7 @@
     "door_2",
     "door_3"
    ],
-   "damaged": null
+   "damaged": "veh_old_<colour>_wrecked"
   },
   "electric": {
    "name": "Autopilot",
@@ -1797,7 +1797,7 @@
     "door_2",
     "door_3"
    ],
-   "damaged": null
+   "damaged": "veh_electric_<colour>_wrecked"
   },
   "limo": {
    "name": "Limousine",
@@ -1963,7 +1963,7 @@
     "door_4",
     "door_5"
    ],
-   "damaged": null
+   "damaged": "veh_limo_<colour>_wrecked"
   },
   "scooter": {
    "name": "E-scooter",
@@ -2012,7 +2012,7 @@
     0.0
    ],
    "parts": [],
-   "damaged": null
+   "damaged": "veh_scooter_<colour>_wrecked"
   },
   "bike": {
    "name": "Motorbike",
@@ -2062,7 +2062,7 @@
     -4.0
    ],
    "parts": [],
-   "damaged": null
+   "damaged": "veh_bike_<colour>_wrecked"
   },
   "bus": {
    "name": "City bus",
@@ -2194,7 +2194,7 @@
     "door_0",
     "door_1"
    ],
-   "damaged": null
+   "damaged": "veh_bus_<colour>_wrecked"
   },
   "tow": {
    "name": "Tow truck",
@@ -2291,7 +2291,7 @@
     "door_0",
     "door_1"
    ],
-   "damaged": null
+   "damaged": "veh_tow_<colour>_wrecked"
   },
   "van": {
    "name": "Delivery van",
@@ -2388,7 +2388,7 @@
     "door_0",
     "door_1"
    ],
-   "damaged": null
+   "damaged": "veh_van_<colour>_wrecked"
   },
   "police_saloon": {
    "scale": 1.5,
@@ -2515,7 +2515,7 @@
     "door_rl",
     "door_rr"
    ],
-   "damaged": null,
+   "damaged": "veh_police_saloon_<colour>_wrecked",
    "size": [
     4.5,
     1.78125,
@@ -2651,7 +2651,7 @@
     "door_2",
     "door_3"
    ],
-   "damaged": null
+   "damaged": "veh_police_suv_<colour>_wrecked"
   },
   "police_bike": {
    "name": "Police motorbike",
@@ -2699,7 +2699,7 @@
     -4.0
    ],
    "parts": [],
-   "damaged": null
+   "damaged": "veh_police_bike_<colour>_wrecked"
   }
  },
  "car": {
