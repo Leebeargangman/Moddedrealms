@@ -2,8 +2,8 @@
 
 # The Realm City resource pack (models, textures and car sounds). Leave url empty to send nothing.
 resource-pack:
-  url: "https://raw.githubusercontent.com/Leebeargangman/Moddedrealms/e75b58ead1edf2a5736524dac79ab4cf724e1193/minecraft-city/models/hosted/realmcity-0c715296d2.zip"
-  sha1: "0c715296d24184b7d2ec83135d03ec7f50f45570"
+  url: "https://raw.githubusercontent.com/Leebeargangman/Moddedrealms/f82e2c43ebd3cd85d734a2ac2ee2fc6f79904b49/minecraft-city/models/hosted/realmcity-78166dde66.zip"
+  sha1: "78166dde66612ea157bb44c5e5be3ce5ec205c7b"
   required: false
 
 designs:
