@@ -234,8 +234,9 @@ final class Ballistics {
         double falloff = Math.max(b.gun.minDamage, Math.min(1.0, ratio * ratio));
         double dmg = b.gun.damage * b.dmgMult * falloff * mult * plugin.guns.damageScale(b.shooter, le);
         boolean wasAlive = !le.isDead();
+        Medical.Hit before = le instanceof Player v0 ? plugin.medical.before(v0) : null;
         plugin.hurt(b.shooter, le, dmg);
-        if (le instanceof Player v && !v.isDead()) plugin.medical.wound(v, limb, dmg, organ);
+        if (le instanceof Player v && !v.isDead() && plugin.medical.tookIt(v, before)) plugin.medical.wound(v, limb, dmg, organ); // no wound if nothing got through
         Location at = hit.toLocation(b.world);
         b.world.spawnParticle(Particle.BLOCK, at, 10, 0.1, 0.1, 0.1, Material.REDSTONE_BLOCK.createBlockData());
         if (b.shooter.isOnline()) {
