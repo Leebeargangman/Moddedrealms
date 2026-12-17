@@ -264,12 +264,41 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         designs.chunkLoaded(e.getChunk());
     }
 
-    /** A chunk's entities loaded: furniture there that no building owns any more goes (next tick). */
+    /** A chunk's entities loaded: furniture there that no building owns any more goes (next tick), and so do the farm
+     *  animals world generation scattered over the city (cows in the street). */
     @EventHandler
     public void onEntitiesLoad(EntitiesLoadEvent e) {
         List<Entity> mine = new ArrayList<>();
-        for (Entity x : e.getEntities()) if ((x instanceof ItemDisplay || x instanceof Interaction) && furniture.kind(x) != null) mine.add(x);
+        List<Entity> strays = new ArrayList<>();
+        for (Entity x : e.getEntities()) {
+            if ((x instanceof ItemDisplay || x instanceof Interaction) && furniture.kind(x) != null) mine.add(x);
+            else if (strayAnimal(x)) strays.add(x);
+        }
         if (!mine.isEmpty()) getServer().getScheduler().runTask(this, () -> furniture.clearStrays(mine));
+        if (!strays.isEmpty()) getServer().getScheduler().runTask(this, () -> { for (Entity x : strays) if (x.isValid()) x.remove(); });
+    }
+
+    private static final java.util.Set<org.bukkit.entity.EntityType> FARM_ANIMALS = java.util.EnumSet.of(
+            org.bukkit.entity.EntityType.COW, org.bukkit.entity.EntityType.SHEEP, org.bukkit.entity.EntityType.PIG,
+            org.bukkit.entity.EntityType.CHICKEN, org.bukkit.entity.EntityType.HORSE, org.bukkit.entity.EntityType.DONKEY,
+            org.bukkit.entity.EntityType.MULE, org.bukkit.entity.EntityType.RABBIT, org.bukkit.entity.EntityType.LLAMA,
+            org.bukkit.entity.EntityType.GOAT, org.bukkit.entity.EntityType.MOOSHROOM);
+
+    /** A wild farm animal (config animals.clear-wild, on by default): not named, on a lead, tamed or ridden. */
+    private boolean strayAnimal(Entity x) {
+        if (!FARM_ANIMALS.contains(x.getType()) || !getConfig().getBoolean("animals.clear-wild", true)) return false;
+        if (x.customName() != null || !x.getPassengers().isEmpty()) return false;
+        if (x instanceof org.bukkit.entity.LivingEntity le && le.isLeashed()) return false;
+        return !(x instanceof org.bukkit.entity.Tameable t && t.isTamed());
+    }
+
+    /** No new wild farm animals either (world generation puts them in every new chunk, whatever the gamerule says). */
+    @EventHandler
+    public void onAnimalSpawn(org.bukkit.event.entity.CreatureSpawnEvent e) {
+        var why = e.getSpawnReason();
+        if (FARM_ANIMALS.contains(e.getEntityType()) && getConfig().getBoolean("animals.clear-wild", true)
+                && (why == org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.CHUNK_GEN || why == org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.NATURAL))
+            e.setCancelled(true);
     }
 
     @EventHandler

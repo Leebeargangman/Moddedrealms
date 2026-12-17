@@ -540,6 +540,10 @@ final class Traffic {
             k.brake = 1;
             return;
         }
+        if (c.autopilot && c.usesFuel(plugin) && c.fuel <= 0) { // a flat battery: nothing to drive with
+            k.brake = 1;
+            return;
+        }
         if (g.out == null) g.rebuild();
         d.laneTicks++;
         double[] chaseAt = chaseTarget(d);
@@ -863,9 +867,23 @@ final class Traffic {
         if (chaseAt != null) want = pursue(c, d, k, want, chaseAt, cat, wheelbase, f, l);
         want = Math.min(want, clear);
 
+        // a hired taxi (or a bus, or the autopilot) pulls up at its stop. Worked out before the stuck check below: creeping
+        // up to the stop is not being stuck (it used to back up and go again, over and over, at the stop)
+        if (d.stopLane != null && d.route != null && d.route.isEmpty()
+                && (d.lane == d.stopLane || d.next == d.stopLane)) {
+            double ts = d.stopLane.progress(d.stopX, d.stopZ);
+            double togo = d.lane == d.stopLane ? (ts - t) * d.lane.length : (1 - t) * d.lane.length + ts * d.stopLane.length;
+            if (togo < 30) want = Math.min(want, Math.max(0, (togo - 0.6) * 0.05));
+            if (togo < 1.2) {
+                want = 0;
+                if (v < 0.03) d.atStop = true;
+                d.why = "pulled up for a passenger";
+            }
+        }
+
         // can't make the turn (a dead end, a tight corner, a kerb in the way): back up with the wheels the other way.
         // (Checked after the chase: a police car pulled up by the suspect means to stand still.)
-        if (want > 0.1 && v < 0.06) d.slowTicks++;
+        if (want > 0.1 && v < 0.06 && !d.atStop) d.slowTicks++;
         else d.slowTicks = 0;
         if (d.slowTicks > 20) {
             d.slowTicks = 0;
@@ -881,19 +899,6 @@ final class Traffic {
                 want = Math.min(want, 0.1);
                 d.why = "pulling over for the " + (em.service != null ? em.service : "car racing up behind");
             } else if (d.shiftTarget < 0) d.shiftTarget = 0;
-        }
-
-        // a hired taxi pulls up at its stop
-        if (d.stopLane != null && d.route != null && d.route.isEmpty()
-                && (d.lane == d.stopLane || d.next == d.stopLane)) {
-            double ts = d.stopLane.progress(d.stopX, d.stopZ);
-            double togo = d.lane == d.stopLane ? (ts - t) * d.lane.length : (1 - t) * d.lane.length + ts * d.stopLane.length;
-            if (togo < 30) want = Math.min(want, Math.max(0, (togo - 0.6) * 0.05));
-            if (togo < 1.2) {
-                want = 0;
-                if (v < 0.03) d.atStop = true;
-                d.why = "pulled up for a passenger";
-            }
         }
 
         double diff = want - c.speed;
