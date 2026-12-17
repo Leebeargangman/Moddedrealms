@@ -6,6 +6,7 @@ from zipfile import ZipFile
 from catalog import PLUGIN_RES, catalog
 from models import MODELS
 from textures import FIT
+import transit
 
 
 def check(path):
@@ -54,13 +55,33 @@ def check(path):
                     assert MODELS[n].scale == v["scale"], n
                     used.add(n)
         used.update(("hacking_device", "car_van_white_wrecked", "car_van_black_wrecked"))
+        # The route overlay travels at the body origin and must hide the default label.
+        bus = MODELS["veh_bus_blue"]
+        plate = next(b for b in bus.boxes if b.face_tex("south") == "fleet_route")
+        for n in range(1, 5):
+            board = transit.MODELS[f"bus_board_{n}"]
+            assert board.scale == bus.scale
+            face = board.boxes[0]
+            assert face.frm[2] > plate.to[2]
+            for i in (0, 1):
+                assert face.frm[i] <= plate.frm[i] and face.to[i] >= plate.to[i]
+            pole = transit.MODELS[f"bus_stop_sign_{n}"]
+            assert max(b.to[1] for b in pole.boxes)*pole.scale/16 == 3
+        events = json.loads(pack.read("assets/realmcity/sounds.json"))
+        captions = json.loads(pack.read("assets/realmcity/lang/en_us.json"))
+        for sound in ("door_open", "door_close", "bell", "next_stop"):
+            e = events["bus."+sound]
+            assert captions[e["subtitle"]] != "bus."+sound
+            path = e["sounds"][0]["name"].split(":")[1]
+            assert pack.read("assets/realmcity/sounds/"+path+".ogg").startswith(b"OggS")
+        used.update(transit.MODELS)
         assert used.isdisjoint(data["furniture"])
         files = set(pack.namelist())
         for n in sorted(used):
             item = json.loads(pack.read(f"assets/realmcity/items/{n}.json"))
             assert item["model"]["model"] == f"realmcity:item/{n}"
             m = json.loads(pack.read(f"assets/realmcity/models/item/{n}.json"))
-            expected = MODELS[n].json(FIT)
+            expected = (transit.MODELS.get(n) or MODELS[n]).json(FIT)
             assert m["elements"] == expected["elements"] and m["textures"] == expected["textures"], n
             for t in set(m["textures"].values()):
                 assert "assets/realmcity/textures/"+t.split(":")[1]+".png" in files, t

@@ -13,6 +13,7 @@ from textures import TEX, FIT
 from models import MODELS, GUNS
 import catalog
 import sounds
+import transit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -24,7 +25,9 @@ def square(im):
     return im if im.size == (n, n) else im.resize((n, n), Image.LANCZOS if min(im.size) > 16 else Image.NEAREST)
 
 
-SUBTITLES = {"engine": "Car engine", "start": "Car starts", "stop": "Car engine stops", "door_open": "Car door opens",
+SUBTITLES = {"bus.door_open": "Bus doors open", "bus.door_close": "Bus doors close",
+             "bus.bell": "Stop bell rings", "bus.next_stop": "Next stop chime",
+             "engine": "Car engine", "start": "Car starts", "stop": "Car engine stops", "door_open": "Car door opens",
              "door_close": "Car door shuts", "horn": "Car horn", "skid": "Tyres squeal", "crash": "Car crashes", "lock": "Car locks",
              "pistol": "Pistol shot", "carbine": "Rifle shot", "taser": "Taser crackles", "reload": "Gun reloads", "empty": "Gun clicks empty",
              "cuffs": "Handcuffs click", "wail": "Siren wails", "yelp": "Siren yelps", "hilo": "Two-tone siren", "tyre": "Tyre bursts"}
@@ -65,9 +68,14 @@ def build(out_dir):
         "description": [{"text": "Realm City", "color": "#F08A5D"}, {"text": " - models, furniture, cars", "color": "gray"}],
         "min_format": 75, "max_format": 99}}, indent=1).encode()}
     used = set()
-    for name, m in MODELS.items():
+    for name, m in {**MODELS, **transit.MODELS}.items():
         j = m.json(FIT)
         j["display"] = gun_display(m, GUNS[name]) if name in GUNS else icon_display(m)
+        if name == "travel_card":
+            j["display"]["gui"] = {"rotation": [0, 0, 0], "scale": [1.1]*3}
+            for side, angle in (("right", -18), ("left", 18)):
+                j["display"]["firstperson_"+side+"hand"] = {
+                    "rotation": [0, angle, 0], "translation": [0, 2, 0], "scale": [.42]*3}
         if name == "hacking_device":
             j["display"]["gui"] = {"rotation": [8, -16, 0], "translation": [0, -1, 0], "scale": [.85]*3}
             for side, angle in (("right", -12), ("left", 12)):
@@ -89,8 +97,11 @@ def build(out_dir):
         for f in sorted(os.listdir(tmp)):
             files[f"assets/realmcity/sounds/car/{f}"] = open(os.path.join(tmp, f), "rb").read()
     files["assets/realmcity/sounds.json"] = json.dumps(entries, indent=1).encode()
-    files["assets/realmcity/lang/en_us.json"] = json.dumps({e["subtitle"]: SUBTITLES.get(k.split(".")[1].rstrip("0123456789"), k)
-                                                             for k, e in entries.items()}, indent=1).encode()
+    subtitles = {}
+    for event, entry in entries.items():
+        key = event if event in SUBTITLES else event.split(".")[1].rstrip("0123456789")
+        subtitles[entry["subtitle"]] = SUBTITLES.get(key, event)
+    files["assets/realmcity/lang/en_us.json"] = json.dumps(subtitles, indent=1).encode()
     catalog.write(catalog.PLUGIN_RES)  # the plugin's copy of the model list and car layout
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -113,4 +124,4 @@ if __name__ == "__main__":
     path, sha1, n, size = build(sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "hosted"))
     print(path)
     print(sha1)
-    print(f"{len(MODELS)} models, {n} textures, {size / 1024:.0f} KB")
+    print(f"{len(MODELS)+len(transit.MODELS)} models, {n} textures, {size / 1024:.0f} KB")

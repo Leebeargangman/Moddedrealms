@@ -377,6 +377,28 @@ def tyre():
     return norm(pop + damped(90, 0.06, n) * 0.6 + hiss, 0.9)
 
 
+def bus_door(closing):
+    # Pneumatic valve, air venting, then a rubber stop or the heavier latch.
+    x = t(.76)
+    hiss = band(noise(.76), 1400 if closing else 2200, 6900)
+    vent = np.exp(-x / (.32 if closing else .19))
+    out = fades(norm(hiss, .65) * vent, .015, .12)
+    out += .19 * damped(205, .035, .76)
+    j = int((.51 if closing else .4) * SR)
+    out[j:] += (.53 if closing else .23) * damped(88, .05, .4)[:len(out)-j]
+    out[j:j+int(.08*SR)] += .14 * damped(350, .02, .08)
+    return fades(out, .003, .025)
+
+
+def stop_chime():
+    out = np.zeros(int(1.04 * SR))
+    for at, note in ((0, 659), (.21, 880)):
+        tone = damped(note, .19, .8) + .14 * damped(note*2, .09, .8)
+        j = int(at * SR)
+        out[j:j+len(tone)] += fades(tone, .009, .08)
+    return norm(out, .44)
+
+
 def sounds():
     """name -> (signal, attenuation distance in blocks)."""
     s = {}
@@ -395,6 +417,9 @@ def sounds():
               "siren.wail": (siren(lambda x: 650 + 650 * (0.5 - 0.5 * np.cos(2 * np.pi * x / 2.0)), 2.0), 96),
               "siren.yelp": (siren(lambda x: 700 + 700 * (0.5 - 0.5 * np.cos(2 * np.pi * x / 0.25)), 1.0), 96),
               "siren.hilo": (siren(lambda x: np.where((x % 1.0) < 0.5, 960.0, 770.0), 1.0), 96)})
+    bell = damped(1047, .21, .94) + .37*damped(2681, .10, .94) + .14*damped(3910, .045, .94)
+    s.update({"bus.door_open": (bus_door(False), 16), "bus.door_close": (bus_door(True), 16),
+              "bus.bell": (fades(norm(bell, .62), .003, .08), 12), "bus.next_stop": (stop_chime(), 12)})
     return s
 
 
