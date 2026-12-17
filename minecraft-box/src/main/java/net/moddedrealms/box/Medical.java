@@ -181,6 +181,19 @@ final class Medical {
 
     // ---------------------------------------------------------------- getting hurt
 
+    /** How a player stood just before a hit: their health, and whether they were already down. */
+    record Hit(double health, boolean downed) {}
+
+    Hit before(Player p) {
+        return new Hit(p.getHealth(), isDowned(p));
+    }
+
+    /** Did the hit get through? Health went down, or it put them down. A blocked, cancelled or soaked-up hit (no PvP in the
+     *  dungeon, a power, armour, absorption hearts) leaves no wound, so no bleeding. */
+    boolean tookIt(Player p, Hit before) {
+        return before == null || p.getHealth() < before.health() - 0.01 || !before.downed() && isDowned(p);
+    }
+
     /** A round or blade went in. */
     void wound(Player p, Ballistics.Limb limb, double damage, Organ organ) {
         if (!active(p) || p.isDead()) return;

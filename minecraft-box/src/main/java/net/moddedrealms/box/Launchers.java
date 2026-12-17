@@ -503,8 +503,9 @@ final class Launchers {
             if (d > b.radius()) continue;
             double f = 1 - 0.6 * (d / b.radius());
             double dmg = b.damage() * f * plugin.guns.damageScale(by, le);
+            Medical.Hit before = le instanceof Player v0 ? plugin.medical.before(v0) : null;
             plugin.hurt(by, le, dmg);
-            if (le instanceof Player v && !v.isDead()) plugin.medical.wound(v, Ballistics.Limb.TORSO, dmg, null);
+            if (le instanceof Player v && !v.isDead() && plugin.medical.tookIt(v, before)) plugin.medical.wound(v, Ballistics.Limb.TORSO, dmg, null);
             if (!plugin.boxBosses.is(le) && !plugin.golem.is(le) && !plugin.storm.is(le) && !le.isDead()) {
                 Vector away = le.getLocation().toVector().subtract(at.toVector()).setY(0);
                 if (away.lengthSquared() > 1e-4) away.normalize();
