@@ -119,6 +119,15 @@ Give the driver paper with item model `realmcity:ticket` at normal scale. The re
 is generic so the offence, fine and points can go in the item lore. Play `realmcity:police.ticket`
 once at pitch 1 on issue (printer feed and cut, 8-block attenuation, English subtitle).
 
+## Insurance (1.20)
+
+Use paper with item model `realmcity:insurance_card` for both the phone button and the player's
+certificate, like the bus pass. Give one per car and put the car ID and cover type in the lore.
+On approval, play `realmcity:insurance.claim` once to the claimant at pitch 1. The rising chime
+lasts 0.73 seconds and has the English subtitle “Insurance claim approved”.
+
+## City scenes
+
 Models are only for what vanilla can't do well: sofas and chairs, kitchens, screens, bathrooms, cars and street
 props. Beds, bookshelves, plants in pots, rugs (carpet) and lights (froglights in the ceiling) are vanilla blocks,
 because they already look right in Minecraft. Kitchen counters are exactly one block tall so vanilla blocks and

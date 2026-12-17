@@ -1,4 +1,4 @@
-"""Switchable junction displays and the driver's copy of a ticket."""
+"""Switchable junction displays and driving documents."""
 from functools import partial
 
 from PIL import Image, ImageDraw
@@ -104,3 +104,34 @@ def receipt():
 ticket = MODELS["ticket"] = Model("ticket")
 ticket.box((3, 1, 7.9), (13, 15, 8.1),
            {"*": "plastic_white", "south": "ticket", "north": "ticket"}, shade=False)
+
+
+@tex("insurance_card", fit=True)
+def certificate():
+    # Keep the shield large enough to read in a phone slot. Both policies share the artwork.
+    im = Image.new("RGB", (224, 144), INK)
+    d = ImageDraw.Draw(im)
+    mint, gold = "#4ce9be", "#ffc34a"
+    d.polygon([(5, 5), (123, 5), (85, 139), (5, 139)], "#16405a")
+    d.polygon([(60, 12), (109, 30), (104, 83), (90, 106), (60, 129),
+               (30, 106), (16, 83), (11, 30)], mint)
+    d.polygon([(60, 24), (97, 38), (93, 79), (81, 99), (60, 115)], "#19bcaa")
+    d.line([(31, 63), (53, 85), (88, 45)], INK, 15, joint="curve")
+
+    label(d, (166, 24), "REALM CITY", 14, mint)
+    # Head-on car with a gold roof, dark windscreen and two lamps.
+    d.polygon([(128, 75), (140, 46), (192, 46), (204, 75)], gold)
+    d.polygon([(139, 68), (146, 53), (186, 53), (193, 68)], INK)
+    for x in (126, 192):
+        d.rounded_rectangle((x, 87, x+14, 104), 3, "#07101f")
+    d.rounded_rectangle((120, 68, 212, 96), 7, gold)
+    for x in (127, 190):
+        d.rounded_rectangle((x, 75, x+15, 84), 3, PAPER)
+    d.rectangle((150, 82, 182, 89), INK)
+    label(d, (166, 121), "INSURANCE", 16, PAPER)
+    return im
+
+
+card = MODELS["insurance_card"] = Model("insurance_card")
+card.box((1, 3.5, 7.8), (15, 12.5, 8.2),
+         {"*": "metal_black", "south": "insurance_card", "north": "insurance_card"}, shade=False)

@@ -27,7 +27,7 @@ def square(im):
     return im if im.size == (n, n) else im.resize((n, n), Image.LANCZOS if min(im.size) > 16 else Image.NEAREST)
 
 
-SUBTITLES = {"police.ticket": "Ticket prints",
+SUBTITLES = {"police.ticket": "Ticket prints", "insurance.claim": "Insurance claim approved",
              "autopilot.on": "Autopilot engaged", "autopilot.off": "Take the wheel",
              "autopilot.arrive": "Destination reached", "gps.turn": "Turn approaching",
              "bus.door_open": "Bus doors open", "bus.door_close": "Bus doors close",
@@ -76,7 +76,7 @@ def build(out_dir):
     for name, m in {**MODELS, **transit.MODELS, **navigation.MODELS, **signals.MODELS}.items():
         j = m.json(FIT)
         j["display"] = gun_display(m, GUNS[name]) if name in GUNS else icon_display(m)
-        if name in ("travel_card", "ticket"):
+        if name in ("travel_card", "ticket", "insurance_card"):
             j["display"]["gui"] = {"rotation": [0, 0, 0], "scale": [1.1]*3}
             for side, angle in (("right", -18), ("left", 18)):
                 j["display"]["firstperson_"+side+"hand"] = {

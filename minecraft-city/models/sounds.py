@@ -453,6 +453,7 @@ def sounds():
               "autopilot.arrive": cue([(0, 740), (.14, 988), (.35, 1175)], .21, .42),
               "gps.turn": cue([(0, 831)], .085, .25)})
     s["police.ticket"] = (ticket_printer(), 8)
+    s["insurance.claim"] = cue([(0, 523.25), (.09, 659.25), (.22, 1046.5)], .102, .42)
     return s
 
 
