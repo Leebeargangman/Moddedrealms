@@ -253,21 +253,18 @@ final class Phone implements Listener, TabExecutor {
             p.closeInventory();
             callCar(p, shift.car);
         });
-        else if (!mine.isEmpty()) {
-            Car first = mine.getFirst();
-            List<String> lore = new ArrayList<>(List.of(first.wrecked() ? "Wrecked! Click to call a tow truck."
-                    : first.stolenBy != null && !first.reported ? "Broken into! Click to report it stolen."
-                    : first.impoundFine > 0 ? "Impounded! Click to pay the " + Money.fmt(first.impoundFine) + " bill."
-                    : mine.size() == 1 ? "The GPS takes you to your car." : "The GPS takes you to your first car.", "/car list shows them all.",
-                    plugin.fuel.status(first), plugin.wrecks.status(first)));
-            lore.addAll(plugin.theft.notes(first));
-            set(s, 21, icon(Material.MINECART, "My car", first.wrecked() || first.stolenBy != null ? NamedTextColor.RED : NamedTextColor.WHITE,
-                    lore.toArray(String[]::new)), () -> {
+        else if (mine.size() == 1) {
+            Car only = mine.getFirst();
+            set(s, 21, carIcon(p, only, "My car"), () -> {
                 p.closeInventory();
-                if (first.wrecked()) plugin.wrecks.tow(first, p);
-                else if (first.stolenBy != null && !first.reported) plugin.theft.report(p);
-                else callCar(p, first);
+                carAction(p, only);
             });
+        }
+        else if (!mine.isEmpty()) {
+            boolean trouble = mine.stream().anyMatch(c -> c.wrecked() || c.stolenBy != null && !c.reported || c.impoundFine > 0);
+            set(s, 21, icon(Material.MINECART, "My cars (" + mine.size() + ")", trouble ? NamedTextColor.RED : NamedTextColor.WHITE,
+                    "Click to see all " + mine.size() + ": where they are,", "directions, tow trucks, impound bills.",
+                    trouble ? "One of them needs you." : ""), () -> myCars(p));
         }
         else set(s, 21, icon(Material.MINECART, "My car", NamedTextColor.GRAY, "You don't have a car yet.",
                 "Buy one at the car dealer."), null);
@@ -475,6 +472,50 @@ final class Phone implements Listener, TabExecutor {
         return Money.fmt(Math.round(b + lo * k)) + "–" + Money.fmt(Math.round(b + hi * k));
     }
 
+    /** A car's phone icon: what it is, where, and what clicking it does (tow, report, pay, or the GPS). */
+    private ItemStack carIcon(Player p, Car c, String title) {
+        Catalog.Layout l = c.lay(plugin.catalog);
+        List<String> lore = new ArrayList<>(List.of(
+                c.wrecked() ? "Wrecked! Click to call a tow truck."
+                : c.stolenBy != null && !c.reported ? "Broken into! Click to report it stolen."
+                : c.impoundFine < 0 ? "Stolen: the police are looking for it."
+                : c.impoundFine > 0 ? "Impounded! Click to pay the " + Money.fmt(c.impoundFine) + " bill."
+                : "Click: the GPS takes you to it.",
+                "At " + (int) c.x + " " + (int) c.z + (c.world.equals(p.getWorld().getName()) ? ", " + (int) Math.hypot(c.x - p.getX(), c.z - p.getZ()) + " blocks away" : ""),
+                plugin.fuel.status(c), plugin.wrecks.status(c)));
+        lore.addAll(plugin.theft.notes(c));
+        String name = title != null ? title : Character.toUpperCase(c.colour.charAt(0)) + c.colour.substring(1) + " " + l.name.toLowerCase();
+        boolean bad = c.wrecked() || c.stolenBy != null && !c.reported || c.impoundFine != 0;
+        return icon(title != null ? Material.MINECART : ICONS.getOrDefault(c.model == null ? "" : c.model, Material.MINECART), name,
+                bad ? NamedTextColor.RED : NamedTextColor.WHITE, lore.toArray(String[]::new));
+    }
+
+    /** What clicking a car on the phone does: a tow truck for a wreck, a theft report, else the GPS (paying any impound bill). */
+    private void carAction(Player p, Car c) {
+        if (c.wrecked()) plugin.wrecks.tow(c, p);
+        else if (c.stolenBy != null && !c.reported) plugin.theft.report(p);
+        else callCar(p, c);
+    }
+
+    /** Every car the player owns, nearest first. */
+    private void myCars(Player p) {
+        List<Car> mine = new ArrayList<>();
+        for (Car c : plugin.cars.ownedBy(p)) if (!c.work) mine.add(c);
+        mine.sort(java.util.Comparator.comparingDouble(c -> Math.hypot(c.x - p.getX(), c.z - p.getZ())));
+        Screen s = screen("My cars", mine.size() > 7 ? 4 : 3);
+        int slot = 10;
+        for (Car c : mine) {
+            if (slot % 9 == 8) slot += 2;
+            if (slot >= s.inv.getSize() - 1) break;
+            set(s, slot++, carIcon(p, c, null), () -> {
+                p.closeInventory();
+                carAction(p, c);
+            });
+        }
+        set(s, s.inv.getSize() - 1, icon(Material.ARROW, "Back", NamedTextColor.WHITE), () -> open(p));
+        p.openInventory(s.inv);
+    }
+
     /** Cars don't come to you: you walk to them (the GPS shows the way). An impounded one: pay the fine first. */
     private void callCar(Player p, Car c) {
         if (!inCity(p) || !c.world.equals(p.getWorld().getName())) {
@@ -619,10 +660,13 @@ final class Phone implements Listener, TabExecutor {
         CityPlan.Target t = plugin.city.gps.get(p.getUniqueId());
         if (t != null && !t.label().startsWith("Taxi") && !t.label().startsWith("Your taxi"))
             set(s, 3, icon(Material.COMPASS, "Where my GPS points", NamedTextColor.AQUA, t.label()), () -> chosen.accept(t.label(), new double[]{t.x(), t.y(), t.z()}));
-        for (Car c : plugin.cars.ownedBy(p)) if (!c.work && c.world.equals(p.getWorld().getName())) {
-            set(s, 5, icon(Material.MINECART, "My car", NamedTextColor.WHITE, "Where your " + c.colour + " car is parked"),
-                    () -> chosen.accept("your car", new double[]{c.x, c.y, c.z}));
-            break;
+        Car near = null; // the nearest of their cars (all of them: phone, My cars)
+        for (Car c : plugin.cars.ownedBy(p)) if (!c.work && c.impoundFine == 0 && c.world.equals(p.getWorld().getName())
+                && (near == null || Math.hypot(c.x - p.getX(), c.z - p.getZ()) < Math.hypot(near.x - p.getX(), near.z - p.getZ()))) near = c;
+        if (near != null) {
+            Car c = near;
+            set(s, 5, icon(Material.MINECART, "My car", NamedTextColor.WHITE, "Where your " + c.colour + " " + c.lay(plugin.catalog).name.toLowerCase() + " is parked",
+                    "(the nearest one; phone, My cars has them all)"), () -> chosen.accept("your car", new double[]{c.x, c.y, c.z}));
         }
         if (back != null) set(s, s.inv.getSize() - 1, icon(Material.ARROW, "Back", NamedTextColor.WHITE), back);
         p.openInventory(s.inv);

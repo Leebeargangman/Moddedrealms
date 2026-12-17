@@ -6,7 +6,7 @@ It needs the Realm City resource pack (`../models`, `python3 build_pack.py`); se
 to players.
 
 ```bash
-JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.17.0.jar
+JAVA_HOME=<JDK 21+> mvn package     # target/ModdedrealmsCity-1.17.1.jar
 ```
 
 ## Designs (admins)
@@ -197,6 +197,13 @@ officer), fighting, knocking someone down with a car, ramming a police car, hitt
 police make a player wanted, level 1 to 5 (a red bar at the top says why). Some offences are serious: those go to
 court. The police lose interest if they don't see you for a while; `/police` says where you stand.
 
+**Fighting back (1.17.1).** NPC officers can be shot or punched (not from inside their car: the car stops the
+round). A street officer goes down after 15 damage (`police.officer-health`): three pistol rounds, three carbine
+rounds or about eight full wind-up punches (a flurry does less). Armed police in body armour take 60% of each hit
+(`police.armed-police-armour`): five pistol rounds. A hurt officer flinches and staggers back, and their label shows
+five hearts that empty. Shooting at the police is serious (wanted level +1 to +3); punching an officer is
+"assaulting a police officer" (+2, serious). Police on duty can't hurt their colleagues.
+
 **NPC police (1.9).** For each wanted player, police vehicles come with the siren on: one per level
 (`police.max-units-per-player`, 5 at most). Someone driving away gets them sent to the roads ahead, not only behind. They
 plan the way to where you are going (the lane running your way, or the other side of the road if that's quicker to
@@ -381,6 +388,11 @@ the same button is roadside rescue: 20% anywhere for `fuel.rescue-price`. Job, p
 **E-scooters.** Scooter stands: `/city service scooters here` (`scooters2`..`scooters4`). At a stand, phone →
 E-scooter or `/scooter` hires one (`scooters.unlock`, then `scooters.per-minute` while riding). Get off and walk
 away: the hire ends after `scooters.park-seconds`. `/scooter end`, `/scooter find`. Hired scooters aren't saved.
+
+**My cars on the phone (1.17.1).** With one car, the phone's My car button works as before. With more, it opens
+My cars: every car you own, nearest first, with where it is, how far, fuel and damage. Click one: a wreck gets a
+tow truck, a broken-into car is reported stolen, an impounded one asks for its bill, anything else gets the GPS.
+The GPS screen's My car is the nearest of your cars that isn't impounded.
 
 ### Crash damage, wrecks and car theft (1.17)
 
