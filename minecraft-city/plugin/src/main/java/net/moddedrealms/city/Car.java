@@ -87,6 +87,11 @@ final class Car {
     transient ItemDisplay kit; // the push bar (and spoiler) on a police car, or a city bus's route board
     transient int route; // a city bus on a route (Buses): 1..4, shown on the board above the windscreen; 0 = none
     transient boolean fleeing;
+    // 1.19: the electric car driving itself (Autopilot: a Traffic driver steers it, the owner aboard or not), what its
+    // dashboard screen shows ("off", "on", "arrive"), and a wreck on a tow truck's hook (each draws the other along)
+    transient boolean autopilot;
+    transient String screen = "off";
+    transient Car hitched;
     transient boolean pursuit; // a police car chasing someone: the fast siren
     transient int sirenAt;
     transient double speed, vy, steer, rpm, wheelSpin;
@@ -149,7 +154,7 @@ final class Car {
 
     /** Where the kit sits: a route board lines up with the bus body; a police kit sits kitShift forward. */
     private double[] kitPoint(Catalog c) {
-        return at(c, 8, 0, route > 0 ? 8 : 8 + lay(c).kitShift);
+        return at(c, 8, 0, route > 0 || Autopilot.MODEL.equals(model) ? 8 : 8 + lay(c).kitShift);
     }
 
     /** This vehicle's layout (set when it is first looked up; the saloon if the model is unknown). */
@@ -158,6 +163,13 @@ final class Car {
     Catalog.Layout lay(Catalog c) {
         if (layout == null) layout = c.layout(model);
         return layout;
+    }
+
+    /** The autopilot screen shows "off", "on" or "arrive". */
+    void screen(String state) {
+        if (state.equals(screen)) return;
+        screen = state;
+        if (kit != null && Autopilot.MODEL.equals(model)) kit.setItemStack(Furniture.modelItem("autopilot_screen_" + state));
     }
 
     /** Has a fuel tank (or battery) that runs down: players' own cars and rentals, not NPC, job or police cars. */
@@ -291,6 +303,10 @@ final class Car {
         if (route > 0 && !wrecked()) {
             double[] kp = kitPoint(c);
             kit = tag(plugin, Furniture.display(loc(w, kp[0], kp[1], kp[2], yaw + 180), "bus_board_" + route, s, false, 2), "kit", -1);
+        }
+        if (Autopilot.MODEL.equals(model) && !wrecked()) { // the autopilot's dashboard screen, drawn over the body
+            double[] kp = kitPoint(c);
+            kit = tag(plugin, Furniture.display(loc(w, kp[0], kp[1], kp[2], yaw + 180), "autopilot_screen_" + screen, s, false, 2), "kit", -1);
         }
         int n = L.doors.size();
         doors = new ItemDisplay[n];
@@ -546,7 +562,8 @@ final class Car {
             rpm = IDLE;
             gear = 1;
         }
-        if (!hasDriver && engineOn && !npc && ++stopTicks > 30) {
+        boolean driven = npc || autopilot; // something other than a player at the wheel
+        if (!hasDriver && engineOn && !driven && ++stopTicks > 30) {
             engineOn = false;
             stopTicks = 0;
             sound(plugin, "car.stop", 0.9f, 1f);
@@ -563,9 +580,9 @@ final class Car {
             in.throttle = 0;
             in.reverse = false;
         }
-        if (!hasDriver && !npc) in.clear();
-        if (!hasDriver && !npc) in.brake = 0.4; // the handbrake goes on when you get out
-        if (Math.abs(speed) < 0.001 && in.throttle == 0 && vy == 0 && !hasDriver && !npc && steer == 0 && spinVel == 0 && slideX == 0 && slideZ == 0) return false;
+        if (!hasDriver && !driven) in.clear();
+        if (!hasDriver && !driven) in.brake = 0.4; // the handbrake goes on when you get out
+        if (Math.abs(speed) < 0.001 && in.throttle == 0 && vy == 0 && !hasDriver && !driven && steer == 0 && spinVel == 0 && slideX == 0 && slideZ == 0) return false;
 
         // throttle the other way to the car's motion brakes it first (it only reverses with reverse selected)
         if (in.throttle > 0 && (in.reverse ? speed > 0.02 : speed < -0.02)) {

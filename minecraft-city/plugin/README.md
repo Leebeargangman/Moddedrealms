@@ -337,6 +337,35 @@ them. Staff: `/bus stop add <route> <name>` (stand on the pavement by the road; 
 `/bus stop remove` (nearest), `/bus replan` (from the config again), `/bus reset` (new buses). A bus that is stuck
 for `buses.stuck-seconds` (240) or wrecked is taken away (riders are put out) and a new one comes.
 
+### Autopilot, Phone 2, traffic lights and traffic stops (1.19)
+
+- **Autopilot** (the Autopilot car from the dealer): phone, Autopilot. Sitting at the wheel, pick a place, your GPS
+  target or the nearest bus stop, and the car drives itself there on the NPC road network (lanes, junctions, traffic
+  lights, people in the road) and pulls up at the kerb. W or S takes the wheel back; getting out stops it. Away from the
+  car, the same button summons it, empty, to the kerb by you (`autopilot.summon-range` 500). If it goes out of the
+  loaded part of the city on the way, it comes up the nearest road out of sight instead. It gives up after
+  `autopilot.stuck-seconds` (40) without getting anywhere. The dashboard screen shows off, on and arrive. Commands:
+  `/car autopilot [x z|off]`, `/car summon`.
+- **Phone 2** (`phone2.price` $1,500; phone or car dealer): the GPS bar gives turn-by-turn directions on the roads
+  ("Turn left in 40 m onto Harbour Road", arrows from the `realmcity:gps` font) and pings before each turn.
+- **Traffic lights** at every junction where `signals.min-roads` (4) roads meet, not roundabouts (`signals.add-points`,
+  `signals.skip-points` by road point id). The two directions take turns: `green-seconds` 14, `amber-seconds` 3,
+  `all-red-seconds` 1.5. A post on the pavement at each stop line (an arm over wide roads) and a pedestrian signal
+  beside it (walk while that road has red). Display entities only: no blocks change. NPC cars, buses and the autopilot
+  stop at red, and at amber when there is room to stop.
+- **Traffic stops:** speeding, running a red light (`signals.seen-distance` 40 from the police) or driving without a
+  licence no longer make you wanted. A police car pulls in behind with its lights on; stop within
+  `police.pull-over-seconds` (15) of it getting close and stay put. The officer walks to your window and writes a
+  ticket (a paper receipt with the `ticket` model and the printer sound): a fine (`police.fines.*`: speeding $150, red
+  light $200, no licence $500) and licence points (`police.points.*`: 3 each); at `police.licence-points-ban` (12) the
+  car licence is suspended. No licence: the fine and the car goes to the impound lot. Driving off is "failing to stop":
+  wanted (`police.fail-to-stop-wanted` 2 stars) and the usual chase. `police.traffic-stops: false` turns it off.
+  Staff: `/police ticket <player> [speeding|red|licence]`.
+- **Jobs:** bus driver (drive your route's bus, its NPC bus is off meanwhile; paid at each stop: `jobs.bus.*`) and tow
+  truck driver (stop behind a wreck to hook it on, take it to the impound lot: `jobs.tow.*`). A player's wreck towed
+  in is fixed and the owner pays the usual bill. The bus driver wears a cap and the tow driver a hi-vis vest (only into
+  an empty slot; taken back at the end of the shift).
+
 ## Furniture and seats
 
 Furniture is an item display showing a `realmcity:<model>` item model. Sofas, armchairs, chairs, stools, the office
@@ -538,6 +567,12 @@ with their own release.
 ## Tested
 
 On a local Paper 1.21.11 server with a bot (mineflayer):
+
+- **1.19 (live road map, bot):** autopilot drove 395 m across the city in 45 s, waiting at red lights, and pulled up
+  at the target. Summon brought the car 35 m to the kerb 4 m from the bot. Phone 2 bought from the phone; the GPS bar
+  showed "Turn right now onto Market Road" with the glyph. Traffic stop: the police car came, the officer walked to the
+  window and wrote a $150 ticket (printer sound). Driving off instead: "failing to stop", wanted 2, chase. Tow job:
+  hooked a wreck on and towed it 74 blocks. Bus job: doors opened at the stop and it paid. 26 junctions got lights.
 
 - **Designs:** a 18 x 18 x 18 test building with 49 pieces of furniture became a design. Two copies were placed,
   turned 90° and 180°.

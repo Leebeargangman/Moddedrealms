@@ -62,6 +62,8 @@ final class Traffic {
         int moves, lastMove; // jumps to a quiet road after getting stuck, and when the last one was
         double anchorX, anchorZ; // where the car was when it last got 3 blocks anywhere, and when (stuck check)
         int anchorTick;
+        boolean auto;     // a player's car on autopilot (Autopilot): no NPC at the wheel, never tidied away
+        boolean pullOver; // a police car pulling someone over for a ticket: it follows them, no PIT
     }
 
     static final String[] SKINS = {"alex", "ari", "efe", "kai", "makena", "noor", "steve", "sunny", "zuri"};
@@ -534,7 +536,7 @@ final class Traffic {
             k.handbrake = Math.abs(c.speed) < 0.05;
             return;
         }
-        if (d == null || g == null || d.lane == null || c.npcDriver == null || !c.npcDriver.isValid()) {
+        if (d == null || g == null || d.lane == null || !d.auto && (c.npcDriver == null || !c.npcDriver.isValid())) {
             k.brake = 1;
             return;
         }
@@ -679,6 +681,12 @@ final class Traffic {
                 want = Math.min(want, Math.max(0, (toJ - stopRing) * 0.07));
                 d.why = "giving way at a roundabout to car " + coming.id;
             }
+        } else if (J != null && !Integer.valueOf(node).equals(d.holding) && !d.flee && chaseAt == null && !c.siren
+                && plugin.signals.stopFor(J.in(), toJ - stopAt, v)) {
+            // traffic lights: wait at the line on red (and on amber if there is room to stop)
+            d.waiting++;
+            want = Math.min(want, Math.max(0, (toJ - stopAt) * 0.07));
+            d.why = "red light";
         } else if (J != null && toJ < stopAt + 10 && !Integer.valueOf(node).equals(d.holding) && !d.flee && chaseAt == null) {
             double[][] mine = junctionPath(J.in(), J.out(), box);
             Map<String, double[][]> in = held.computeIfAbsent(node, x -> new HashMap<>());
@@ -938,6 +946,27 @@ final class Traffic {
         if (d != null && !d.parked && c.spawned() && c.rider(0) == null) seatDriver(c);
     }
 
+    /** Puts a player's car on autopilot: a driver with no NPC behind the wheel, on `lane`. */
+    Driver autopilot(Car c, Roads.Graph g, Roads.Lane lane) {
+        Driver d = new Driver();
+        d.auto = true;
+        d.keep = true;
+        d.lane = lane;
+        d.next = choose(g, lane);
+        plan(g, d);
+        drivers.put(c.id, d);
+        return d;
+    }
+
+    /** Takes the autopilot's driver off a player's car (the car stays). */
+    void dropAutopilot(Car c) {
+        Driver d = drivers.get(c.id);
+        if (d == null || !d.auto) return;
+        drivers.remove(c.id);
+        release(c, d);
+        c.controls.clear();
+    }
+
     /** A car that stays where it is (a roadblock): never driven, never tidied away. */
     void park(Car c) {
         Driver d = new Driver();
@@ -1052,6 +1081,10 @@ final class Traffic {
         if (dist > 26) return want; // on the roads, as fast as the bends allow
         double ahead = (tx - c.x) * f[0] + (tz - c.z) * f[1];
         if (ahead < -2) return Math.min(want, 0.5); // gone past: turning round
+        if (d.pullOver) { // a traffic stop: stay on the road a few car lengths behind them
+            d.why = "pulling someone over";
+            return Math.max(0, Math.min(want, at[2] + (dist - 9) * 0.06));
+        }
         if (onFoot || at[2] < 0.05) { // pull up beside them
             return Math.max(0, Math.min(want, (dist - 6) * 0.06));
         }
@@ -1430,7 +1463,7 @@ final class Traffic {
     }
 
     /** How far out from a junction's middle cars wait (its own size, or traffic.junction-half). */
-    private double box(Roads.Node n) {
+    double box(Roads.Node n) {
         return (n != null && n.box > 0 ? n.box : plugin.getConfig().getDouble("traffic.junction-half", 7.5));
     }
 

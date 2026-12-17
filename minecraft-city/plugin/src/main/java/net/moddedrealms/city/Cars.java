@@ -138,7 +138,7 @@ final class Cars implements Listener {
     /** Another car in the way of this one moving to (nx, nz, yaw). */
     Car blocking(Car self, double nx, double nz, float yaw) {
         for (Car o : cars.values()) {
-            if (o == self || !o.spawned() || !o.world.equals(self.world)) continue;
+            if (o == self || !o.spawned() || !o.world.equals(self.world) || o == self.hitched || o.hitched == self) continue;
             if (Math.abs(o.x - nx) > 7 || Math.abs(o.z - nz) > 7 || Math.abs(o.y - self.y) > 2) continue;
             if (self.overlaps(plugin.catalog, nx, nz, yaw, o) && !self.overlaps(plugin.catalog, self.x, self.z, self.yaw, o)) return o;
         }
@@ -169,7 +169,8 @@ final class Cars implements Listener {
                 continue;
             }
             Player driver = c.rider(0) instanceof Player p ? p : null;
-            if (driver != null) controls(c, driver);
+            if (c.autopilot && !(driver != null && plugin.autopilot.takeOver(c, driver))) plugin.traffic.drive(c, now);
+            else if (driver != null) controls(c, driver);
             else if (c.npc) plugin.traffic.drive(c, now);
             // doors that should shut by now
             for (int i = 0; i < c.doorCloseAt.length; i++)
@@ -210,6 +211,10 @@ final class Cars implements Listener {
     }
 
     private void hud(Car c, Player p) {
+        if (c.autopilot) {
+            p.sendActionBar(plugin.autopilot.hud(c));
+            return;
+        }
         int kmh = (int) Math.round(Math.abs(c.speed) * 72);
         Catalog.Layout l = c.lay(plugin.catalog);
         String g = !c.engineOn ? (c.startTicks > 0 ? "starting" : "off") : c.gear == 0 ? "R" : String.valueOf(c.gear);
@@ -430,6 +435,7 @@ final class Cars implements Listener {
         // police in a rush leave their door open
         c.doorCloseAt[door] = plugin.police.leaveDoorOpen(c, idx) ? 0 : plugin.ticks() + 14;
         if (idx == 0) c.controls.clear();
+        if (idx == 0 && c.autopilot && who instanceof Player) plugin.autopilot.stop(c, null); // got out on the way: it pulls up
         // step out beside the door (or the other side if that is blocked)
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (!who.isValid() || !c.spawned()) return;

@@ -98,6 +98,17 @@ jobs:
     fast-bonus: 20
     # a fire nobody puts out burns itself out after this long
     burn-minutes: 4
+  # bus driver (1.19): drive a route's bus (its NPC bus is off meanwhile); paid at each stop, a bit per passenger and
+  # per block from the last stop; the doors stay open dwell-seconds
+  bus:
+    per-stop: 30
+    per-passenger: 4
+    per-block: 0.05
+    dwell-seconds: 5
+  # tow truck driver (1.19): hook a wreck on (stop just behind it) and take it to the impound lot
+  tow:
+    base: 80
+    per-block: 0.12
 
 # Players who die in the city wake up at the hospital (once staff mark it: /city service hospital here) and pay this
 hospital:
@@ -147,6 +158,21 @@ police:
   officer-punch-damage: 2.0
   # speeding near the police: over the road's limit x this (plus 3 km/h)
   speeding-over: 1.3
+  # traffic stops (1.19): speeding, a red light or no licence seen by the police means a police car pulls you over
+  # and the officer writes a ticket (a fine and licence points; no licence: a fine and the car is impounded). No taser,
+  # no arrest. Not stopping within pull-over-seconds (once the police car is close) is "failing to stop": wanted.
+  traffic-stops: true
+  pull-over-seconds: 15
+  fail-to-stop-wanted: 2
+  fines:
+    speeding: 150
+    red-light: 200
+    no-licence: 500
+  points:
+    speeding: 3
+    red-light: 3
+  # this many points suspends the car licence (the tests have to be taken again)
+  licence-points-ban: 12
   # player police calls: a stolen car that flees this often, else a shoplifter who runs
   chase-chance: 0.45
   # a shoplifter runs when the officer comes this close; a stolen car flees from this far
@@ -297,3 +323,28 @@ buses:
     "2": ["City Plaza", "Bank", "The Docks", "Downtown"]
     "3": ["City Plaza", "Neon Beach", "Old Town"]
     "4": ["City Plaza", "Vista Hills", "Old Town"]
+
+# Traffic lights (1.19) at junctions where min-roads or more roads meet (not roundabouts). Road points (/roads tool)
+# to add or leave out by id. NPC cars, buses and the autopilot stop at red; players who run a red light where the
+# police can see (seen-distance) are pulled over for a ticket.
+signals:
+  enabled: true
+  min-roads: 4
+  add-points: []
+  skip-points: []
+  green-seconds: 14
+  amber-seconds: 3
+  all-red-seconds: 1.5
+  seen-distance: 40
+  draw-distance: 96
+
+# The autopilot (1.19) on the Autopilot car: phone, Autopilot. It drives itself on the roads to a place, or comes to
+# you (summon, up to summon-range blocks). It gives up if it gets no further for stuck-seconds.
+autopilot:
+  enabled: true
+  summon-range: 500
+  stuck-seconds: 40
+
+# Phone 2 (1.19): turn-by-turn GPS, sold at the car dealer
+phone2:
+  price: 1500

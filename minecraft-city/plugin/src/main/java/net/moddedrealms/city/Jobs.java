@@ -54,7 +54,9 @@ final class Jobs implements Listener {
         RIDE("ride", "Ride-share driver", null, null),
         PARAMEDIC("paramedic", "Paramedic", "white", "diesel"),
         FIREFIGHTER("firefighter", "Firefighter", "red", "diesel"),
-        POLICE("police", "Police officer", "black", "v8");
+        POLICE("police", "Police officer", "black", "v8"),
+        BUS("bus", "Bus driver", "blue", "diesel"),
+        TOW("tow", "Tow truck driver", "yellow", "diesel");
 
         final String id, title, colour, engine;
 
@@ -89,6 +91,9 @@ final class Jobs implements Listener {
         boolean ownCar;       // a ride-share shift in the player's own car: it stays when the shift ends
         int fire;             // a firefighter's fire: how much is left to put out (0 = none)
         double fx, fy, fz;    // where the flames are
+        int busRoute, busNext; // a bus driver's route and the stop they are driving to (stage 1: doors open there)
+        Car wreck;            // a tow truck driver's wreck (stage 1: on the hook)
+        boolean madeWreck;    // a breakdown made for the job (taken away at the end), not someone's car
 
         boolean parcels() {
             return kind == Kind.DELIVERY || kind == Kind.COURIER;
@@ -137,7 +142,7 @@ final class Jobs implements Listener {
             plugin.deny(p, "Jobs are in Realm City. /city spawn takes you there.");
             return;
         }
-        if (plugin.lots.lots.stream().noneMatch(l -> l.world.equals(w.getName()))) {
+        if (kind != Kind.BUS && kind != Kind.TOW && plugin.lots.lots.stream().noneMatch(l -> l.world.equals(w.getName()))) {
             plugin.deny(p, "The city has no addresses yet (an admin runs /city build).");
             return;
         }
@@ -158,6 +163,18 @@ final class Jobs implements Listener {
         if (kind == Kind.POLICE && plugin.police.level(p) > 0) {
             plugin.deny(p, "The police don't hire people they're looking for. Lose your wanted level first.");
             return;
+        }
+        if ((kind == Kind.BUS || kind == Kind.TOW) && !lic.has(p, "B")) {
+            plugin.deny(p, (kind == Kind.BUS ? "Bus" : "Tow truck") + " drivers need a car licence (B). Get one at the driving school: phone, Licences.");
+            return;
+        }
+        int busRoute = 0;
+        if (kind == Kind.BUS) {
+            busRoute = plugin.buses.routeFor(p);
+            if (busRoute == 0) {
+                plugin.deny(p, "Every bus route has a driver, or there are no bus stops yet.");
+                return;
+            }
         }
         if ((kind == Kind.PARAMEDIC || kind == Kind.FIREFIGHTER || kind == Kind.POLICE) && !lic.has(p, "B")) {
             plugin.deny(p, (kind == Kind.PARAMEDIC ? "Paramedics" : kind == Kind.POLICE ? "Police officers" : "Firefighters") + " drive to every call: you need a car licence (B) first. "
@@ -190,6 +207,7 @@ final class Jobs implements Listener {
         }
         Shift s = new Shift(p.getUniqueId(), kind);
         shifts.put(s.player, s);
+        s.busRoute = busRoute;
         switch (kind) {
             case TAXI -> {
                 s.car = lendCar(p, kind);
@@ -221,6 +239,25 @@ final class Jobs implements Listener {
                         + "handcuffs are in your inventory. Calls come over the radio and the bar at the top leads you there. Shoot only "
                         + "at tyres and at people who are wanted: hitting a bystander is a warning, three and you're suspended.");
             }
+            case BUS -> {
+                plugin.buses.takeOver(s.busRoute);
+                s.car = lendCar(p, kind);
+                s.car.route = s.busRoute;
+                if (s.car.spawned()) {
+                    s.car.despawn();
+                    s.car.spawn(plugin); // with the route board
+                }
+                s.busNext = plugin.buses.nearestIndex(s.busRoute, p.getLocation());
+                uniform(p, "bus_driver_cap", org.bukkit.inventory.EquipmentSlot.HEAD, "Bus driver's cap");
+                plugin.tell(p, "You're driving the " + Buses.routeName(s.busRoute) + " bus. It's waiting for you (the bar leads you there). Drive to each stop "
+                        + "on the route, stop by the sign and the doors open; you're paid at every stop. The NPC bus on this route is off while you drive it.");
+            }
+            case TOW -> {
+                s.car = lendCar(p, kind);
+                uniform(p, "tow_vest", org.bukkit.inventory.EquipmentSlot.CHEST, "Hi-vis vest");
+                plugin.tell(p, "You're a tow truck driver. Your truck is waiting for you (the bar leads you there). Drive to each wreck, stop "
+                        + "right behind it to hook it on, and take it to the impound lot. Paid per tow.");
+            }
             case RIDE -> {
                 s.car = own;
                 s.ownCar = true;
@@ -244,6 +281,9 @@ final class Jobs implements Listener {
         shifts.remove(s.player);
         removePassenger(s, false);
         if (p != null) takeHose(p);
+        if (p != null) takeUniform(p);
+        if (s.kind == Kind.BUS) plugin.buses.giveBack(s.busRoute);
+        if (s.kind == Kind.TOW) dropWreck(s, true);
         if (s.kind == Kind.POLICE) plugin.police.offDuty(p, s);
         if (s.car != null && plugin.cars.cars.containsKey(s.car.id) && !s.ownCar) {
             if (p != null && p.getVehicle() != null && s.car.id.equals(carId(p.getVehicle()))) p.leaveVehicle();
@@ -285,7 +325,9 @@ final class Jobs implements Listener {
         });
         Location at = kerbNear(depot != null && depot.getWorld() == p.getWorld() ? depot : p.getLocation());
         // the delivery job gets the delivery van (1.16); the others keep the saloon (the taxi's riders sit in the back)
-        String model = kind == Kind.DELIVERY && plugin.catalog.vehicles.containsKey("van") ? "van" : null;
+        String model = kind == Kind.DELIVERY && plugin.catalog.vehicles.containsKey("van") ? "van"
+                : kind == Kind.BUS && plugin.catalog.vehicles.containsKey("bus") ? "bus"
+                : kind == Kind.TOW && plugin.catalog.vehicles.containsKey("tow") ? "tow" : null;
         Car c = plugin.cars.add(p.getUniqueId().toString(), model, kind.colour, at, false);
         c.engine = plugin.catalog.engines.containsKey(kind.engine) ? kind.engine : null;
         c.work = true;
@@ -408,7 +450,34 @@ final class Jobs implements Listener {
             plugin.police.newCall(p, s);
             return;
         }
-        if (s.kind == Kind.DELIVERY) {
+        if (s.kind == Kind.BUS) {
+            Buses.Stop st = plugin.buses.stopOf(s.busRoute, s.busNext);
+            s.from = s.to = st == null ? null : new Stop(st.name, Buses.routeName(s.busRoute), st.x, st.y, st.z, (float) st.yaw);
+            if (s.from != null) {
+                guide(p, s);
+                plugin.tell(p, "Next stop: " + st.name + " (" + far(p, s.from) + " m). Follow the bar at the top.");
+            } else {
+                plugin.deny(p, "This route has no stops any more.");
+                end(p, s, false);
+            }
+            return;
+        } else if (s.kind == Kind.TOW) {
+            if (!findWreck(p, s)) {
+                plugin.deny(p, "No wrecks to tow right now. Try again in a minute.");
+                end(p, s, false);
+                return;
+            }
+            s.to = impoundStop(w);
+            if (s.to == null) {
+                plugin.deny(p, "There's no impound lot (or police station) marked yet, so there's nowhere to take wrecks.");
+                end(p, s, false);
+                return;
+            }
+            guide(p, s);
+            plugin.tell(p, "Tow job: a wrecked " + s.wreck.lay(plugin.catalog).name.toLowerCase() + " at " + s.from.address() + " (" + far(p, s.from)
+                    + " m). Stop right behind it to hook it on.");
+            return;
+        } else if (s.kind == Kind.DELIVERY) {
             s.from = pick(w, p.getX(), p.getZ(), 30, 300, BUSINESSES);
             s.to = s.from == null ? null : pick(w, s.from.x(), s.from.z(), 120, 500, DOORSTEPS);
         } else if (s.kind == Kind.COURIER) {
@@ -465,6 +534,8 @@ final class Jobs implements Listener {
         if (s.kind == Kind.PARAMEDIC) label = s.stage == 0 ? "Patient: " + s.passengerName + ", " + s.from.address() : "Hospital: " + s.to.place();
         else if (s.kind == Kind.FIREFIGHTER) label = (s.stage == 0 ? "Fire: " : "Put out the fire: ") + s.from.address() + (s.stage == 1 ? " · " + s.fire + "%" : "");
         else if (s.parcels()) label = s.stage == 0 ? "Pick up: " + s.from.place() : "Deliver: " + s.to.address();
+        else if (s.kind == Kind.BUS) label = "Bus stop: " + s.from.place() + " (" + s.from.address() + ")";
+        else if (s.kind == Kind.TOW) label = s.stage == 0 ? "Wreck to tow: " + s.from.address() : "Impound lot";
         else label = s.stage == 0 ? "Fare: " + s.passengerName + ", " + s.from.address() : "Drop " + s.passengerName + ": " + s.to.address();
         plugin.city.gps.put(p.getUniqueId(), new CityPlan.Target(label, t.x(), t.y(), t.z()));
     }
@@ -500,7 +571,9 @@ final class Jobs implements Listener {
                 continue;
             }
             if (s.from == null) continue;
-            if (s.parcels()) delivery(p, s, now);
+            if (s.kind == Kind.BUS) busStop(p, s, now);
+            else if (s.kind == Kind.TOW) towing(p, s, now);
+            else if (s.parcels()) delivery(p, s, now);
             else if (s.kind == Kind.FIREFIGHTER) fire(p, s, now);
             else taxi(p, s, now);
         }
@@ -620,6 +693,215 @@ final class Jobs implements Listener {
             return;
         }
         paid(p, s, fare + tip, s.passengerName + " paid the fare at " + s.to.address() + ".", tip > 0 ? "tip +" + Money.fmt(tip) : null);
+    }
+
+    // ---------------------------------------------------------------------------------------------- bus driver
+
+    private void busStop(Player p, Shift s, int now) {
+        Car c = driving(p);
+        if (c == null || c != s.car) return;
+        if (s.stage == 0) {
+            if (Math.hypot(s.from.x() - c.x, s.from.z() - c.z) > 7) return;
+            if (Math.abs(c.speed) > 0.05) {
+                slowDown(p, s, now);
+                return;
+            }
+            s.stage = 1;
+            s.stageStart = now;
+            c.swing(plugin, 1, true);
+            if (c.doorCloseAt != null && c.doorCloseAt.length > 1) c.doorCloseAt[1] = 0;
+            c.sound(plugin, "bus.door_open", 1f, 1f);
+            p.sendActionBar(Component.text(s.from.place() + ": doors open. Wait a moment...", NamedTextColor.YELLOW));
+            return;
+        }
+        if (Math.abs(c.speed) > 0.08) { // drove off with the doors open: back to stage 0 for this stop
+            s.stage = 0;
+            c.swing(plugin, 1, false);
+            plugin.deny(p, "Wait at the stop with the doors open until the passengers are on.");
+            return;
+        }
+        if (now - s.stageStart < 20 * pay("bus.dwell-seconds", 5)) return;
+        c.swing(plugin, 1, false);
+        c.sound(plugin, "bus.door_close", 1f, 1f);
+        int size = plugin.buses.routeSize(s.busRoute);
+        Buses.Stop prev = plugin.buses.stopOf(s.busRoute, s.busNext);
+        s.busNext = size == 0 ? 0 : (s.busNext + 1) % size;
+        Buses.Stop nxt = plugin.buses.stopOf(s.busRoute, s.busNext);
+        double dist = prev == null || nxt == null ? 0 : Math.hypot(nxt.x - prev.x, nxt.z - prev.z);
+        int riders = 1 + random.nextInt(5);
+        long amount = Math.round(pay("bus.per-stop", 30) + riders * pay("bus.per-passenger", 4) + dist * payD("bus.per-block", 0.05));
+        paid(p, s, amount, riders + (riders == 1 ? " passenger" : " passengers") + " at " + s.from.place() + ".", null);
+        s.nextAt = now + 10;
+    }
+
+    // ---------------------------------------------------------------------------------------------- tow truck driver
+
+    private static final String[] WRECK_MODELS = {"hatch", "estate", "old", "pickup", "van", "sports"};
+
+    /** A wreck for the job: someone's wrecked car waiting for a tow if there is one within reach, else a breakdown made at
+     *  a kerb 80 to 350 blocks away. */
+    private boolean findWreck(Player p, Shift s) {
+        World w = p.getWorld();
+        Car best = null;
+        for (Car c : plugin.cars.cars.values()) {
+            if (!c.wrecked() || c.npc || c.work && c.owner == null || c.occupied() || !c.world.equals(w.getName()) || plugin.wrecks.busy(c)) continue;
+            double d = Math.hypot(c.x - p.getX(), c.z - p.getZ());
+            if (d < 500 && (best == null || d < Math.hypot(best.x - p.getX(), best.z - p.getZ()))) best = c;
+        }
+        s.madeWreck = false;
+        if (best == null) {
+            Stop near = pick(w, p.getX(), p.getZ(), 80, 350, null);
+            if (near == null) return false;
+            Location at = kerbNear(new Location(w, near.x(), near.y(), near.z()));
+            List<String> models = new ArrayList<>();
+            for (String m : WRECK_MODELS) if (plugin.catalog.vehicles.containsKey(m)) models.add(m);
+            String model = models.isEmpty() ? null : models.get(random.nextInt(models.size()));
+            Catalog.Layout l = plugin.catalog.layout(model);
+            best = plugin.cars.add(null, model, l.colours.get(random.nextInt(l.colours.size())), at, false);
+            best.work = true; // not saved over a restart
+            best.health = 0;
+            best.wreckedAt = plugin.ticks();
+            plugin.cars.moveTo(best, at);
+            s.madeWreck = true;
+        }
+        s.wreck = best;
+        plugin.wrecks.claim(best, true);
+        CityPlan.Street st = plugin.city.streetAt(best.x, best.z);
+        s.from = new Stop("Wreck", st != null ? st.name : "the road at " + (int) best.x + " " + (int) best.z, best.x, best.y, best.z, best.yaw);
+        return true;
+    }
+
+    private Stop impoundStop(World w) {
+        Location lot = plugin.services.get("impound");
+        if (lot == null) lot = plugin.services.get("police");
+        if (lot == null || lot.getWorld() != w) return null;
+        Location k = kerbNear(lot);
+        return new Stop("Impound lot", "Impound lot", k.getX(), k.getY(), k.getZ(), k.getYaw());
+    }
+
+    private void towing(Player p, Shift s, int now) {
+        Car c = driving(p);
+        Car wr = s.wreck;
+        if (wr == null || !plugin.cars.cars.containsKey(wr.id) || !wr.wrecked()) { // fixed, towed or taken by its owner meanwhile
+            dropWreck(s, false);
+            plugin.tell(p, "That wreck has gone. Next job in a moment...");
+            s.from = s.to = null;
+            s.nextAt = now + 60;
+            return;
+        }
+        if (plugin.getConfig().getBoolean("jobs.tow.debug", false) && plugin.ticks() % 40 == 0)
+            plugin.getLogger().info("tow: driving " + (c == null ? "-" : c.id) + ", truck " + (s.car == null ? "-" : s.car.id) + ", stage " + s.stage);
+        if (c == null || c != s.car) return;
+        if (s.stage == 0) {
+            s.from = new Stop(s.from.place(), s.from.address(), wr.x, wr.y, wr.z, wr.yaw);
+            double[] f = c.forward();
+            double behind = (wr.x - c.x) * -f[0] + (wr.z - c.z) * -f[1]; // the wreck behind the truck (the hook is at the back)
+            double gap = Math.hypot(wr.x - c.x, wr.z - c.z);
+            if (plugin.getConfig().getBoolean("jobs.tow.debug", false) && now % 40 == 0)
+                plugin.getLogger().info(String.format("tow: wreck %s gap %.1f behind %.1f speed %.2f", wr.id, gap, behind, c.speed));
+            if (gap > 12) return;
+            if (Math.abs(c.speed) > 0.05) {
+                slowDown(p, s, now);
+                return;
+            }
+            if (behind < 1 && gap > 4) {
+                if (now - s.warnedAt > 60) {
+                    s.warnedAt = now;
+                    p.sendActionBar(Component.text("Back up to it: the hook is on the back of the truck", NamedTextColor.GOLD));
+                }
+                return;
+            }
+            if (wr.occupied()) {
+                p.sendActionBar(Component.text("Someone is sitting in the wreck", NamedTextColor.RED));
+                return;
+            }
+            c.hitched = wr;
+            wr.hitched = c;
+            hitch(c);
+            s.stage = 1;
+            s.stageStart = now;
+            c.bukkitWorld(plugin).playSound(c.body.getLocation(), org.bukkit.Sound.BLOCK_CHAIN_PLACE, org.bukkit.SoundCategory.NEUTRAL, 1f, 0.7f);
+            plugin.tell(p, "Hooked on. Take it to the impound lot (" + far(p, s.to) + " m).");
+            guide(p, s);
+            return;
+        }
+        if (Math.hypot(s.to.x() - c.x, s.to.z() - c.z) > 12) return;
+        if (Math.abs(c.speed) > 0.05) {
+            slowDown(p, s, now);
+            return;
+        }
+        double dist = Math.hypot(s.to.x() - s.from.x(), s.to.z() - s.from.z());
+        Car towed = s.wreck;
+        boolean someone = !s.madeWreck && towed.owner != null;
+        dropWreck(s, true);
+        if (someone) plugin.wrecks.impounded(towed, p);
+        long amount = Math.round(pay("tow.base", 80) + dist * payD("tow.per-block", 0.12));
+        paid(p, s, amount, "Wreck delivered to the impound lot.", someone ? "a player's car" : null);
+    }
+
+    /** Every tick: a hooked-on wreck follows on behind its truck. */
+    void towTick() {
+        for (Shift s : shifts.values()) if (s.kind == Kind.TOW && s.car != null && s.car.hitched != null) hitch(s.car);
+    }
+
+    private void hitch(Car truck) {
+        Car wr = truck.hitched;
+        if (wr == null || !truck.spawned()) return;
+        double[] f = truck.forward();
+        double back = truck.halfLength(plugin.catalog) + wr.halfLength(plugin.catalog) + 0.2;
+        World w = truck.bukkitWorld(plugin);
+        wr.world = truck.world;
+        wr.x = truck.x - f[0] * back;
+        wr.z = truck.z - f[1] * back;
+        wr.yaw = truck.yaw;
+        wr.y = Car.groundAt(w, wr.x, wr.z, truck.y + 1);
+        wr.speed = 0;
+        if (!wr.spawned() && w.isChunkLoaded((int) Math.floor(wr.x) >> 4, (int) Math.floor(wr.z) >> 4)) wr.spawn(plugin);
+        if (wr.spawned()) wr.place(plugin);
+    }
+
+    /** Off the hook; a breakdown made for the job goes (at the lot, or at the end of the shift). */
+    private void dropWreck(Shift s, boolean remove) {
+        Car wr = s.wreck;
+        if (s.car != null) s.car.hitched = null;
+        s.wreck = null;
+        if (wr == null) return;
+        wr.hitched = null;
+        plugin.wrecks.claim(wr, false);
+        if (s.madeWreck && remove && plugin.cars.cars.containsKey(wr.id)) plugin.cars.remove(wr);
+        plugin.cars.markDirty();
+    }
+
+    // ---------------------------------------------------------------------------------------------- uniforms
+
+    private static final String UNIFORM = "uniform";
+
+    /** The job's cap or vest, worn (only into an empty slot: nobody loses their own gear). */
+    private void uniform(Player p, String model, org.bukkit.inventory.EquipmentSlot slot, String name) {
+        if (p.getInventory().getItem(slot) != null && !p.getInventory().getItem(slot).getType().isAir()) return;
+        org.bukkit.inventory.ItemStack it = new org.bukkit.inventory.ItemStack(slot == org.bukkit.inventory.EquipmentSlot.HEAD ? org.bukkit.Material.LEATHER_HELMET : org.bukkit.Material.LEATHER_CHESTPLATE);
+        it.editMeta(m -> {
+            org.bukkit.NamespacedKey key = new org.bukkit.NamespacedKey("realmcity", model);
+            m.setItemModel(key);
+            var eq = m.getEquippable();
+            eq.setSlot(slot);
+            eq.setModel(key);
+            m.setEquippable(eq);
+            m.itemName(Component.text(name, NamedTextColor.GOLD));
+            m.getPersistentDataContainer().set(plugin.kKind, PersistentDataType.STRING, UNIFORM);
+        });
+        p.getInventory().setItem(slot, it);
+    }
+
+    private void takeUniform(Player p) {
+        for (var slot : new org.bukkit.inventory.EquipmentSlot[]{org.bukkit.inventory.EquipmentSlot.HEAD, org.bukkit.inventory.EquipmentSlot.CHEST}) {
+            org.bukkit.inventory.ItemStack it = p.getInventory().getItem(slot);
+            if (it != null && it.hasItemMeta() && UNIFORM.equals(it.getItemMeta().getPersistentDataContainer().get(plugin.kKind, PersistentDataType.STRING)))
+                p.getInventory().setItem(slot, null);
+        }
+        for (org.bukkit.inventory.ItemStack it : p.getInventory().getContents())
+            if (it != null && it.hasItemMeta() && UNIFORM.equals(it.getItemMeta().getPersistentDataContainer().get(plugin.kKind, PersistentDataType.STRING)))
+                p.getInventory().remove(it);
     }
 
     private void slowDown(Player p, Shift s, int now) {

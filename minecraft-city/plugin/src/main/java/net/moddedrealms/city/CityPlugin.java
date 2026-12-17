@@ -55,6 +55,9 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     Scooters scooters;
     Wrecks wrecks;
     Theft theft;
+    Autopilot autopilot;
+    Signals signals;
+    Navigation navigation;
     private int ticks;
 
     @Override
@@ -95,6 +98,9 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         scooters = new Scooters(this);
         wrecks = new Wrecks(this);
         theft = new Theft(this);
+        autopilot = new Autopilot(this);
+        signals = new Signals(this);
+        navigation = new Navigation(this);
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
         pm.registerEvents(editor, this);
@@ -155,6 +161,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         if (police != null) police.shutdown();
         if (crime != null) crime.shutdown();
         if (guns != null) guns.clear();
+        if (autopilot != null) autopilot.shutdown();
+        if (signals != null) signals.clear();
         if (jobs != null) jobs.shutdown();
         if (licences != null) licences.shutdown();
         if (rides != null) rides.shutdown();
@@ -204,6 +212,9 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         if (ticks % 20 == 0) consoleIn();
         if (ticks % 20 == 0) scooters.tick();
         if (ticks % 5 == 0) wrecks.tick(ticks);
+        if (ticks % 5 == 2) autopilot.tick(ticks);
+        if (ticks % 2 == 0) signals.tick(ticks);
+        jobs.towTick();
         if (ticks % 5 == 0) theft.tick(ticks);
         if (ticks % 20 == 0) furniture.tick();
         if (ticks % 600 == 0) designs.saveBuildings();

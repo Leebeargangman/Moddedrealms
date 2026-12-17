@@ -159,6 +159,13 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         int tyreAt;     // when the officer may next shoot at the car they chase
         boolean warned; // gun out, "hands up!" said
         int warnAt, breakAt, callOutAt; // when they said it; when the car window gives; when they next call them out of a building
+        // a traffic stop (1.19): the minor offence, its fine and licence points, whether they have no licence (the car
+        // goes to the impound), and when the police car got close (they have pull-over-seconds to stop)
+        String ticket;
+        long fine;
+        int points;
+        boolean noLicence;
+        int closeAt, toldAt;
     }
 
     static final int CHASE = 0, OUT = 1, BACK = 2, TAKE = 3, LEAVE = 4;
@@ -198,6 +205,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     private final Map<UUID, Double> moved = new HashMap<>();
     private final Map<UUID, Integer> searchAt = new HashMap<>(), searchDue = new HashMap<>(); // gun searches: next chance, result due
     private final Map<UUID, Car> unlicensed = new HashMap<>();
+    private final Map<UUID, Integer> ticketAt = new HashMap<>(); // the last traffic stop (none again for a while)
     private final Map<UUID, Double> officerHp = new HashMap<>();   // officers who have been shot
     private final Map<UUID, Integer> officerHitAt = new HashMap<>(); // when an officer was last hit: they stagger, no cuffs for a moment
     private final Map<UUID, Integer> shotPolice = new HashMap<>(); // players who shot at the police, and when // seen driving without a licence: this car goes to the impound
@@ -928,19 +936,20 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             Car c = plugin.jobs.driving(p);
             if (c == null || exempt(p) || onDuty(p) || c.service != null) continue;
             Wanted w = wanted.get(p.getUniqueId());
-            if (w != null && now - w.speedingAt < 1200) continue;
+            if (w != null && now - w.speedingAt < 1200 || c.autopilot || stopping(p) || now < ticketAt.getOrDefault(p.getUniqueId(), -99999) + 1200) continue;
             Roads.Lane lane = plugin.traffic.laneNear(g, c.x, c.z, c.yaw, 8);
             if (lane == null) continue;
             double limit = lane.edge.speed > 0 ? lane.edge.speed : plugin.getConfig().getDouble("traffic.speed", 0.5);
             if (Math.abs(c.speed) < limit * cfgD("speeding-over", 1.3) + 0.04) continue;
             if (!policeNear(p.getLocation(), 32)) continue;
-            offence(p, "speeding (" + Math.round(Math.abs(c.speed) * 72) + " km/h where the limit is " + Math.round(limit * 72) + ")", 1, false);
-            wanted.get(p.getUniqueId()).speedingAt = now;
+            minor(p, c, "speeding (" + Math.round(Math.abs(c.speed) * 72) + " km/h where the limit is " + Math.round(limit * 72) + ")",
+                    cfg("fines.speeding", 150), cfg("points.speeding", 3), false);
+            if (wanted.get(p.getUniqueId()) != null) wanted.get(p.getUniqueId()).speedingAt = now;
         }
     }
 
     /** A police car (NPC or a player's on duty) or officer within `r` of a spot. */
-    private boolean policeNear(Location l, double r) {
+    boolean policeNear(Location l, double r) {
         for (Car c : plugin.cars.cars.values())
             if ("police".equals(c.service) && c.spawned() && c.world.equals(l.getWorld().getName()) && Math.hypot(c.x - l.getX(), c.z - l.getZ()) < r) return true;
         for (Unit u : units) {
@@ -1125,7 +1134,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             case CHASE -> {
                 Player p = targetPlayer(u);
                 Suspect s = u.targetSuspect;
-                if (u.targetPlayer != null && (p == null || p.getWorld() != c.bukkitWorld(plugin) || level(p) <= 0 || isHeld(p))) {
+                if (u.targetPlayer != null && (p == null || p.getWorld() != c.bukkitWorld(plugin) || level(p) <= 0 && u.ticket == null || isHeld(p))) {
                     leave(u);
                     return;
                 }
@@ -1137,6 +1146,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                     leave(u);
                     return;
                 }
+                if (u.ticket != null && p != null && pullingOver(u, p, now)) return;
                 double tx, tz;
                 boolean stopped;
                 if (p != null) {
@@ -1271,6 +1281,22 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         Player t = targetPlayer(u);
         Suspect s = u.targetSuspect;
         double tx, tz;
+        if (t != null && u.ticket != null) { // a traffic stop: to the driver's window with the ticket book
+            Car in = plugin.jobs.riding(t);
+            double dist = Math.hypot(t.getX() - u.ox, t.getZ() - u.oz);
+            if (t.getWorld() != w || in != null && Math.abs(in.speed) > 0.25 || dist > 30 || in == null && dist > 8 && moved.getOrDefault(t.getUniqueId(), 0.0) > 0.12) {
+                failedToStop(u, t);
+                return;
+            }
+            if (dist < 2.6) {
+                face(m, new double[]{u.ox, u.oy, u.oz}, t);
+                writeTicket(u, t);
+                back(u, now);
+                return;
+            }
+            walk(m, u, t.getX(), t.getZ(), 0.16);
+            return;
+        }
         if (t != null) {
             if (t.getWorld() != w || isHeld(t) && held.get(t.getUniqueId()).unit != u || level(t) <= 0 && !isHeld(t)) {
                 back(u, now);
@@ -1457,7 +1483,141 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         Car c = plugin.jobs.riding(p);
         if (c == null || c.npc || plugin.licences.has(p, "B") || "scooter".equals(c.lay(plugin.catalog).kind) || !c.seat(plugin, 0).getPassengers().contains(p) || exempt(p)) return;
         if (!policeNear(p.getLocation(), cfgD("licence-seen-distance", 24))) return;
-        if (unlicensed.put(p.getUniqueId(), c) == null) offence(p, "driving without a licence", 1, false);
+        if (unlicensed.containsKey(p.getUniqueId()) || stopping(p)) return;
+        unlicensed.put(p.getUniqueId(), c);
+        minor(p, c, "driving without a licence", cfg("fines.no-licence", 500), 0, true);
+    }
+
+    // ---------------------------------------------------------------------------------------------- traffic stops
+
+    /** Being pulled over for a ticket now. */
+    boolean stopping(Player p) {
+        for (Unit u : units) if (u.ticket != null && p.getUniqueId().equals(u.targetPlayer)) return true;
+        return false;
+    }
+
+    /**
+     * A minor traffic offence the police saw (speeding, a red light, no licence): a police car pulls in behind with its
+     * lights on and the driver has pull-over-seconds to stop. The officer walks to the window and writes a ticket: a
+     * fine and licence points, or with no licence a fine and the car goes to the impound. No taser, no arrest. Driving
+     * off makes it "failing to stop": wanted, a chase as before. Someone already wanted just gets it added.
+     */
+    void minor(Player p, Car car, String crime, long fine, int points, boolean noLicence) {
+        if (exempt(p) || onDuty(p)) return;
+        if (level(p) > 0 || !plugin.getConfig().getBoolean("police.traffic-stops", true)) {
+            offence(p, crime, 1, false);
+            return;
+        }
+        if (stopping(p)) return;
+        int now = plugin.ticks();
+        ticketAt.put(p.getUniqueId(), now);
+        Location near = p.getLocation();
+        Unit u = dispatch(near, 25, 70, null, near, 22);
+        if (u == null) u = dispatch(near, 15, 110, null, null, 0);
+        if (u == null) { // no road to send a car along: the old way
+            offence(p, crime, 1, false);
+            return;
+        }
+        u.targetPlayer = p.getUniqueId();
+        u.ticket = crime;
+        u.fine = fine;
+        u.points = points;
+        u.noLicence = noLicence;
+        Traffic.Driver d = plugin.traffic.driver(u.car);
+        d.chasePlayer = p.getUniqueId();
+        d.pullOver = true;
+        p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BELL, SoundCategory.PLAYERS, 0.7f, 0.9f);
+        p.showTitle(Title.title(Component.empty(), Component.text("Police: " + crime + ". Pull over.", NamedTextColor.GOLD),
+                Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(2200), Duration.ofMillis(400))));
+        plugin.tell(p, "The police saw that: " + crime + ". A police car is coming to pull you over. Stop at the kerb and wait in the car: "
+                + "it's a ticket (" + Money.fmt(fine) + (points > 0 ? ", " + points + " licence points" : "") + (noLicence ? ", and the car goes to the impound" : "")
+                + "), not an arrest. Drive off and you're wanted for failing to stop.");
+        plugin.getLogger().info("Traffic stop: " + p.getName() + " for " + crime + " (police car " + u.car.id + ")");
+    }
+
+    /** Every tick of a traffic stop's police car while it drives up: the countdown, and failing to stop. True to stop
+     *  the usual chase code for this tick. */
+    private boolean pullingOver(Unit u, Player p, int now) {
+        Car in = plugin.jobs.riding(p);
+        double dist = Math.hypot(p.getX() - u.car.x, p.getZ() - u.car.z);
+        if (u.closeAt == 0 && dist < 35) u.closeAt = now;
+        boolean stopped = in == null || Math.abs(in.speed) < 0.05;
+        int limit = 20 * cfg("pull-over-seconds", 15);
+        if (u.closeAt > 0 && !stopped && (now - u.closeAt > limit || dist > 120)) {
+            failedToStop(u, p);
+            return true;
+        }
+        if (u.closeAt > 0 && !stopped && now - u.toldAt >= 20) {
+            u.toldAt = now;
+            p.sendActionBar(Component.text("Police: pull over and stop (" + Math.max(0, (limit - (now - u.closeAt)) / 20) + " s)", NamedTextColor.GOLD));
+        }
+        return false;
+    }
+
+    /** They drove (or ran) off from a traffic stop: wanted, and the chase is on. */
+    private void failedToStop(Unit u, Player p) {
+        String crime = u.ticket;
+        u.ticket = null;
+        Traffic.Driver d = plugin.traffic.driver(u.car);
+        if (d != null) d.pullOver = false;
+        offence(p, "failing to stop", cfg("fail-to-stop-wanted", 2), false);
+        Wanted w = wanted.get(p.getUniqueId());
+        if (w != null && crime != null) w.crimes.add(crime);
+        plugin.getLogger().info("Failed to stop: " + p.getName() + " (" + crime + ")");
+    }
+
+    /** The officer at the window: the fine, the points (too many and the licence is suspended), the receipt. */
+    private void writeTicket(Unit u, Player p) {
+        String crime = u.ticket;
+        u.ticket = null;
+        Traffic.Driver d = plugin.traffic.driver(u.car);
+        if (d != null) d.pullOver = false;
+        ticketAt.put(p.getUniqueId(), plugin.ticks());
+        long fine = u.fine, paid = Math.min(fine, Math.max(0, plugin.money.cash(p)));
+        if (paid > 0) plugin.money.take(p, paid);
+        String extra = "";
+        if (u.points > 0 && plugin.money.has(p, "B")) {
+            int total = plugin.money.addPoints(p, u.points);
+            int ban = cfg("licence-points-ban", 12);
+            if (total >= ban) {
+                plugin.money.revoke(p, "B");
+                plugin.money.revoke(p, "theory:B");
+                plugin.money.addPoints(p, -total);
+                extra = " That's " + total + " points: your car licence is suspended. Take the tests again at the driving school (phone, Licences).";
+                plugin.getLogger().info("Licence suspended: " + p.getName() + " (" + total + " points)");
+            } else extra = " You have " + total + " of " + ban + " points: at " + ban + " your licence is suspended.";
+        }
+        Car car = plugin.jobs.riding(p);
+        if (u.noLicence) {
+            Car bad = unlicensed.remove(p.getUniqueId());
+            if (bad == null) bad = car;
+            if (bad != null && p.getUniqueId().toString().equals(bad.owner) && !bad.work) {
+                Car imp = bad;
+                if (car == imp) p.leaveVehicle();
+                plugin.getServer().getScheduler().runTaskLater(plugin, () -> impound(imp), 40);
+                extra += " Your car is going to the impound lot.";
+            }
+        }
+        ItemStack it = new ItemStack(Material.PAPER);
+        String when = new java.text.SimpleDateFormat("d MMM HH:mm").format(new java.util.Date());
+        it.editMeta(m -> {
+            m.setItemModel(new org.bukkit.NamespacedKey("realmcity", "ticket"));
+            m.itemName(Component.text("Traffic ticket", NamedTextColor.GOLD));
+            m.setMaxStackSize(1);
+            List<Component> lore = new ArrayList<>();
+            lore.add(Component.text(crime, NamedTextColor.WHITE));
+            lore.add(Component.text("Fine " + Money.fmt(fine) + (paid < fine ? " (paid " + Money.fmt(paid) + ")" : " (paid)"), NamedTextColor.GRAY));
+            if (u.points > 0) lore.add(Component.text(u.points + " licence points", NamedTextColor.GRAY));
+            if (u.noLicence) lore.add(Component.text("No licence: vehicle impounded", NamedTextColor.GRAY));
+            lore.add(Component.text(when + ", Realm City Police", NamedTextColor.DARK_GRAY));
+            m.lore(lore);
+        });
+        p.getInventory().addItem(it);
+        p.getWorld().playSound(p.getLocation(), "realmcity:police.ticket", SoundCategory.PLAYERS, 1f, 1f);
+        say(p, "Police", "That was " + crime + ". Here's your ticket. Drive safely.");
+        plugin.tell(p, "Ticket: " + crime + ". Fine " + Money.fmt(fine) + (paid < fine ? " (you only had " + Money.fmt(paid) + ")" : "") + "."
+                + (u.points > 0 && plugin.money.has(p, "B") ? " " + u.points + " licence points." : "") + extra);
+        plugin.getLogger().info("Ticket: " + p.getName() + " for " + crime + ", fine " + paid + "/" + fine + (u.points > 0 ? ", " + u.points + " points" : "") + (u.noLicence ? ", no licence" : ""));
     }
 
     /** Takes a car to the impound lot: the owner pays the fine (phone, My car) to drive it away. */
@@ -3276,6 +3436,19 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 if (c.occupied()) for (int i = 0; i < 4; i++) if (c.rider(i) != null) c.rider(i).leaveVehicle();
                 impound(c);
                 plugin.tell(p, "Impounded.");
+            }
+            case "ticket" -> { // staff, for testing: /police ticket <player> [speeding|red|licence] pulls them over
+                Player t = a.length > 1 ? plugin.getServer().getPlayer(a[1]) : null;
+                if (!admin || t == null) {
+                    plugin.deny(s, "/police ticket <player> [speeding|red|licence]");
+                    return true;
+                }
+                String kind = a.length > 2 ? a[2].toLowerCase() : "speeding";
+                Car c = plugin.jobs.riding(t);
+                if (kind.startsWith("red")) minor(t, c, "running a red light", cfg("fines.red-light", 200), cfg("points.red-light", 3), false);
+                else if (kind.startsWith("lic")) minor(t, c, "driving without a licence", cfg("fines.no-licence", 500), 0, true);
+                else minor(t, c, "speeding", cfg("fines.speeding", 150), cfg("points.speeding", 3), false);
+                plugin.tell(s, stopping(t) ? "A police car is on its way to pull " + t.getName() + " over." : "No traffic stop (wanted already, or exempt).");
             }
             case "clear", "free", "release" -> {
                 if (!admin || a.length < 2) {

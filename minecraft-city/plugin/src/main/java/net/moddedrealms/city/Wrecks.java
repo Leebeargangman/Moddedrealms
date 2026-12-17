@@ -27,6 +27,7 @@ final class Wrecks {
 
     private final CityPlugin plugin;
     private final Set<String> towing = new HashSet<>();
+    private final Set<String> claimed = new HashSet<>(); // wrecks a tow truck driver (the job) is coming for
 
     Wrecks(CityPlugin plugin) {
         this.plugin = plugin;
@@ -162,7 +163,7 @@ final class Wrecks {
                 double[] b = c.at(plugin.catalog, 8, L.height * 0.8, 8 + L.length * 0.35);
                 c.bukkitWorld(plugin).spawnParticle(c.health < 20 ? Particle.LARGE_SMOKE : Particle.SMOKE, b[0], b[1], b[2], c.health < 20 ? 2 : 1, 0.15, 0.05, 0.15, 0.01);
             }
-            if (!c.wrecked() || towing.contains(c.id) || c.occupied()) continue;
+            if (!c.wrecked() || towing.contains(c.id) || claimed.contains(c.id) || c.occupied()) continue;
             int wait = (int) (20 * (c.npc ? cfg("npc-wreck-seconds", 30) : cfg("abandoned-wreck-seconds", 600)));
             if (now - c.wreckedAt > wait) tow(c, null);
         }
@@ -171,7 +172,7 @@ final class Wrecks {
     /** A tow truck comes for a wreck: it pulls up, and a few seconds later both are gone. A player's car is fixed at
      *  the impound lot (or where it stands, if none is marked) and the owner pays the bill to drive it away. */
     void tow(Car c, Player by) {
-        if (towing.contains(c.id)) {
+        if (towing.contains(c.id) || claimed.contains(c.id)) {
             if (by != null) plugin.deny(by, "The tow truck is already on its way.");
             return;
         }
@@ -206,20 +207,36 @@ final class Wrecks {
                 return;
             }
             if (c.occupied()) return; // someone got back in: try again later
-            long fee = bill(c) + towFee();
-            fix(c);
-            c.stolenBy = null;
-            c.reported = false;
-            c.locked = true;
-            c.impoundFine += fee;
-            Location lot = plugin.services.get("impound");
-            if (lot != null) plugin.cars.moveTo(c, lot);
-            plugin.cars.markDirty();
-            Player o = owner(c);
-            if (o != null) plugin.tell(o, "Your " + c.lay(plugin.catalog).name.toLowerCase() + " was towed " + (lot != null ? "to the impound lot " : "")
-                    + "and fixed. Pay the " + Money.fmt(fee) + " bill in your phone (My car) to drive it away.");
-            plugin.getLogger().info("Towed and fixed: car " + c.id + " of " + c.owner + ", bill " + fee);
+            impounded(c, null);
         }, 100);
+    }
+
+    /** A tow truck driver (the job) is on the way to this wreck (or no longer is). */
+    void claim(Car c, boolean on) {
+        if (on) claimed.add(c.id);
+        else claimed.remove(c.id);
+    }
+
+    /** Being towed or claimed for a tow. */
+    boolean busy(Car c) {
+        return towing.contains(c.id) || claimed.contains(c.id);
+    }
+
+    /** A player's wreck at the impound lot: fixed, and the owner pays the bill (and the tow) to drive it away. */
+    void impounded(Car c, Player by) {
+        long fee = bill(c) + towFee();
+        fix(c);
+        c.stolenBy = null;
+        c.reported = false;
+        c.locked = true;
+        c.impoundFine += fee;
+        Location lot = plugin.services.get("impound");
+        if (lot != null) plugin.cars.moveTo(c, lot);
+        plugin.cars.markDirty();
+        Player o = owner(c);
+        if (o != null) plugin.tell(o, "Your " + c.lay(plugin.catalog).name.toLowerCase() + " was towed " + (lot != null ? "to the impound lot " : "")
+                + (by != null ? "by " + by.getName() + " " : "") + "and fixed. Pay the " + Money.fmt(fee) + " bill in your phone (My car) to drive it away.");
+        plugin.getLogger().info("Towed and fixed: car " + c.id + " of " + c.owner + ", bill " + fee + (by != null ? " (tow job: " + by.getName() + ")" : ""));
     }
 
     /** Good as new: full health, every door back on, the debris swept up (redrawn if it is out). */
