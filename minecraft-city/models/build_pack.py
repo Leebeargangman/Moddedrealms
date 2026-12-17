@@ -15,6 +15,7 @@ import catalog
 import sounds
 import transit
 import navigation
+import signals
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -26,7 +27,8 @@ def square(im):
     return im if im.size == (n, n) else im.resize((n, n), Image.LANCZOS if min(im.size) > 16 else Image.NEAREST)
 
 
-SUBTITLES = {"autopilot.on": "Autopilot engaged", "autopilot.off": "Take the wheel",
+SUBTITLES = {"police.ticket": "Ticket prints",
+             "autopilot.on": "Autopilot engaged", "autopilot.off": "Take the wheel",
              "autopilot.arrive": "Destination reached", "gps.turn": "Turn approaching",
              "bus.door_open": "Bus doors open", "bus.door_close": "Bus doors close",
              "bus.bell": "Stop bell rings", "bus.next_stop": "Next stop chime",
@@ -71,10 +73,10 @@ def build(out_dir):
         "description": [{"text": "Realm City", "color": "#F08A5D"}, {"text": " - models, furniture, cars", "color": "gray"}],
         "min_format": 75, "max_format": 99}}, indent=1).encode()}
     used = set()
-    for name, m in {**MODELS, **transit.MODELS, **navigation.MODELS}.items():
+    for name, m in {**MODELS, **transit.MODELS, **navigation.MODELS, **signals.MODELS}.items():
         j = m.json(FIT)
         j["display"] = gun_display(m, GUNS[name]) if name in GUNS else icon_display(m)
-        if name == "travel_card":
+        if name in ("travel_card", "ticket"):
             j["display"]["gui"] = {"rotation": [0, 0, 0], "scale": [1.1]*3}
             for side, angle in (("right", -18), ("left", 18)):
                 j["display"]["firstperson_"+side+"hand"] = {

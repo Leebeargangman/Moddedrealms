@@ -92,6 +92,33 @@ outside the furniture menu. All IDs below use the `realmcity:` namespace.
 | --- | --- | --- | --- | --- | --- | --- |
 | U+E100 | U+E101 | U+E102 | U+E103 | U+E104 | U+E105 | U+E106 |
 
+## Traffic signals and tickets (1.19)
+
+![Pole and arm above a crossing, the four lamp states, pedestrian symbols and ticket](previews/signals.png)
+
+Run `python3 signals_preview.py` to render this sheet. Use one item display per post, swapping
+its paper's `minecraft:item_model` when the state changes. The old two-way `traffic_light` in
+the furniture menu stays static. These new IDs use the `realmcity:` namespace.
+
+Place the display at the pavement surface. All three posts use transform `none`, scale **2**,
+translation **[0, 3, 0]** (base at model [8, -16, 8]). Aim local +Z towards approaching traffic
+or pedestrians. Set entity yaw to that facing yaw + 180°. Rotate the offsets below by the facing
+yaw. For traffic travelling north, the lamp faces south, entity yaw is 180° and the arm extends
+west from the east kerb.
+
+| Item model | Centre of lit face in blocks from base [x, y, z] |
+| --- | --- |
+| `traffic_light_<state>` | [0, 3.75, 0.5] |
+| `traffic_light_arm_<state>` | [-2.5, 4.75, 0.5], 3.625 blocks clear below the head |
+| `ped_signal_walk`, `ped_signal_stop` | [0, 2.5, 0.5] |
+
+Use `red`, `amber`, `green` or `off` for either road light. The table gives the middle (amber)
+lens. Red is 0.6875 higher, green 0.6875 lower. Only the active lens or pedestrian symbol emits light.
+
+Give the driver paper with item model `realmcity:ticket` at normal scale. The receipt artwork
+is generic so the offence, fine and points can go in the item lore. Play `realmcity:police.ticket`
+once at pitch 1 on issue (printer feed and cut, 8-block attenuation, English subtitle).
+
 Models are only for what vanilla can't do well: sofas and chairs, kitchens, screens, bathrooms, cars and street
 props. Beds, bookshelves, plants in pots, rugs (carpet) and lights (froglights in the ceiling) are vanilla blocks,
 because they already look right in Minecraft. Kitchen counters are exactly one block tall so vanilla blocks and

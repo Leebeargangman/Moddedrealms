@@ -412,6 +412,21 @@ def cue(notes, decay, peak):
     return norm(out, peak), 8
 
 
+def ticket_printer():
+    """Two short roller feeds and a spring-loaded cutter."""
+    out = np.zeros(int(.72*SR))
+    for at, duration, speed in ((0, .24, 86), (.29, .19, 102)):
+        x = t(duration)
+        phase = 2*np.pi*speed*(x - .008*(1-np.exp(-x/.008)))
+        rasp = norm(band(noise(duration), 1400, 6200)) * (.55 + .45*np.cos(phase))
+        motor = .12*np.sin(phase*4) + .05*np.sin(phase*8)
+        j = int(at*SR)
+        out[j:j+len(x)] += fades(rasp + motor, .012, .022)
+    cut = band(noise(.16), 850, 6800)*np.exp(-t(.16)/.017)
+    out[-len(cut):] += fades(norm(cut) + .48*damped(215, .029, .16), .002, .03)
+    return norm(out, .58)
+
+
 def sounds():
     """name -> (signal, attenuation distance in blocks)."""
     s = {}
@@ -437,6 +452,7 @@ def sounds():
               "autopilot.off": cue([(0, 988), (.14, 622), (.29, 622)], .066, .57),
               "autopilot.arrive": cue([(0, 740), (.14, 988), (.35, 1175)], .21, .42),
               "gps.turn": cue([(0, 831)], .085, .25)})
+    s["police.ticket"] = (ticket_printer(), 8)
     return s
 
 
