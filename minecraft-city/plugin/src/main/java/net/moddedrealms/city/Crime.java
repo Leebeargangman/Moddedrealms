@@ -187,6 +187,11 @@ final class Crime implements Listener {
     public void onPunch(PrePlayerAttackEntityEvent e) {
         if (!(e.getAttacked() instanceof Mannequin m)) return;
         String k = kind(m);
+        if (Police.OFFICER.equals(k)) { // police officers can be hit too (a serious crime)
+            e.setCancelled(true);
+            plugin.police.officerPunched(e.getPlayer(), m);
+            return;
+        }
         if (k == null || !HURTABLE.contains(k)) return;
         e.setCancelled(true);
         hurt(e.getPlayer(), m, 2.0, false);
