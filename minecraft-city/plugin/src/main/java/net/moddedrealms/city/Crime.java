@@ -322,7 +322,7 @@ final class Crime implements Listener {
                     double x = Math.floor(cx) + dx + 0.5, z = Math.floor(cz) + dz + 0.5;
                     for (int dy = -1; dy <= 3; dy++) {
                         double y = base + dy;
-                        if (Police.standable(w, x, y, z) && w.getBlockAt((int) Math.floor(x), (int) Math.floor(y) - 1, (int) Math.floor(z)).isSolid()
+                        if (roomy(w, x, y, z) && w.getBlockAt((int) Math.floor(x), (int) Math.floor(y) - 1, (int) Math.floor(z)).isSolid()
                                 && w.getHighestBlockYAt((int) Math.floor(x), (int) Math.floor(z)) > y + 2)
                             return new Location(w, x, y, z, random.nextFloat() * 360, 0);
                     }
@@ -463,7 +463,8 @@ final class Crime implements Listener {
                     if (random.nextDouble() < 0.4) {
                         double rad = Math.toRadians(to.getYaw());
                         double nx = to.getX() - Math.sin(rad) * 0.8, nz = to.getZ() + Math.cos(rad) * 0.8;
-                        if (l.contains((int) Math.floor(nx), (int) Math.floor(nz)) && Police.standable(w, nx, to.getY(), nz)
+                        double mx = (to.getX() + nx) / 2, mz = (to.getZ() + nz) / 2; // the way there too: no cutting a corner
+                        if (l.contains((int) Math.floor(nx), (int) Math.floor(nz)) && roomy(w, nx, to.getY(), nz) && roomy(w, mx, to.getY(), mz)
                                 && w.getBlockAt((int) Math.floor(nx), (int) Math.floor(to.getY()) - 1, (int) Math.floor(nz)).isSolid()) {
                             to.setX(nx);
                             to.setZ(nz);
@@ -494,13 +495,21 @@ final class Crime implements Listener {
         }
     }
 
+    /** Room for a whole person here (their body is about 0.6 wide): no standing half inside a wall. */
+    private static boolean roomy(World w, double x, double y, double z) {
+        for (double dx = -0.3; dx <= 0.3; dx += 0.6)
+            for (double dz = -0.3; dz <= 0.3; dz += 0.6)
+                if (!Police.standable(w, x + dx, y, z + dz)) return false;
+        return true;
+    }
+
     /** A random spot on the ground floor of a lot, under a roof. */
     private Location randomIndoor(World w, Lots.Lot l) {
         for (int t = 0; t < 30; t++) {
             double x = l.x + 2 + random.nextInt(Math.max(1, l.sx - 4)) + 0.5, z = l.z + 2 + random.nextInt(Math.max(1, l.sz - 4)) + 0.5;
             for (int dy = -1; dy <= 3; dy++) {
                 double y = l.y + 1 + dy;
-                if (Police.standable(w, x, y, z) && w.getBlockAt((int) Math.floor(x), (int) Math.floor(y) - 1, (int) Math.floor(z)).isSolid()
+                if (roomy(w, x, y, z) && w.getBlockAt((int) Math.floor(x), (int) Math.floor(y) - 1, (int) Math.floor(z)).isSolid()
                         && w.getHighestBlockYAt((int) Math.floor(x), (int) Math.floor(z)) > y + 2)
                     return new Location(w, x, y, z, random.nextFloat() * 360, 0);
             }

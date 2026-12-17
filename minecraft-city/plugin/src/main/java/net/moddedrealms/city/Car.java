@@ -570,6 +570,7 @@ final class Car {
         }
         if (hasDriver) stopTicks = 0;
         if (stallTicks > 0 && --stallTicks == 0 && hasDriver) startEngine(plugin);
+        if (usesFuel(plugin) && fuel <= 0 && autopilot) plugin.autopilot.stop(this, "The battery went flat. Call roadside rescue: phone, Fuel."); // never drives itself on empty
         if (engineOn && usesFuel(plugin) && fuel <= 0) { // out of fuel: it splutters and dies
             engineOn = false;
             sound(plugin, "car.stop", 0.9f, 0.8f);

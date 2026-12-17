@@ -348,3 +348,8 @@ autopilot:
 # Phone 2 (1.19): turn-by-turn GPS, sold at the car dealer
 phone2:
   price: 1500
+
+# Wild farm animals (world generation puts cows, sheep, pigs, chickens and horses in every new chunk): cleared as
+# chunks load and never spawned again. Named, leashed, tamed or ridden animals stay.
+animals:
+  clear-wild: true

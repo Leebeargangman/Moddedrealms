@@ -283,7 +283,7 @@ final class Autopilot {
         Traffic.Driver d = plugin.traffic.driver(c);
         String why = d == null || d.why.isEmpty() ? "" : "   (" + d.why.replaceAll(" [0-9a-f]{8}.*$", "").replaceAll(" car [0-9a-f-]+", "") + ")";
         return Component.text("AUTOPILOT", NamedTextColor.AQUA).append(Component.text(" to " + (t == null ? "?" : t.label) + "   "
-                + (int) Math.round(Math.abs(c.speed) * 72) + " km/h" + why, NamedTextColor.WHITE))
+                + (int) Math.round(Math.abs(c.speed) * 72) + " km/h" + (c.usesFuel(plugin) ? "   battery " + (int) Math.ceil(c.fuel) + "%" : "") + why, NamedTextColor.WHITE))
                 .append(Component.text("   W or S to take over", NamedTextColor.DARK_GRAY));
     }
 
