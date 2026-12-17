@@ -35,7 +35,7 @@ tex("fleet_stripes", fit=True)(lambda: patrol(False))
 @tex("fleet_route", fit=True)
 def route():
     im = vgrad((16, 23, 31), (16, 23, 31), 36, 128)
-    ctext(ImageDraw.Draw(im), (64, 16), "7  PLAZA", 25, "#ffbf41")
+    ctext(ImageDraw.Draw(im), (64, 16), "CITY BUS", 22, "#ffbf41")
     return im
 
 

@@ -46,6 +46,25 @@ Read `furniture.json` → `vehicles` by ID. Keep the legacy `car` section for en
 - The handheld item uses `minecraft:item_model="realmcity:hacking_device"`. It has its own menu and
   first-person transforms and stays out of the furniture menu.
 
+## Bus service (1.18)
+
+![Numbered route boards and stops, shelter map and travel card](previews/transit.png)
+
+Run `python3 transit_preview.py` to render the sheet. `transit.py` adds ten item models outside the
+furniture menu. Use the `realmcity:` namespace, display transform `none`, bottom anchoring and yaw + 180°
+as for the bus body. Routes 1–4 use amber, mint, coral and violet. Each has a large numeral as well.
+
+| Model | Scale | Position |
+| --- | --- | --- |
+| `bus_board_1` through `bus_board_4` | 2.375 | Match the body exactly, including teleport duration. Layout point [8, 0, 8], zero offset. The panel itself sits above the windscreen, covering the default CITY BUS label. |
+| `bus_stop_sign_1` through `bus_stop_sign_4` | 1.5 | Pole base at pavement level, three blocks tall, readable from both sides. The preview puts it 2.2 blocks to the left as viewed from the street and 0.3 forward of the shelter centre. |
+| `bus_map` | 2 | On the rear glass of `bus_shelter`, same yaw. Shelter point [15.5, 8, 1] or local block offset [+0.9375, +1, -0.875], rotated with the shelter. Generic diagram only, no stop names or times. |
+| `travel_card` | 1 | Use the item model directly for the day pass in hand or in the phone menu. |
+
+Play `realmcity:bus.door_open` and `realmcity:bus.door_close` at the entrance (16 blocks).
+The single stop request ding is `realmcity:bus.bell` and the two-note announcement is
+`realmcity:bus.next_stop` (12 blocks each). All four are single plays with English subtitles.
+
 Models are only for what vanilla can't do well: sofas and chairs, kitchens, screens, bathrooms, cars and street
 props. Beds, bookshelves, plants in pots, rugs (carpet) and lights (froglights in the ceiling) are vanilla blocks,
 because they already look right in Minecraft. Kitchen counters are exactly one block tall so vanilla blocks and
