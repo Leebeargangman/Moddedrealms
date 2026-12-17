@@ -230,6 +230,20 @@ final class Phone implements Listener, TabExecutor {
             p.closeInventory();
             if (on != Jobs.Kind.POLICE) plugin.jobs.start(p, Jobs.Kind.POLICE);
         });
+        set(s, 9, icon(Material.LIGHT_BLUE_CONCRETE, "Bus driver", canDrive ? NamedTextColor.GOLD : NamedTextColor.GRAY,
+                "Drive a city bus round its route", "and stop at every bus stop.",
+                "Pays " + Money.fmt(plugin.getConfig().getLong("jobs.bus.per-stop", 30)) + " a stop, plus a bit a passenger.",
+                !canDrive ? "Needs a car licence (Licences)." : on == Jobs.Kind.BUS ? "You're on this shift now." : "Click to start a shift."), () -> {
+            p.closeInventory();
+            if (on != Jobs.Kind.BUS) plugin.jobs.start(p, Jobs.Kind.BUS);
+        });
+        set(s, 17, icon(Material.IRON_CHAIN, "Tow truck driver", canDrive ? NamedTextColor.GOLD : NamedTextColor.GRAY,
+                "Hook wrecks onto your tow truck", "and take them to the impound lot.",
+                "Pays " + Money.fmt(plugin.getConfig().getLong("jobs.tow.base", 80)) + " a tow, more for long ones.",
+                !canDrive ? "Needs a car licence (Licences)." : on == Jobs.Kind.TOW ? "You're on this shift now." : "Click to start a shift."), () -> {
+            p.closeInventory();
+            if (on != Jobs.Kind.TOW) plugin.jobs.start(p, Jobs.Kind.TOW);
+        });
         if (shift != null) set(s, 16, icon(Material.BARRIER, "End shift", NamedTextColor.RED,
                 shift.kind.title + ": " + shift.done + " done, " + Money.fmt(shift.earned) + " earned",
                 shift.car != null && !shift.ownCar ? "The work car goes back to the depot." : ""), () -> {
@@ -306,6 +320,14 @@ final class Phone implements Listener, TabExecutor {
                 "Fare " + Money.fmt(plugin.buses.fare()) + ", day pass " + Money.fmt(plugin.buses.passPrice()) + ".", "Click for the routes and the nearest stop.");
         bus.editMeta(m -> m.setItemModel(new org.bukkit.NamespacedKey("realmcity", Buses.PASS)));
         set(s, 32, bus, () -> plugin.buses.open(p));
+        Car auto = plugin.autopilot.nearestOwn(p);
+        Car in = plugin.jobs.riding(p);
+        boolean seated = in != null && in == auto;
+        set(s, 33, icon(Material.LIGHTNING_ROD, "Autopilot", auto != null ? NamedTextColor.AQUA : NamedTextColor.GRAY,
+                "The Autopilot car drives itself.", auto == null ? "Buy one at the car dealer." : seated && in.autopilot ? "Click to switch it off."
+                        : seated ? "Click to pick where to go." : "Click to summon it to you.",
+                "W or S takes the wheel back."), () -> plugin.autopilot.open(p));
+        set(s, 34, plugin.navigation.icon(p), () -> plugin.navigation.buy(p));
         set(s, 31, icon(Material.BOOK, "Help", NamedTextColor.WHITE,
                 "/city or /where: where you are", "/city spawn: City Plaza", "/job: your job, /job quit: end a shift",
                 "/money: your cash, /pay: send money", "/taxi: call a taxi, /bus: the nearest bus stop", "/licence: licences", "Lost your phone? /phone"), null);
@@ -389,6 +411,7 @@ final class Phone implements Listener, TabExecutor {
         set(s, 31, icon(Material.OAK_SIGN, "How it works", NamedTextColor.WHITE, "Your new car is parked at the kerb", "next to you. You can own " + max + " cars.",
                 "You own " + carsOwned(p) + ". Find one: phone, My car.", "Driving needs a car licence (B).",
                 plugin.fuel.enabled() ? "Fill up at a petrol station: phone, Fuel." : ""), null);
+        set(s, 29, plugin.navigation.icon(p), () -> plugin.navigation.buy(p));
         set(s, 35, icon(Material.ARROW, "Back", NamedTextColor.WHITE), () -> open(p));
         p.openInventory(s.inv);
     }
@@ -831,7 +854,7 @@ final class Phone implements Listener, TabExecutor {
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> opts = new ArrayList<>();
         switch (cmd.getName()) {
-            case "job" -> { if (a.length == 1) opts.addAll(List.of("delivery", "courier", "taxi", "ride", "paramedic", "firefighter", "police", "quit", "info")); }
+            case "job" -> { if (a.length == 1) opts.addAll(List.of("delivery", "courier", "taxi", "ride", "paramedic", "firefighter", "police", "bus", "tow", "quit", "info")); }
             case "money" -> {
                 if (a.length == 1) {
                     opts.add("top");

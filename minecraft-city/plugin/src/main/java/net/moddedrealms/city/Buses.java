@@ -82,6 +82,7 @@ final class Buses implements Listener, TabExecutor {
     final List<Stop> stops = new ArrayList<>();
     final Map<Integer, Run> runs = new LinkedHashMap<>();
     private boolean planned;
+    final java.util.Set<Integer> driven = new java.util.HashSet<>(); // routes a player drives (the bus driver job): no NPC bus
 
     Buses(CityPlugin plugin) {
         this.plugin = plugin;
@@ -231,7 +232,7 @@ final class Buses implements Listener, TabExecutor {
     }
 
     /** How far right of the lane line the pavement starts: the first spot that is raised or not road. */
-    private static double pavement(World w, Roads.Lane lane, double x, double y, double z) {
+    static double pavement(World w, Roads.Lane lane, double x, double y, double z) {
         var road = w.getBlockAt((int) Math.floor(x), (int) Math.floor(y) - 1, (int) Math.floor(z)).getType();
         for (double d = 2.5; d <= 8; d += 0.5) {
             double px = x - lane.dz * d, pz = z + lane.dx * d;
@@ -312,7 +313,7 @@ final class Buses implements Listener, TabExecutor {
         if (g == null) return;
         for (Run r : runs.values()) {
             List<Stop> route = route(r.route);
-            if (route.size() < 2) continue;
+            if (route.size() < 2 || driven.contains(r.route)) continue;
             if (r.bus != null && (!plugin.cars.cars.containsKey(r.bus.id) || plugin.traffic.driver(r.bus) == null || r.bus.wrecked())) {
                 plugin.getLogger().info("Bus on route " + r.route + " gone" + (r.bus.wrecked() ? " (wrecked)" : ""));
                 stopBus(r, "The bus can't go on, sorry. Sneak to get off.");
@@ -441,6 +442,53 @@ final class Buses implements Listener, TabExecutor {
             }
         }
         stopBus(r, "The bus can't find its way, sorry. Sneak to get off.");
+    }
+
+    // ---------------------------------------------------------------------------------------------- the bus driver job
+
+    /** The route a new bus driver gets: the one with a stop nearest them that nobody drives yet (0: none). */
+    int routeFor(Player p) {
+        int best = 0;
+        double bd = Double.MAX_VALUE;
+        for (int r = 1; r <= 4; r++) {
+            if (driven.contains(r) || route(r).size() < 2) continue;
+            Stop s = nearest(p.getLocation(), r);
+            double d = s == null ? Double.MAX_VALUE / 2 : s.distanceTo(p);
+            if (d < bd) {
+                bd = d;
+                best = r;
+            }
+        }
+        return best;
+    }
+
+    /** A player drives this route now: the NPC bus goes (anyone on it gets off). */
+    void takeOver(int route) {
+        driven.add(route);
+        Run r = runs.get(route);
+        if (r != null && r.bus != null) stopBus(r, "This bus is going out of service, sorry.");
+    }
+
+    void giveBack(int route) {
+        driven.remove(route);
+    }
+
+    int routeSize(int route) {
+        return route(route).size();
+    }
+
+    Stop stopOf(int route, int i) {
+        List<Stop> r = route(route);
+        return r.isEmpty() ? null : r.get(Math.floorMod(i, r.size()));
+    }
+
+    /** The index on a route of its stop nearest a spot. */
+    int nearestIndex(int route, Location at) {
+        List<Stop> r = route(route);
+        int best = 0;
+        for (int i = 0; i < r.size(); i++)
+            if (Math.hypot(r.get(i).x - at.getX(), r.get(i).z - at.getZ()) < Math.hypot(r.get(best).x - at.getX(), r.get(best).z - at.getZ())) best = i;
+        return best;
     }
 
     /** Takes a route's bus away (telling anyone on it), so a new one comes later. */

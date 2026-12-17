@@ -298,14 +298,16 @@ final class CityPlan {
                 continue;
             }
             Target t = gps.get(p.getUniqueId());
-            String text = where(p.getLocation(), t);
+            Component nav = plugin.navigation.bar(p, t); // Phone 2: turn by turn
+            String text = nav != null ? net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(nav) : where(p.getLocation(), t);
+            Component name = nav != null ? nav : Component.text(text, NamedTextColor.WHITE);
             if (t != null) beacon(p, t);
             if (bar == null) {
-                bar = BossBar.bossBar(Component.text(text, NamedTextColor.WHITE), 1f, colour(district(p.getX(), p.getZ())), BossBar.Overlay.PROGRESS);
+                bar = BossBar.bossBar(name, 1f, colour(district(p.getX(), p.getZ())), BossBar.Overlay.PROGRESS);
                 bars.put(p.getUniqueId(), bar);
                 p.showBossBar(bar);
             } else if (!text.equals(shown.get(p.getUniqueId()))) {
-                bar.name(Component.text(text, NamedTextColor.WHITE));
+                bar.name(name);
                 bar.color(colour(district(p.getX(), p.getZ())));
             }
             shown.put(p.getUniqueId(), text);

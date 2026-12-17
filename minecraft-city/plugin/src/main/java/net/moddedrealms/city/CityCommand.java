@@ -491,6 +491,27 @@ final class CityCommand implements TabExecutor {
                 Player p = player(s);
                 if (p != null) plugin.wrecks.towMine(p);
             }
+            case "autopilot", "auto" -> { // the Autopilot car: /car autopilot (the app), /car autopilot <x> <z>, /car autopilot off
+                Player p = player(s);
+                if (p == null) return;
+                Car in = plugin.jobs.riding(p);
+                if (a.length > 1 && a[1].equalsIgnoreCase("off")) {
+                    if (in != null && in.autopilot) plugin.autopilot.stop(in, "Autopilot off.");
+                } else if (a.length > 2 && in != null) {
+                    try {
+                        plugin.autopilot.go(p, in, (int) Double.parseDouble(a[1]) + " " + (int) Double.parseDouble(a[2]), Double.parseDouble(a[1]), Double.parseDouble(a[2]));
+                    } catch (NumberFormatException e) {
+                        plugin.deny(s, "/car autopilot <x> <z>");
+                    }
+                } else plugin.autopilot.open(p);
+            }
+            case "summon" -> {
+                Player p = player(s);
+                if (p == null) return;
+                Car c = plugin.autopilot.nearestOwn(p);
+                if (c == null) plugin.deny(s, "Summon needs the Autopilot car (car dealer).");
+                else plugin.autopilot.summon(p, c);
+            }
             case "report" -> {
                 Player p = player(s);
                 if (p != null) plugin.theft.report(p);
@@ -701,7 +722,7 @@ final class CityCommand implements TabExecutor {
                         "list", "info", "check", "history", "rollback", "apply", "owner", "landmark", "remove", "demolish", "survey", "type", "types",
                         "lot", "lots", "generate"));
                 case "car" -> {
-                    opts.addAll(List.of("list", "call", "lock", "refuel", "repair", "tow", "report"));
+                    opts.addAll(List.of("list", "call", "lock", "refuel", "repair", "tow", "report", "autopilot", "summon"));
                     if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("give", "spawn", "park", "remove", "colours", "engines", "damage", "device"));
                 }
                 case "roads" -> opts.addAll(List.of("tool", "stop", "oneway", "speed", "link", "unlink", "add", "delete", "list", "clear", "import"));

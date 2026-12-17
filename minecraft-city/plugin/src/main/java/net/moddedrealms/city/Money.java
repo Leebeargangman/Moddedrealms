@@ -28,6 +28,7 @@ final class Money {
         // driving licences ("A", "B", "C", "TAXI") and driving-school progress ("paid:B": the course is paid for,
         // "theory:B": the theory test is passed)
         List<String> licences;
+        int points; // licence points from traffic tickets (1.19); too many and the car licence is suspended
     }
 
     boolean has(OfflinePlayer p, String what) {
@@ -40,6 +41,14 @@ final class Money {
         if (a.licences == null) a.licences = new ArrayList<>();
         if (!a.licences.contains(what)) a.licences.add(what);
         dirty = true;
+    }
+
+    /** Adds licence points (or takes them off); the new total. */
+    int addPoints(OfflinePlayer p, int n) {
+        Account a = of(p);
+        a.points = Math.max(0, a.points + n);
+        dirty = true;
+        return a.points;
     }
 
     void revoke(OfflinePlayer p, String what) {
