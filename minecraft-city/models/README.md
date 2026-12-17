@@ -65,6 +65,60 @@ Play `realmcity:bus.door_open` and `realmcity:bus.door_close` at the entrance (1
 The single stop request ding is `realmcity:bus.bell` and the two-note announcement is
 `realmcity:bus.next_stop` (12 blocks each). All four are single plays with English subtitles.
 
+## Autopilot and navigation (1.19)
+
+![Driver view, dashboard states, Phone 2, uniform textures and navigation cues](previews/navigation.png)
+
+Run `python3 navigation_preview.py` to render this sheet. Like the bus boards, these items stay
+outside the furniture menu. All IDs below use the `realmcity:` namespace.
+
+- On the electric car, use one of `autopilot_screen_off`, `autopilot_screen_on` and
+  `autopilot_screen_arrive`. Swap the item on the same display and hide it on wrecks.
+  Copy the body transform (layout point **[8, 0, 8]**, zero offset, scale **1.5**, bottom anchored,
+  transform `none`, yaw + 180°, teleport duration 2). The lit face points toward the seats at
+  [5.54, 10.36, 17.32] in the mesh. No second offset or turn is needed.
+- Set the upgraded phone's item model to `phone2` at normal scale. The map on the case is decorative.
+  Apply font `realmcity:gps` to just the symbol in the live directions. The 11-pixel white glyphs
+  take the text colour. Keep the distance and street name in the usual font.
+- Use `autopilot.on` for engagement, `autopilot.off` for taking control, `autopilot.arrive` at the
+  destination and `gps.turn` before a turn. Play once for the driver at pitch 1. Each has an
+  English subtitle and 8-block attenuation.
+- For the uniforms, set both `minecraft:item_model` (inventory icon) and the `asset_id` in
+  `minecraft:equippable` (worn layer) to the same namespaced ID at normal scale.
+  Use `realmcity:bus_driver_cap` in slot `head` and `realmcity:tow_vest` in slot `chest`.
+  The cap is a textured helmet layer with a flat band. Both leave skin and sleeves visible.
+
+| Straight | Left | Right | Slight left | Slight right | U-turn | Arrive |
+| --- | --- | --- | --- | --- | --- | --- |
+| U+E100 | U+E101 | U+E102 | U+E103 | U+E104 | U+E105 | U+E106 |
+
+## Traffic signals and tickets (1.19)
+
+![Pole and arm above a crossing, the four lamp states, pedestrian symbols and ticket](previews/signals.png)
+
+Run `python3 signals_preview.py` to render this sheet. Use one item display per post, swapping
+its paper's `minecraft:item_model` when the state changes. The old two-way `traffic_light` in
+the furniture menu stays static. These new IDs use the `realmcity:` namespace.
+
+Place the display at the pavement surface. All three posts use transform `none`, scale **2**,
+translation **[0, 3, 0]** (base at model [8, -16, 8]). Aim local +Z towards approaching traffic
+or pedestrians. Set entity yaw to that facing yaw + 180°. Rotate the offsets below by the facing
+yaw. For traffic travelling north, the lamp faces south, entity yaw is 180° and the arm extends
+west from the east kerb.
+
+| Item model | Centre of lit face in blocks from base [x, y, z] |
+| --- | --- |
+| `traffic_light_<state>` | [0, 3.75, 0.5] |
+| `traffic_light_arm_<state>` | [-2.5, 4.75, 0.5], 3.625 blocks clear below the head |
+| `ped_signal_walk`, `ped_signal_stop` | [0, 2.5, 0.5] |
+
+Use `red`, `amber`, `green` or `off` for either road light. The table gives the middle (amber)
+lens. Red is 0.6875 higher, green 0.6875 lower. Only the active lens or pedestrian symbol emits light.
+
+Give the driver paper with item model `realmcity:ticket` at normal scale. The receipt artwork
+is generic so the offence, fine and points can go in the item lore. Play `realmcity:police.ticket`
+once at pitch 1 on issue (printer feed and cut, 8-block attenuation, English subtitle).
+
 Models are only for what vanilla can't do well: sofas and chairs, kitchens, screens, bathrooms, cars and street
 props. Beds, bookshelves, plants in pots, rugs (carpet) and lights (froglights in the ceiling) are vanilla blocks,
 because they already look right in Minecraft. Kitchen counters are exactly one block tall so vanilla blocks and

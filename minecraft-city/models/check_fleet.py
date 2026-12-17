@@ -1,5 +1,6 @@
 """Check a built pack against the layouts shipped to Paper. Run with the path to the hosted ZIP."""
 import json
+from PIL import Image
 import math
 import sys
 from zipfile import ZipFile
@@ -7,6 +8,7 @@ from catalog import PLUGIN_RES, catalog
 from models import MODELS
 from textures import FIT
 import transit
+import navigation
 
 
 def check(path):
@@ -69,11 +71,34 @@ def check(path):
             assert max(b.to[1] for b in pole.boxes)*pole.scale/16 == 3
         events = json.loads(pack.read("assets/realmcity/sounds.json"))
         captions = json.loads(pack.read("assets/realmcity/lang/en_us.json"))
-        for sound in ("door_open", "door_close", "bell", "next_stop"):
-            e = events["bus."+sound]
-            assert captions[e["subtitle"]] != "bus."+sound
+        for sound in ("bus.door_open", "bus.door_close", "bus.bell", "bus.next_stop",
+                      "autopilot.on", "autopilot.off", "autopilot.arrive", "gps.turn"):
+            e = events[sound]
+            assert captions[e["subtitle"]] != sound
             path = e["sounds"][0]["name"].split(":")[1]
             assert pack.read("assets/realmcity/sounds/"+path+".ogg").startswith(b"OggS")
+        # Gaps in the font or a missing equipment layer are invisible to Paper.
+        root = "assets/realmcity/"
+        provider, = json.loads(pack.read(root+"font/gps.json"))["providers"]
+        assert provider["chars"] == ["".join(map(chr, range(0xe100, 0xe107)))]
+        with Image.open(pack.open(root+"textures/"+provider["file"].split(":")[1])) as strip:
+            assert strip.size == (77, 11)
+            assert all(strip.crop((x, 0, x+11, 11)).getbbox() for x in range(0, 77, 11))
+        for name in ("bus_driver_cap", "tow_vest"):
+            item = json.loads(pack.read(root+"items/"+name+".json"))
+            assert item["model"]["model"] == "realmcity:item/"+name
+            icon = json.loads(pack.read(root+"models/item/"+name+".json"))
+            assert icon["textures"]["layer0"] == "realmcity:item/"+name
+            assert root+"textures/item/"+name+".png" in pack.namelist()
+            layer, = json.loads(pack.read(root+"equipment/"+name+".json"))["layers"]["humanoid"]
+            assert layer["texture"] == "realmcity:"+name
+            with Image.open(pack.open(root+"textures/entity/equipment/humanoid/"+name+".png")) as atlas:
+                assert atlas.size == (128, 64) and atlas.getbbox()
+        for state in ("off", "on", "arrive"):
+            display = navigation.MODELS["autopilot_screen_"+state]
+            assert display.scale == fleet["electric"]["scale"]
+            assert display.boxes[-1].face_tex("north") == display.name
+        used.update(navigation.MODELS)
         used.update(transit.MODELS)
         assert used.isdisjoint(data["furniture"])
         files = set(pack.namelist())
@@ -81,7 +106,7 @@ def check(path):
             item = json.loads(pack.read(f"assets/realmcity/items/{n}.json"))
             assert item["model"]["model"] == f"realmcity:item/{n}"
             m = json.loads(pack.read(f"assets/realmcity/models/item/{n}.json"))
-            expected = (transit.MODELS.get(n) or MODELS[n]).json(FIT)
+            expected = (navigation.MODELS.get(n) or transit.MODELS.get(n) or MODELS[n]).json(FIT)
             assert m["elements"] == expected["elements"] and m["textures"] == expected["textures"], n
             for t in set(m["textures"].values()):
                 assert "assets/realmcity/textures/"+t.split(":")[1]+".png" in files, t
