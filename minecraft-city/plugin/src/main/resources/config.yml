@@ -274,3 +274,20 @@ rides:
   taxi:
     base: 8
     per-block: 0.08
+
+# City buses (1.18): four routes, each a loop of stops; one NPC bus runs each route while a player is near one of its
+# stops. Stops are planned from these place names (City Plaza, a district, or a marked service such as Bank) into
+# buses.json the first time; staff fix them with /bus stop add|remove, or edit these lists and /bus replan.
+buses:
+  enabled: true
+  fare: 3
+  day-pass-price: 25
+  day-pass-hours: 24
+  dwell-seconds: 12
+  spawn-range: 140
+  stuck-seconds: 240
+  routes:
+    "1": ["City Plaza", "Downtown", "Palm Heights", "Ironworks"]
+    "2": ["City Plaza", "Bank", "The Docks", "Downtown"]
+    "3": ["City Plaza", "Neon Beach", "Old Town"]
+    "4": ["City Plaza", "Vista Hills", "Old Town"]

@@ -84,7 +84,8 @@ final class Car {
     // van: prisoners, or the armed response team); "swat" marks the armed response van
     transient String kind;
     transient boolean swat;
-    transient ItemDisplay kit; // the push bar (and spoiler) on a police car
+    transient ItemDisplay kit; // the push bar (and spoiler) on a police car, or a city bus's route board
+    transient int route; // a city bus on a route (Buses): 1..4, shown on the board above the windscreen; 0 = none
     transient boolean fleeing;
     transient boolean pursuit; // a police car chasing someone: the fast siren
     transient int sirenAt;
@@ -144,6 +145,11 @@ final class Car {
     String bodyModel(Catalog c) {
         if ("van".equals(kind) && model == null) return "car_van_" + colour + (wrecked() ? "_wrecked" : "");
         return wrecked() ? lay(c).wreck(colour) : lay(c).body(colour);
+    }
+
+    /** Where the kit sits: a route board lines up with the bus body; a police kit sits kitShift forward. */
+    private double[] kitPoint(Catalog c) {
+        return at(c, 8, 0, route > 0 ? 8 : 8 + lay(c).kitShift);
     }
 
     /** This vehicle's layout (set when it is first looked up; the saloon if the model is unknown). */
@@ -279,8 +285,12 @@ final class Car {
         double s = L.scale;
         body = tag(plugin, Furniture.display(loc(w, x, y, z, yaw + 180), bodyModel(c), s, false, 2), "body", -1);
         if ("police".equals(service) && !"van".equals(kind) && model == null && !wrecked()) {
-            double[] kp = at(c, 8, 0, 8 + L.kitShift);
+            double[] kp = kitPoint(c);
             kit = tag(plugin, Furniture.display(loc(w, kp[0], kp[1], kp[2], yaw + 180), "interceptor".equals(kind) ? "car_kit_interceptor" : "car_kit_police", s, false, 2), "kit", -1);
+        }
+        if (route > 0 && !wrecked()) {
+            double[] kp = kitPoint(c);
+            kit = tag(plugin, Furniture.display(loc(w, kp[0], kp[1], kp[2], yaw + 180), "bus_board_" + route, s, false, 2), "kit", -1);
         }
         int n = L.doors.size();
         doors = new ItemDisplay[n];
@@ -480,7 +490,7 @@ final class Car {
         World w = bukkitWorld(plugin);
         body.teleport(loc(w, x, y, z, yaw + 180));
         if (kit != null) {
-            double[] kp = at(c, 8, 0, 8 + L.kitShift);
+            double[] kp = kitPoint(c);
             kit.teleport(loc(w, kp[0], kp[1], kp[2], yaw + 180));
         }
         for (int i = 0; i < doors.length; i++) {

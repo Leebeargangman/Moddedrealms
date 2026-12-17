@@ -305,9 +305,13 @@ final class Phone implements Listener, TabExecutor {
             p.closeInventory();
             plugin.prints.buy(p);
         });
+        ItemStack bus = icon(Material.PAPER, "City buses", NamedTextColor.AQUA, "Four bus routes round the city.",
+                "Fare " + Money.fmt(plugin.buses.fare()) + ", day pass " + Money.fmt(plugin.buses.passPrice()) + ".", "Click for the routes and the nearest stop.");
+        bus.editMeta(m -> m.setItemModel(new org.bukkit.NamespacedKey("realmcity", Buses.PASS)));
+        set(s, 32, bus, () -> plugin.buses.open(p));
         set(s, 31, icon(Material.BOOK, "Help", NamedTextColor.WHITE,
                 "/city or /where: where you are", "/city spawn: City Plaza", "/job: your job, /job quit: end a shift",
-                "/money: your cash, /pay: send money", "/taxi: call a taxi, /licence: licences", "Lost your phone? /phone"), null);
+                "/money: your cash, /pay: send money", "/taxi: call a taxi, /bus: the nearest bus stop", "/licence: licences", "Lost your phone? /phone"), null);
         p.openInventory(s.inv);
     }
 
