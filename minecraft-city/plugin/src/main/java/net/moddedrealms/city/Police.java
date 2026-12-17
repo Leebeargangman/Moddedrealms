@@ -25,6 +25,7 @@ import org.bukkit.Color;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.util.Vector;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -198,6 +199,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     private final Map<UUID, Integer> searchAt = new HashMap<>(), searchDue = new HashMap<>(); // gun searches: next chance, result due
     private final Map<UUID, Car> unlicensed = new HashMap<>();
     private final Map<UUID, Double> officerHp = new HashMap<>();   // officers who have been shot
+    private final Map<UUID, Integer> officerHitAt = new HashMap<>(); // when an officer was last hit: they stagger, no cuffs for a moment
     private final Map<UUID, Integer> shotPolice = new HashMap<>(); // players who shot at the police, and when // seen driving without a licence: this car goes to the impound
     private final Map<UUID, UUID> escorting = new HashMap<>(); // officer -> cuffed player walking behind
     private final Map<UUID, Integer> knocked = new HashMap<>();
@@ -503,7 +505,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         }
         if (le instanceof Mannequin m && plugin.crime.hurt(shooter, m, dmg, true)) return;
         if (le instanceof Mannequin m && !onDuty(shooter) && OFFICER.equals(m.getPersistentDataContainer().get(plugin.kKind, PersistentDataType.STRING))) {
-            officerShot(shooter, m, dmg, at);
+            officerHurt(shooter, m, dmg, at, true);
             return;
         }
         if (le instanceof Mannequin m) {
@@ -523,17 +525,63 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         le.damage(dmg, shooter);
     }
 
-    /** Someone shot a police officer: a very serious crime; enough hits and the officer goes down. */
-    private void officerShot(Player shooter, Mannequin m, double dmg, Location at) {
+    /** Someone punched a police officer (Crime sends punches here). Police on duty don't hit their colleagues. */
+    void officerPunched(Player by, Mannequin m) {
+        if (onDuty(by)) {
+            plugin.deny(by, "That's a colleague.");
+            return;
+        }
+        double dmg = cfgD("officer-punch-damage", 2.0) * Math.max(0.2, by.getAttackCooldown()); // a wind-up punch hurts more than a flurry
+        officerHurt(by, m, dmg, m.getLocation().add(0, 1.3, 0), false);
+    }
+
+    /** Armed police wear body armour and a helmet: they take less from every hit. */
+    private boolean armed(Mannequin m) {
+        return m.getEquipment() != null && m.getEquipment().getHelmet() != null && m.getEquipment().getHelmet().getType() == Material.NETHERITE_HELMET;
+    }
+
+    /** "Police" or "Armed police" over their head, with five hearts that empty as they're hurt. */
+    private void healthBar(Mannequin m, double hp, double max) {
+        int full = (int) Math.ceil(Math.max(0, hp) / max * 5);
+        m.setDescription(Component.text(armed(m) ? "Armed police " : "Police ", armed(m) ? NamedTextColor.DARK_RED : NamedTextColor.BLUE)
+                .append(Component.text("\u2764".repeat(full), NamedTextColor.RED))
+                .append(Component.text("\u2764".repeat(5 - full), NamedTextColor.DARK_GRAY)));
+    }
+
+    /** Someone shot or punched a police officer: a very serious crime; enough hits and the officer goes down. */
+    private void officerHurt(Player by, Mannequin m, double dmg, Location at, boolean gun) {
         int now = plugin.ticks();
-        m.getWorld().spawnParticle(Particle.BLOCK, at, 10, 0.1, 0.1, 0.1, Material.REDSTONE_BLOCK.createBlockData());
+        m.getWorld().spawnParticle(Particle.BLOCK, at, gun ? 10 : 4, 0.1, 0.1, 0.1, Material.REDSTONE_BLOCK.createBlockData());
         m.getWorld().playSound(m.getLocation(), Sound.ENTITY_PLAYER_HURT, SoundCategory.NEUTRAL, 1f, 0.9f);
-        Integer before = shotPolice.put(shooter.getUniqueId(), now);
-        if (before == null || now - before > 200) offence(shooter, "shooting at the police", Math.max(1, 4 - level(shooter)), true);
-        double hp = officerHp.getOrDefault(m.getUniqueId(), cfgD("officer-health", 30)) - dmg;
+        Integer before = shotPolice.put(by.getUniqueId(), now);
+        if (before == null || now - before > 200)
+            offence(by, gun ? "shooting at the police" : "assaulting a police officer", gun ? Math.max(1, 4 - level(by)) : 2, true);
+        if (armed(m)) dmg *= cfgD("armed-police-armour", 0.6);
+        double max = cfgD("officer-health", 15);
+        double hp = officerHp.getOrDefault(m.getUniqueId(), max) - dmg;
         officerHp.put(m.getUniqueId(), hp);
-        if (hp > 0) return;
+        // they flinch: the red flash, and a short stagger back from the hit
+        Vector away = m.getLocation().toVector().subtract(by.getLocation().toVector()).setY(0);
+        m.playHurtAnimation(0);
+        if (hp > 0 && m.getVehicle() == null && away.lengthSquared() > 1e-4) {
+            Location to = m.getLocation().add(away.normalize().multiply(gun ? 0.3 : 0.4));
+            if (to.getBlock().isPassable() && to.clone().add(0, 1, 0).getBlock().isPassable()) {
+                m.teleport(to);
+                for (Unit u : units) if (u.officer == m) { // the unit walks them from where they stagger to
+                    u.ox = to.getX();
+                    u.oz = to.getZ();
+                }
+            }
+        }
+        officerHitAt.put(m.getUniqueId(), now);
+        if (hp > 0) {
+            healthBar(m, hp, max);
+            if (gun) by.sendActionBar(Component.text("Hit! The officer is hurt", NamedTextColor.GOLD));
+            return;
+        }
+        if (gun) by.sendActionBar(Component.text("Officer down", NamedTextColor.RED));
         officerHp.remove(m.getUniqueId());
+        officerHitAt.remove(m.getUniqueId());
         for (Unit u : new ArrayList<>(units)) {
             if (u.officer == m) {
                 u.officer = null;
@@ -548,7 +596,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         m.getPersistentDataContainer().set(plugin.kKind, PersistentDataType.STRING, Crime.BODY);
         m.setDescription(null);
         m.setPose(org.bukkit.entity.Pose.SLEEPING, true);
-        plugin.getLogger().info("Officer down, shot by " + shooter.getName());
+        plugin.getLogger().info("Officer down, " + (gun ? "shot" : "beaten") + " by " + by.getName());
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
             if (m.isValid()) m.remove();
         }, 20L * 30);
@@ -1316,6 +1364,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             stun(t, 70);
         }
         if (dist < 1.8) {
+            if (plugin.ticks() - officerHitAt.getOrDefault(m.getUniqueId(), -9999) < cfg("officer-stagger-ticks", 30)) return; // just hit: staggering
             if (t != null && (isStunned(t) || moved.getOrDefault(t.getUniqueId(), 0.0) < 0.06 || t.isSneaking()
                     || !u.squad.isEmpty() && t.getHealth() <= cfgD("swat-stop-health", 6))) {
                 Car in = plugin.jobs.riding(t);

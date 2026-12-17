@@ -139,6 +139,12 @@ police:
   door-open-chance: 0.75
   # police guns do this much of their full damage to players (NPCs always take full damage)
   gun-damage-scale: 0.5
+  # a police officer goes down after this much damage (a pistol round does 5, a carbine round 6, a punch up to 2)
+  officer-health: 15
+  # armed police (body armour, helmet) take this much of each hit
+  armed-police-armour: 0.6
+  # a full wind-up punch on an officer (a flurry of quick punches does less)
+  officer-punch-damage: 2.0
   # speeding near the police: over the road's limit x this (plus 3 km/h)
   speeding-over: 1.3
   # player police calls: a stolen car that flees this often, else a shoplifter who runs
