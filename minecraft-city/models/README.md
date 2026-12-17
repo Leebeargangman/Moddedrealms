@@ -65,6 +65,33 @@ Play `realmcity:bus.door_open` and `realmcity:bus.door_close` at the entrance (1
 The single stop request ding is `realmcity:bus.bell` and the two-note announcement is
 `realmcity:bus.next_stop` (12 blocks each). All four are single plays with English subtitles.
 
+## Autopilot and navigation (1.19)
+
+![Driver view, dashboard states, Phone 2, uniform textures and navigation cues](previews/navigation.png)
+
+Run `python3 navigation_preview.py` to render this sheet. Like the bus boards, these items stay
+outside the furniture menu. All IDs below use the `realmcity:` namespace.
+
+- On the electric car, use one of `autopilot_screen_off`, `autopilot_screen_on` and
+  `autopilot_screen_arrive`. Swap the item on the same display and hide it on wrecks.
+  Copy the body transform (layout point **[8, 0, 8]**, zero offset, scale **1.5**, bottom anchored,
+  transform `none`, yaw + 180°, teleport duration 2). The lit face points toward the seats at
+  [5.54, 10.36, 17.32] in the mesh. No second offset or turn is needed.
+- Set the upgraded phone's item model to `phone2` at normal scale. The map on the case is decorative.
+  Apply font `realmcity:gps` to just the symbol in the live directions. The 11-pixel white glyphs
+  take the text colour. Keep the distance and street name in the usual font.
+- Use `autopilot.on` for engagement, `autopilot.off` for taking control, `autopilot.arrive` at the
+  destination and `gps.turn` before a turn. Play once for the driver at pitch 1. Each has an
+  English subtitle and 8-block attenuation.
+- For the uniforms, set both `minecraft:item_model` (inventory icon) and the `asset_id` in
+  `minecraft:equippable` (worn layer) to the same namespaced ID at normal scale.
+  Use `realmcity:bus_driver_cap` in slot `head` and `realmcity:tow_vest` in slot `chest`.
+  The cap is a textured helmet layer with a flat band. Both leave skin and sleeves visible.
+
+| Straight | Left | Right | Slight left | Slight right | U-turn | Arrive |
+| --- | --- | --- | --- | --- | --- | --- |
+| U+E100 | U+E101 | U+E102 | U+E103 | U+E104 | U+E105 | U+E106 |
+
 Models are only for what vanilla can't do well: sofas and chairs, kitchens, screens, bathrooms, cars and street
 props. Beds, bookshelves, plants in pots, rugs (carpet) and lights (froglights in the ceiling) are vanilla blocks,
 because they already look right in Minecraft. Kitchen counters are exactly one block tall so vanilla blocks and

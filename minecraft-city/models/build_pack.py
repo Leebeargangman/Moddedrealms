@@ -14,6 +14,7 @@ from models import MODELS, GUNS
 import catalog
 import sounds
 import transit
+import navigation
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -25,7 +26,9 @@ def square(im):
     return im if im.size == (n, n) else im.resize((n, n), Image.LANCZOS if min(im.size) > 16 else Image.NEAREST)
 
 
-SUBTITLES = {"bus.door_open": "Bus doors open", "bus.door_close": "Bus doors close",
+SUBTITLES = {"autopilot.on": "Autopilot engaged", "autopilot.off": "Take the wheel",
+             "autopilot.arrive": "Destination reached", "gps.turn": "Turn approaching",
+             "bus.door_open": "Bus doors open", "bus.door_close": "Bus doors close",
              "bus.bell": "Stop bell rings", "bus.next_stop": "Next stop chime",
              "engine": "Car engine", "start": "Car starts", "stop": "Car engine stops", "door_open": "Car door opens",
              "door_close": "Car door shuts", "horn": "Car horn", "skid": "Tyres squeal", "crash": "Car crashes", "lock": "Car locks",
@@ -68,7 +71,7 @@ def build(out_dir):
         "description": [{"text": "Realm City", "color": "#F08A5D"}, {"text": " - models, furniture, cars", "color": "gray"}],
         "min_format": 75, "max_format": 99}}, indent=1).encode()}
     used = set()
-    for name, m in {**MODELS, **transit.MODELS}.items():
+    for name, m in {**MODELS, **transit.MODELS, **navigation.MODELS}.items():
         j = m.json(FIT)
         j["display"] = gun_display(m, GUNS[name]) if name in GUNS else icon_display(m)
         if name == "travel_card":
@@ -76,7 +79,7 @@ def build(out_dir):
             for side, angle in (("right", -18), ("left", 18)):
                 j["display"]["firstperson_"+side+"hand"] = {
                     "rotation": [0, angle, 0], "translation": [0, 2, 0], "scale": [.42]*3}
-        if name == "hacking_device":
+        if name in ("hacking_device", "phone2"):
             j["display"]["gui"] = {"rotation": [8, -16, 0], "translation": [0, -1, 0], "scale": [.85]*3}
             for side, angle in (("right", -12), ("left", 12)):
                 j["display"]["firstperson_"+side+"hand"] = {
@@ -91,6 +94,7 @@ def build(out_dir):
         buf = io.BytesIO()
         square(TEX[t]().convert("RGBA")).save(buf, "PNG", optimize=True)
         files[f"assets/realmcity/textures/block/{t}.png"] = buf.getvalue()
+    navigation.extras(files)
     # car sounds (made by sounds.py) and their subtitles
     with tempfile.TemporaryDirectory() as tmp:
         entries = sounds.write(tmp)
@@ -124,4 +128,6 @@ if __name__ == "__main__":
     path, sha1, n, size = build(sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "hosted"))
     print(path)
     print(sha1)
-    print(f"{len(MODELS)+len(transit.MODELS)} models, {n} textures, {size / 1024:.0f} KB")
+    with zipfile.ZipFile(path) as pack:
+        count = sum(f.startswith("assets/realmcity/items/") for f in pack.namelist())
+    print(f"{count} models, {n} textures, {size / 1024:.0f} KB")

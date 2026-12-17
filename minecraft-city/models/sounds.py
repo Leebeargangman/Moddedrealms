@@ -399,6 +399,19 @@ def stop_chime():
     return norm(out, .44)
 
 
+def cue(notes, decay, peak):
+    """A rounded attack and a faster fading octave above each bell tone."""
+    length = int(decay*5*SR)
+    out = np.zeros(int(notes[-1][0]*SR) + length)
+    for at, hz in notes:
+        j = int(at*SR)
+        x = np.arange(length)/SR
+        phase = 2*np.pi*hz*x
+        sig = np.sin(phase)*np.exp(-x/decay) + .18*np.sin(2*phase)*np.exp(-3*x/decay)
+        out[j:j+length] += fades(sig, .012, .045)
+    return norm(out, peak), 8
+
+
 def sounds():
     """name -> (signal, attenuation distance in blocks)."""
     s = {}
@@ -420,6 +433,10 @@ def sounds():
     bell = damped(1047, .21, .94) + .37*damped(2681, .10, .94) + .14*damped(3910, .045, .94)
     s.update({"bus.door_open": (bus_door(False), 16), "bus.door_close": (bus_door(True), 16),
               "bus.bell": (fades(norm(bell, .62), .003, .08), 12), "bus.next_stop": (stop_chime(), 12)})
+    s.update({"autopilot.on": cue([(0, 494), (.12, 740)], .13, .43),
+              "autopilot.off": cue([(0, 988), (.14, 622), (.29, 622)], .066, .57),
+              "autopilot.arrive": cue([(0, 740), (.14, 988), (.35, 1175)], .21, .42),
+              "gps.turn": cue([(0, 831)], .085, .25)})
     return s
 
 
