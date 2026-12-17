@@ -44,6 +44,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     Phone phone;
     Licences licences;
     Rides rides;
+    Buses buses;
     Pedestrians pedestrians;
     Services services;
     Guns guns;
@@ -83,6 +84,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         phone = new Phone(this);
         licences = new Licences(this);
         rides = new Rides(this);
+        buses = new Buses(this);
         pedestrians = new Pedestrians(this);
         services = new Services(this);
         guns = new Guns(this);
@@ -102,6 +104,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         pm.registerEvents(phone, this);
         pm.registerEvents(licences, this);
         pm.registerEvents(rides, this);
+        pm.registerEvents(buses, this);
         pm.registerEvents(pedestrians, this);
         pm.registerEvents(services, this);
         pm.registerEvents(guns, this);
@@ -120,6 +123,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         getCommand("licence").setTabCompleter(licences);
         getCommand("taxi").setExecutor(rides);
         getCommand("taxi").setTabCompleter(rides);
+        getCommand("bus").setExecutor(buses);
+        getCommand("bus").setTabCompleter(buses);
         for (String c : new String[]{"phone", "job", "money", "pay"}) {
             var pc = getCommand(c);
             pc.setExecutor(phone);
@@ -135,7 +140,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         for (var w : getServer().getWorlds())
             for (Entity e : w.getEntities()) {
                 String k = e.getPersistentDataContainer().get(kKind, PersistentDataType.STRING);
-                if (k != null && (k.startsWith("car") || k.equals("driver") || k.equals("passenger") || k.equals(Pedestrians.KIND) || k.equals(Police.OFFICER) || k.equals(Police.SUSPECT) || k.equals(Furniture.KIND_SEAT_STAND) || k.equals(Furniture.KIND_EDIT_HIT))) e.remove();
+                if (k != null && (k.startsWith("car") || k.equals("driver") || k.equals("passenger") || k.equals(Pedestrians.KIND) || k.equals(Police.OFFICER) || k.equals(Police.SUSPECT) || k.equals(Furniture.KIND_SEAT_STAND) || k.equals(Buses.KIND) || k.equals(Furniture.KIND_EDIT_HIT))) e.remove();
             }
         // furniture left over from buildings that were taken down goes (and more as chunks load: onEntitiesLoad)
         for (var w : getServer().getWorlds()) furniture.clearStrays(w.getEntities());
@@ -153,6 +158,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         if (jobs != null) jobs.shutdown();
         if (licences != null) licences.shutdown();
         if (rides != null) rides.shutdown();
+        if (buses != null) buses.shutdown();
         if (money != null) money.save();
         if (editor != null) editor.shutdown();
         if (traffic != null) traffic.clear();
@@ -189,6 +195,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         if (ticks % 10 == 0) jobs.tick();
         if (ticks % 10 == 0) licences.tick();
         if (ticks % 10 == 0) rides.tick();
+        if (ticks % 10 == 3) buses.tick();
         if (ticks % 200 == 0) {
             money.save();
             prints.save();

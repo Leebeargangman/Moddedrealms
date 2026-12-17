@@ -287,7 +287,15 @@ final class Cars implements Listener {
         plugin.prints.car(p, c);
         // a police officer leading someone cuffed: the first click puts them in the back
         if (plugin.police.load(p, c, true)) return;
-        boolean hired = c.npc && plugin.rides.hiredBy(p, c);
+        boolean bus = c.npc && plugin.buses.isBus(c);
+        if (bus) {
+            String why = plugin.buses.cantBoard(p, c);
+            if (why != null) {
+                plugin.deny(p, why);
+                return;
+            }
+        }
+        boolean hired = c.npc && (bus || plugin.rides.hiredBy(p, c));
         if (c.npc && !hired) {
             plugin.deny(p, "That car belongs to an NPC");
             return;
@@ -307,7 +315,7 @@ final class Cars implements Listener {
             p.playSound(c.body.getLocation(), Sound.BLOCK_IRON_DOOR_CLOSE, SoundCategory.NEUTRAL, 0.5f, 1.6f);
             return;
         }
-        if (Math.abs(c.speed) > 0.08) {
+        if (Math.abs(c.speed) > 0.08 && !bus) { // (a bus waiting at a stop may still be creeping up to the kerb)
             plugin.deny(p, "Wait for the car to stop");
             return;
         }
@@ -315,7 +323,15 @@ final class Cars implements Listener {
         Catalog.Door d = lay.doors.isEmpty() ? null : lay.doors.get(Math.min(door, lay.doors.size() - 1));
         int seat = d == null ? 0 : d.seat;
         if (d == null && c.rider(0) != null) seat = 1; // a bike's pillion
-        if (hired && seat <= 1) { // a hired taxi: the back seats
+        if (bus) { // a city bus: any passenger seat
+            seat = -1;
+            for (int i = 1; i < c.seats.length; i++) if (c.rider(i) == null) { seat = i; break; }
+            if (seat < 0) {
+                plugin.deny(p, "The bus is full");
+                return;
+            }
+        }
+        else if (hired && seat <= 1) { // a hired taxi: the back seats
             seat = -1;
             for (int i : new int[]{2, 3, 1}) if (i < c.seats.length && c.rider(i) == null) { seat = i; break; }
             if (seat < 0) {
@@ -349,8 +365,9 @@ final class Cars implements Listener {
         c.doorCloseAt[useDoor] = now + 16;
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
             if (!c.spawned() || !p.isOnline() || p.isInsideVehicle() || c.rider(s) != null) return;
-            if (p.getLocation().distanceSquared(c.body.getLocation()) > 36) return;
+            if (p.getLocation().distanceSquared(c.body.getLocation()) > (bus ? 100 : 36)) return; // (a bus's door is well forward of its middle)
             c.seat(plugin, s).addPassenger(p);
+            if (bus) plugin.buses.boarded(p, c);
             if (s == 0) {
                 plugin.theft.driving(p, c);
                 c.startEngine(plugin);

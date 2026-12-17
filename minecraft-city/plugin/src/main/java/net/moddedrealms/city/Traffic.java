@@ -455,10 +455,16 @@ final class Traffic {
     }
 
     Car spawnOn(World w, Roads.Graph g, Roads.Lane lane, double t, String colour, String engine, String service, String kind) {
+        return spawnOn(w, g, lane, t, null, colour, engine, service, kind, 0);
+    }
+
+    /** As above, for a vehicle model (null: the saloon) and, for a city bus, its route number (0: none). */
+    Car spawnOn(World w, Roads.Graph g, Roads.Lane lane, double t, String model, String colour, String engine, String service, String kind, int route) {
         double x = lane.ax + (lane.bx - lane.ax) * t, z = lane.az + (lane.bz - lane.az) * t;
         double y = Car.groundAt(w, x, z, lane.y(t) + 1);
         if (Math.abs(y - lane.y(t)) > 2) return null;
-        Car c = plugin.cars.add(null, colour, new Location(w, x, y, z, (float) lane.yaw(), 0), true);
+        Car c = plugin.cars.add(null, model, colour, new Location(w, x, y, z, (float) lane.yaw(), 0), true);
+        c.route = route;
         c.locked = true;
         c.service = service;
         c.kind = kind;
@@ -467,7 +473,9 @@ final class Traffic {
         c.siren = service != null;
         c.spawn(plugin);
         c.engineOn = true;
-        c.engine = engine != null && plugin.catalog.engines.containsKey(engine) ? engine : randomEngine();
+        String own = model == null ? null : c.lay(plugin.catalog).engine;
+        c.engine = engine != null && plugin.catalog.engines.containsKey(engine) ? engine
+                : own != null && plugin.catalog.engines.containsKey(own) ? own : randomEngine();
         c.rpm = plugin.catalog.engine(c.engine).idle;
         c.speed = 0.1;
         Driver dr = new Driver();

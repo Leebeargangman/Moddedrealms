@@ -314,6 +314,22 @@ kerb, and gives up if it hasn't reached you in 2 minutes.
 | `/money give\|take\|set <player> <amount>` (admins) | Change someone's cash |
 | `/job goto` (admins) | Jumps you, and the car you sit in, to your job's next stop (for testing) |
 
+### City buses (1.18)
+
+Four numbered routes (1 Amber, 2 Mint, 3 Coral, 4 Violet), each a loop of stops. While a player is within
+`buses.spawn-range` (140) blocks of one of a route's stops, an NPC-driven city bus (route board above the windscreen)
+comes up the road to that stop, opens its door for `buses.dwell-seconds` (12; longer while someone walks up), closes
+it and drives on to the next stop. Right-click its door while it waits to get on: `buses.fare` ($3), or free with a
+day pass (`buses.day-pass-price` $25, `buses.day-pass-hours` 24) from the phone's City buses screen or `/bus pass`.
+Sneak to get off. Riders hear the stop bell, door hiss and next-stop chime from the pack.
+
+Stops are planned once from `buses.routes` (place names: City Plaza, a district, or a marked service like Bank) into
+`buses.json`; two routes at the same place get different stretches of kerb. Each stop has a `bus_stop_sign_<route>`
+on the pavement with a label (stop, route, next stop). `/bus` points your GPS at the nearest stop, `/bus routes` lists
+them. Staff: `/bus stop add <route> <name>` (stand on the pavement by the road; it goes where it fits the loop best),
+`/bus stop remove` (nearest), `/bus replan` (from the config again), `/bus reset` (new buses). A bus that is stuck
+for `buses.stuck-seconds` (240) or wrecked is taken away (riders are put out) and a new one comes.
+
 ## Furniture and seats
 
 Furniture is an item display showing a `realmcity:<model>` item model. Sofas, armchairs, chairs, stools, the office
