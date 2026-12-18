@@ -4,9 +4,10 @@
 Each model becomes item models moddedrealms:<id> (the still parts) and moddedrealms:<id>_anim (the moving parts,
 moved so their pivot is the model centre, which is what an item display turns round). Only vanilla textures are
 used, so the pack is small. Output: resourcepack/hosted/box-<sha1[:10]>.zip; prints the sha1 for config.yml.
-Run: python3 resourcepack/build_pack.py  (from minecraft-box/)
+Requires ffmpeg with libvorbis for the sounds. Run: python3 resourcepack/build_pack.py  (from minecraft-box/)
 """
 import hashlib, io, json, os, struct, sys, zipfile, zlib
+import wardrobe
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SPEC = os.path.join(HERE, "..", "src", "main", "resources", "box-models.json")
@@ -130,6 +131,7 @@ def main():
             files[f"assets/moddedrealms/items/{name}.json"] = json.dumps(
                 {"model": {"type": "minecraft:model", "model": f"moddedrealms:item/{name}"}}, indent=1)
     files.update(elytra_files())
+    files.update(wardrobe.build(elements))
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for name in sorted(files):
@@ -139,9 +141,6 @@ def main():
     data = buf.getvalue()
     sha1 = hashlib.sha1(data).hexdigest()
     os.makedirs(OUT, exist_ok=True)
-    for old in os.listdir(OUT):
-        if old.startswith("box-") and old.endswith(".zip"):
-            os.remove(os.path.join(OUT, old))
     path = os.path.join(OUT, f"box-{sha1[:10]}.zip")
     open(path, "wb").write(data)
     print(path)
