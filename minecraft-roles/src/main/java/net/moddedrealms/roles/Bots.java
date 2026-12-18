@@ -192,7 +192,7 @@ final class Bots {
     void label(Bot b) {
         if (b.body == null) return;
         b.body.customName(Component.text("[BOT] ", NamedTextColor.DARK_GRAY).append(Component.text(b.name, b.role.color)));
-        b.body.setDescription(Component.text(b.role.label + "  ", b.role.color).append(Component.text((int) Math.ceil(b.hp) + "❤", NamedTextColor.RED)));
+        b.body.setDescription(Component.text(b.role.label + "  ", b.role.color).append(Unstable.hearts(b.hp, 20)));
     }
 
     private void remove(Bot b) {
@@ -266,8 +266,8 @@ final class Bots {
 
     private void die(Bot b) {
         Location at = b.body.getLocation();
-        at.getWorld().spawnParticle(Particle.POOF, at.clone().add(0, 1, 0), 20, 0.3, 0.6, 0.3, 0.05);
         at.getWorld().playSound(at, Sound.ENTITY_PLAYER_DEATH, 0.8f, 1);
+        plugin.unstable.death(at);
         Combat.Hit last = plugin.combat.last(b.body.getUniqueId());
         Role was = b.role;
         Component victim = Component.text("[BOT] " + b.name, was.color);
@@ -313,6 +313,7 @@ final class Bots {
                 continue;
             }
             if (now >= b.nextThink) think(b, now);
+            if (tick % 5 == 0) label(b); // the hearts flicker
             move(b);
             attack(b);
         }

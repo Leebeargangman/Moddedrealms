@@ -96,6 +96,7 @@ public final class RolesPlugin extends JavaPlugin implements Listener {
     Abilities abilities;
     Stats stats;
     Kits kits;
+    Unstable unstable;
     private Perms perms;
     private final Map<UUID, PState> states = new HashMap<>();
     private final List<TextDisplay> displays = new ArrayList<>();
@@ -109,6 +110,7 @@ public final class RolesPlugin extends JavaPlugin implements Listener {
         combat = new Combat(this);
         abilities = new Abilities(this);
         kits = new Kits(this);
+        unstable = new Unstable(this);
         stats = new Stats(this);
         stats.load();
         bots = new Bots(this);
@@ -445,6 +447,7 @@ public final class RolesPlugin extends JavaPlugin implements Listener {
             p.sendMessage(Component.text("You died with the ", NamedTextColor.GRAY).append(Component.text(s.limited.label, s.limited.color))
                     .append(Component.text(" kit: you can copy it again in " + time(cd) + ".", NamedTextColor.GRAY)));
         }
+        unstable.death(p.getLocation());
         Combat.Hit hit = combat.last(p.getUniqueId());
         Component victim = Component.text(p.getName(), col);
         Player killer = hit != null && hit.player() != null ? getServer().getPlayer(hit.player()) : null;
@@ -467,6 +470,8 @@ public final class RolesPlugin extends JavaPlugin implements Listener {
     private void tick() {
         ticks++;
         bots.tick();
+        unstable.tick();
+        if (ticks % 5 == 0) heartsUnderNames();
         if (ticks % 10 == 0) abilities.tick();
         if (ticks % 20 == 0) {
             bots.second();
@@ -483,6 +488,32 @@ public final class RolesPlugin extends JavaPlugin implements Listener {
             stats.save(false);
         }
         if (ticks % 6000 == 0) arena.world.setTime(getConfig().getLong("time", 12800));
+    }
+
+    /** Glitchy hearts under every fighter's name (on every viewer's own scoreboard). */
+    private void heartsUnderNames() {
+        Map<String, Component> hearts = new HashMap<>();
+        List<String> lobby = new ArrayList<>();
+        for (Player o : getServer().getOnlinePlayers()) {
+            var max = o.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+            if (fighting(o)) hearts.put(o.getName(), Unstable.hearts(o.getHealth() + o.getAbsorptionAmount(), max == null ? 20 : max.getValue()));
+            else lobby.add(o.getName());
+        }
+        for (Player viewer : getServer().getOnlinePlayers()) {
+            PState s = states.get(viewer.getUniqueId());
+            if (s == null || s.board == null) continue;
+            Objective o = s.board.getObjective("hp");
+            if (o == null) {
+                o = s.board.registerNewObjective("hp", org.bukkit.scoreboard.Criteria.DUMMY, Component.empty());
+                o.setDisplaySlot(org.bukkit.scoreboard.DisplaySlot.BELOW_NAME);
+            }
+            for (Map.Entry<String, Component> en : hearts.entrySet()) {
+                var score = o.getScore(en.getKey());
+                if (!score.isScoreSet()) score.setScore(0);
+                score.numberFormat(NumberFormat.fixed(en.getValue()));
+            }
+            for (String name : lobby) if (o.getScore(name).isScoreSet()) o.getScore(name).resetScore();
+        }
     }
 
     private String godfather() {
@@ -833,6 +864,11 @@ public final class RolesPlugin extends JavaPlugin implements Listener {
             e.setCancelled(true);
             if (e.getCause() == EntityDamageEvent.DamageCause.VOID) toLobby(p);
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHurt(EntityDamageEvent e) {
+        if (e.getEntity() instanceof Player p && fighting(p) && e.getFinalDamage() > 0) unstable.hurt(p);
     }
 
     private Player attacker(Entity damager) {

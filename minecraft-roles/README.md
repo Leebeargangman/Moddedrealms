@@ -17,6 +17,10 @@ Kill someone with a higher role than yours and you take it straight away.
 in the **Kit Room** (behind spawn). Die with one and it rests for 2 hours (`limited-kits.cooldown-minutes`).
 Santa can only be unlocked in December (25 kills that month). The other barrels show each role's kit.
 
+**Unstable look** (1.1.0): glitchy hearts under every fighter's name and on bots (they break up more the lower the
+health), red-to-black sparks and a heartbeat on low health, and a distorted crackle everyone hears when anyone dies.
+All vanilla particles and sounds, no resource pack.
+
 `[BOT]` fighters (Mannequins) fill the arena up to `bots.fill-to` while real players are online and climb the same ladder.
 
 - Map: built in code in an empty world `roles` (walled mafia-town square, floating spawn platform, Kit Room). Bump `Arena.VERSION` to rebuild on start, or `/rolesadmin rebuild confirm`.
