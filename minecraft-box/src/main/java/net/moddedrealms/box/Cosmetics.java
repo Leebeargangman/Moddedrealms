@@ -1,9 +1,11 @@
 package net.moddedrealms.box;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -14,20 +16,33 @@ import org.bukkit.Color;
 import org.bukkit.FireworkEffect;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Firework;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.server.PluginDisableEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.FireworkMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.joml.Matrix4f;
 
 /**
- * Cosmetics: particle trails, auras round your head, kill effects, and chat titles. Same five rarities as powers.
+ * Cosmetics: particle trails, auras round your head, hats, kill effects, and chat titles. Same five rarities as powers.
  * Bought with money (the price grows a lot with rarity) or dropped by the Ore Golem and the Luck power's Jackpot.
  */
-final class Cosmetics {
+final class Cosmetics implements Listener {
 
     enum Type {
-        TRAIL("Trails"), AURA("Auras"), KILL("Kill effects"), TITLE("Titles");
+        TRAIL("Trails"), AURA("Auras"), KILL("Kill effects"), TITLE("Titles"), HAT("Hats");
 
         final String label;
 
@@ -42,6 +57,14 @@ final class Cosmetics {
     static final Map<String, Cos> ALL = new LinkedHashMap<>();
 
     static {
+        add("hat_top", Type.HAT, "Top Hat", Power.Rarity.RARE, Material.BLACK_WOOL, null, NamedTextColor.BLUE);
+        add("hat_crown", Type.HAT, "Ruby Crown", Power.Rarity.LEGENDARY, Material.GOLDEN_HELMET, null, NamedTextColor.GOLD);
+        add("hat_cowboy", Type.HAT, "Cowboy Hat", Power.Rarity.RARE, Material.LEATHER_HELMET, null, NamedTextColor.YELLOW);
+        add("hat_wizard", Type.HAT, "Star Wizard", Power.Rarity.EPIC, Material.AMETHYST_SHARD, null, NamedTextColor.LIGHT_PURPLE);
+        add("hat_party", Type.HAT, "Party Hat", Power.Rarity.COMMON, Material.FIREWORK_ROCKET, null, NamedTextColor.AQUA);
+        add("hat_viking", Type.HAT, "Viking Helmet", Power.Rarity.EPIC, Material.IRON_HELMET, null, NamedTextColor.GRAY);
+        add("hat_chef", Type.HAT, "Chef's Hat", Power.Rarity.COMMON, Material.CAKE, null, NamedTextColor.WHITE);
+        add("hat_halo", Type.HAT, "Sun Halo", Power.Rarity.MYTHICAL, Material.END_CRYSTAL, null, NamedTextColor.YELLOW);
         add("trail_hearts", Type.TRAIL, "Hearts", Power.Rarity.COMMON, Material.RED_DYE, Particle.HEART, NamedTextColor.RED);
         add("trail_flame", Type.TRAIL, "Flames", Power.Rarity.COMMON, Material.BLAZE_POWDER, Particle.FLAME, NamedTextColor.GOLD);
         add("trail_notes", Type.TRAIL, "Music Notes", Power.Rarity.RARE, Material.NOTE_BLOCK, Particle.NOTE, NamedTextColor.GREEN);
@@ -73,10 +96,91 @@ final class Cosmetics {
     }
 
     private final BoxPlugin plugin;
-    private final Map<java.util.UUID, Location> last = new java.util.HashMap<>();
+    private final Map<UUID, Location> last = new HashMap<>();
+
+    private static final String HAT_TAG = "box_hat";
+    private record Hat(String id, ItemDisplay display, float scale) {}
+    private final Map<UUID, Hat> hats = new HashMap<>();
+    private final NamespacedKey selection;
 
     Cosmetics(BoxPlugin plugin) {
         this.plugin = plugin;
+        selection = new NamespacedKey(plugin, "equipped_hat");
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+        for (var world : Bukkit.getWorlds())
+            for (ItemDisplay display : world.getEntitiesByClass(ItemDisplay.class))
+                if (display.getScoreboardTags().contains(HAT_TAG)) display.remove();
+    }
+
+    @EventHandler
+    public void loaded(EntitiesLoadEvent event) {
+        for (var entity : event.getEntities())
+            if (entity instanceof ItemDisplay && entity.getScoreboardTags().contains(HAT_TAG)) entity.remove();
+    }
+
+    @EventHandler
+    public void joined(PlayerJoinEvent event) {
+        Player viewer = event.getPlayer();
+        if (plugin.models.packUsers.contains(viewer.getUniqueId()))
+            hats.forEach((id, hat) -> {
+                if (!id.equals(viewer.getUniqueId())) viewer.showEntity(plugin, hat.display);
+            });
+    }
+
+    @EventHandler
+    public void died(PlayerDeathEvent event) {
+        unhat(event.getEntity());
+    }
+
+    @EventHandler
+    public void changedWorld(PlayerChangedWorldEvent event) {
+        unhat(event.getPlayer());
+    }
+
+    @EventHandler
+    public void disabled(PluginDisableEvent event) {
+        if (event.getPlugin() != plugin) return;
+        hats.values().forEach(h -> h.display.remove());
+        hats.clear();
+    }
+
+    private void unhat(Player pl) {
+        Hat old = hats.remove(pl.getUniqueId());
+        if (old != null) old.display.remove();
+    }
+
+    // Follow the head with an interpolated display. Paper refuses cross-world
+    // teleports with passengers, which would trap the wearer outside the dungeon.
+    private void hat(Player pl, Cos cos) {
+        if (cos == null || pl.isDead() || pl.getWorld() != plugin.world || pl.isGliding() || pl.isSwimming()
+                || pl.getGameMode() == org.bukkit.GameMode.SPECTATOR) {
+            unhat(pl);
+            return;
+        }
+        float scale = (float) pl.getAttribute(Attribute.SCALE).getValue();
+        Location at = pl.getLocation().add(0, pl.getHeight() + scale * plugin.getConfig().getDouble("hats.offset", 0.04), 0);
+        at.setPitch(0);
+        scale *= (float) plugin.getConfig().getDouble("hats.scale", 1.0);
+        Hat old = hats.get(pl.getUniqueId());
+        if (old != null && old.display.isValid() && old.id.equals(cos.id()) && old.scale == scale) {
+            if (!at.equals(old.display.getLocation())) old.display.teleport(at);
+            return;
+        }
+        unhat(pl);
+        ItemStack item = new ItemStack(Material.PAPER);
+        item.editMeta(m -> m.setItemModel(new NamespacedKey("moddedrealms", cos.id())));
+        ItemDisplay display = plugin.world.spawn(at, ItemDisplay.class, d -> {
+            d.setPersistent(false);
+            d.setVisibleByDefault(false);
+            d.addScoreboardTag(HAT_TAG);
+            d.setTeleportDuration(2); // same cadence as Cosmetics.tick
+            d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+            d.setItemStack(item);
+        });
+        display.setTransformationMatrix(new Matrix4f().scale(scale));
+        hats.put(pl.getUniqueId(), new Hat(cos.id(), display, scale));
+        for (Player viewer : Bukkit.getOnlinePlayers())
+            if (viewer != pl && plugin.models.packUsers.contains(viewer.getUniqueId())) viewer.showEntity(plugin, display);
     }
 
     /** Cosmetics you can't buy: only earned. */
@@ -101,6 +205,11 @@ final class Cosmetics {
             case AURA -> p.aura;
             case KILL -> p.killfx;
             case TITLE -> p.title;
+            case HAT -> {
+                Player pl = Bukkit.getPlayer(p.id);
+                String hat = pl == null ? null : pl.getPersistentDataContainer().get(selection, PersistentDataType.STRING);
+                yield hat != null && p.cosmetics.contains(hat) ? hat : null;
+            }
         };
         return id == null ? null : ALL.get(id);
     }
@@ -112,6 +221,13 @@ final class Cosmetics {
             case AURA -> p.aura = v;
             case KILL -> p.killfx = v;
             case TITLE -> p.title = v;
+            case HAT -> {
+                Player pl = Bukkit.getPlayer(p.id);
+                if (pl == null) return;
+                if (on) pl.getPersistentDataContainer().set(selection, PersistentDataType.STRING, v);
+                else pl.getPersistentDataContainer().remove(selection);
+                hat(pl, on ? c : null);
+            }
         }
     }
 
@@ -140,8 +256,12 @@ final class Cosmetics {
     /** Every 2 ticks: trails while moving, auras always. */
     void tick(int tick) {
         for (Player pl : Bukkit.getOnlinePlayers()) {
-            if (pl.isInvisible() || pl.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY)) continue;
+            if (pl.isInvisible() || pl.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY)) {
+                unhat(pl);
+                continue;
+            }
             Profile p = plugin.profiles.get(pl);
+            hat(pl, equipped(p, Type.HAT));
             Cos trail = equipped(p, Type.TRAIL);
             Location was = last.put(pl.getUniqueId(), pl.getLocation());
             boolean moved = was != null && was.getWorld() == pl.getWorld() && was.distanceSquared(pl.getLocation()) > 0.002;
@@ -162,6 +282,7 @@ final class Cosmetics {
     }
 
     void quit(Player p) {
+        unhat(p);
         last.remove(p.getUniqueId());
     }
 
