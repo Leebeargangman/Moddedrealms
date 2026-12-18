@@ -147,6 +147,17 @@ final class Econ {
         return new Move(newFrom, newTo, taken);
     }
 
+    /**
+     * The balance after adding amount to it, or NaN when the balance can't hold it: what it really gains must be within
+     * a millionth of amount and never more (at $1e27 a $70B payout can round up by $67B, a $100k one to nothing).
+     */
+    static double credit(double balance, double amount) {
+        if (!(amount > 0) || !Double.isFinite(amount) || !Double.isFinite(balance)) return Double.NaN;
+        double after = balance + amount, gained = after - balance;
+        if (gained > amount || Math.abs(gained - amount) > amount * 1e-6 || !(gained > 0)) return Double.NaN;
+        return after;
+    }
+
     static String money(double v) {
         return "$" + num(v);
     }

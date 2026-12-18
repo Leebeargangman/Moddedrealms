@@ -32,6 +32,8 @@ final class Bounties implements CommandExecutor {
     private final BoxPlugin plugin;
     private final File file;
     private final Map<UUID, List<Stake>> pots = new HashMap<>();
+    /** Refunds a balance couldn't take exactly yet (see Econ.credit), paid on a later check; a rebirth forfeits them. */
+    private final Map<UUID, Double> owed = new HashMap<>();
     private boolean ready, dirty;
 
     Bounties(BoxPlugin plugin) {
@@ -44,7 +46,15 @@ final class Bounties implements CommandExecutor {
         try {
             YamlConfiguration y = new YamlConfiguration();
             if (file.exists()) y.load(file);
+            var owedSection = y.getConfigurationSection("owed");
+            if (owedSection != null) for (String key : owedSection.getKeys(false)) {
+                double amount = owedSection.getDouble(key);
+                if (!(amount > 0) || !Double.isFinite(amount) || plugin.profiles.get(UUID.fromString(key)) == null)
+                    throw new IllegalArgumentException("owed." + key);
+                owed.put(UUID.fromString(key), amount);
+            }
             for (String key : y.getKeys(false)) {
+                if (key.equals("owed")) continue;
                 UUID victim = UUID.fromString(key);
                 var section = y.getConfigurationSection(key);
                 if (section == null) throw new IllegalArgumentException(key);
@@ -62,6 +72,7 @@ final class Bounties implements CommandExecutor {
             ready = true;
         } catch (IOException | InvalidConfigurationException | IllegalArgumentException e) {
             pots.clear();
+            owed.clear();
             plugin.getLogger().severe("Bounties disabled. Check bounties.yml: " + e.getMessage());
             return;
         }
@@ -83,6 +94,7 @@ final class Bounties implements CommandExecutor {
                 y.set(key + "expires", s.expires);
             }
         });
+        owed.forEach((id, amount) -> y.set("owed." + id, amount));
         File tmp = new File(file.getParentFile(), "bounties.yml.tmp");
         try {
             y.save(tmp);
@@ -99,15 +111,37 @@ final class Bounties implements CommandExecutor {
             refundDue(stakes, now);
             return stakes.isEmpty();
         });
+        owed.entrySet().removeIf(e -> {
+            Profile owner = plugin.profiles.get(e.getKey());
+            double after = Econ.credit(owner.balance, e.getValue());
+            if (Double.isNaN(after)) return false;
+            owner.balance = after;
+            dirty = true;
+            Player online = Bukkit.getPlayer(e.getKey());
+            if (online != null) online.sendMessage(Component.text("Bounty refund paid: " + Econ.money(e.getValue()) + ".", NamedTextColor.GREEN));
+            return true;
+        });
+    }
+
+    /** A rebirth sets money to $0; refunds still owed go the same way (they'd otherwise land after the reset). */
+    void reborn(UUID id) {
+        if (owed.remove(id) != null) dirty = true;
     }
 
     private void refundDue(List<Stake> stakes, long now) {
         stakes.removeIf(s -> {
             if (s.expires > now) return false;
             Profile owner = plugin.profiles.get(s.placer);
-            owner.balance += s.amount; // their own money, not new earnings
+            double after = owed.containsKey(s.placer) ? Double.NaN : Econ.credit(owner.balance, s.amount);
             dirty = true;
             Player online = Bukkit.getPlayer(s.placer);
+            if (Double.isNaN(after)) { // their balance can't take it exactly now: keep it owed instead of losing or inflating it
+                owed.merge(s.placer, s.amount, Double::sum);
+                if (online != null) online.sendMessage(Component.text("Bounty expired. " + Econ.money(s.amount)
+                        + " is owed back to you and paid once your balance can take it exactly.", NamedTextColor.YELLOW));
+                return true;
+            }
+            owner.balance = after; // their own money, not new earnings
             if (online != null) online.sendMessage(Component.text("Bounty expired. Refunded " + Econ.money(s.amount) + ".", NamedTextColor.GREEN));
             return true;
         });
@@ -186,13 +220,15 @@ final class Bounties implements CommandExecutor {
         if (stakes.stream().anyMatch(s -> s.placer.equals(killer.getUniqueId()))) return;
         double payout = total(stakes);
         Profile winner = plugin.profiles.get(killer);
-        if (!Double.isFinite(winner.balance + payout) || winner.balance + payout == winner.balance) {
-            error(killer, "Your balance can't receive this amount. The bounty is still open.");
+        double after = Econ.credit(winner.balance, payout);
+        if (Double.isNaN(after)) {
+            error(killer, "Your balance is too big to take this bounty exactly. The bounty is still open.");
             return;
         }
         pots.remove(id);
         dirty = true;
-        winner.add(payout);
+        winner.balance = after;
+        winner.earned += payout;
         Bukkit.broadcast(Component.text(killer.getName() + " claimed the " + Econ.money(payout) + " bounty on " + victim.getName() + "!", NamedTextColor.GOLD));
         killer.playSound(killer.getLocation(), "moddedrealms:bounty.claimed", 1, 1);
     }

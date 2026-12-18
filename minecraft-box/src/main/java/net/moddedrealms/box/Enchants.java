@@ -385,6 +385,7 @@ final class Enchants {
             return;
         }
         plugin.gangs.reborn(p.id);
+        plugin.bounties.reborn(p.id);
         World w = plugin.world;
         for (Profile.Gen g : new ArrayList<>(p.gens)) {
             plugin.plots.removeGenLabel(p, g);

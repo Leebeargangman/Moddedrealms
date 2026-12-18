@@ -411,8 +411,14 @@ final class Gangs implements CommandExecutor {
                     + ". Type /gang disband confirm", NamedTextColor.RED);
             return;
         }
+        Profile p = plugin.profiles.get(pl);
+        double after = g.bank > 0 ? Econ.credit(p.balance, g.bank) : p.balance;
+        if (Double.isNaN(after)) {
+            deny(pl, "Your balance is too big to take the gang bank (" + Econ.money(g.bank) + ") exactly. Have an officer with a smaller balance /gang withdraw all first.");
+            return;
+        }
         tell(g, g.name + " was disbanded by " + pl.getName() + ".", NamedTextColor.RED);
-        if (g.bank > 0) plugin.profiles.get(pl).balance += g.bank; // gang money back in hand, not new earnings
+        p.balance = after; // gang money back in hand, not new earnings
         g.bank = 0;
         gangs.remove(g.name.toLowerCase(Locale.ROOT));
         for (UUID m : g.members) {
