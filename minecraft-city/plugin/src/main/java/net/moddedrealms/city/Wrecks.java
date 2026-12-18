@@ -125,7 +125,8 @@ final class Wrecks {
                     Component.text("This vehicle won't go any further", NamedTextColor.GRAY)));
         Player o = owner(c);
         if (o != null && !c.npc) plugin.deny(o, "Your " + c.lay(plugin.catalog).name.toLowerCase() + " is a wreck. Call a tow truck (phone, My car, or /car tow): "
-                + "it's fixed at the garage and you pay " + Money.fmt(bill(c) + towFee()) + " to get it back.");
+                + "it's fixed at the garage and you pay " + Money.fmt(bill(c) + towFee()) + " to get it back"
+                + (plugin.insurance.comprehensive(c) ? " (your insurance pays all but the " + Money.fmt(Math.min(bill(c) + towFee(), plugin.insurance.excess())) + " excess)." : "."));
         plugin.getLogger().info("Wrecked: car " + c.id + (c.npc ? " (NPC)" : " of " + c.owner) + " at " + (int) c.x + " " + (int) c.z);
     }
 
@@ -224,7 +225,7 @@ final class Wrecks {
 
     /** A player's wreck at the impound lot: fixed, and the owner pays the bill (and the tow) to drive it away. */
     void impounded(Car c, Player by) {
-        long fee = bill(c) + towFee();
+        long fee = plugin.insurance.claim(c, bill(c) + towFee(), "tow and repair bill");
         fix(c);
         c.stolenBy = null;
         c.reported = false;
@@ -279,11 +280,12 @@ final class Wrecks {
             plugin.deny(p, "Get out of the car first.");
             return;
         }
-        long cost = bill(c);
+        long cost = plugin.insurance.comprehensive(c) ? Math.min(bill(c), plugin.insurance.excess()) : bill(c);
         if (!plugin.money.take(p, cost)) {
             plugin.deny(p, "The repair costs " + Money.fmt(cost) + " and you have " + Money.fmt(plugin.money.cash(p)) + ".");
             return;
         }
+        if (cost < bill(c)) plugin.insurance.claim(c, bill(c), "repair bill");
         fix(c);
         p.playSound(p, Sound.BLOCK_ANVIL_USE, SoundCategory.NEUTRAL, 0.7f, 1.2f);
         plugin.tell(p, "Fixed for " + Money.fmt(cost) + ". Good as new.");

@@ -55,6 +55,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     Scooters scooters;
     Wrecks wrecks;
     Theft theft;
+    Insurance insurance;
     Autopilot autopilot;
     Signals signals;
     Navigation navigation;
@@ -98,6 +99,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         scooters = new Scooters(this);
         wrecks = new Wrecks(this);
         theft = new Theft(this);
+        insurance = new Insurance(this);
         autopilot = new Autopilot(this);
         signals = new Signals(this);
         navigation = new Navigation(this);
@@ -216,6 +218,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         if (ticks % 2 == 0) signals.tick(ticks);
         jobs.towTick();
         if (ticks % 5 == 0) theft.tick(ticks);
+        if (ticks % 400 == 7) insurance.tick();
         if (ticks % 20 == 0) furniture.tick();
         if (ticks % 600 == 0) designs.saveBuildings();
     }

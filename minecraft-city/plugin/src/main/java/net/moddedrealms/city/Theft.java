@@ -218,13 +218,16 @@ final class Theft {
             return;
         }
         c.reported = true;
+        plugin.insurance.reported(c);
         plugin.cars.markDirty();
         if (c.rider(0) instanceof Player thief && thief != owner) {
             c.stolenBy = thief.getUniqueId().toString();
             plugin.police.offence(thief, "stealing a car", 2, true);
         }
         plugin.tell(owner, "Reported stolen. Whoever drives it is wanted; when they're caught your car is brought "
-                + (plugin.services.get("impound") != null ? "to the impound lot (no fine)." : "back to you."));
+                + (plugin.services.get("impound") != null ? "to the impound lot (no fine)." : "back to you.")
+                + (plugin.insurance.comprehensive(c) ? " If it isn't found in " + Math.round(plugin.getConfig().getDouble("insurance.theft-payout-minutes", 30))
+                        + " minutes, your insurance pays out." : ""));
         plugin.getLogger().info("Reported stolen: car " + c.id + " of " + owner.getName());
     }
 

@@ -908,6 +908,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         if (city != null) for (Player p : city.getPlayers()) {
             gunLaw(p, now);
             licenceCheck(p);
+            plugin.insurance.check(p);
         }
         for (UUID id : new ArrayList<>(held.keySet())) {
             Player p = plugin.getServer().getPlayer(id);
@@ -3440,13 +3441,14 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             case "ticket" -> { // staff, for testing: /police ticket <player> [speeding|red|licence] pulls them over
                 Player t = a.length > 1 ? plugin.getServer().getPlayer(a[1]) : null;
                 if (!admin || t == null) {
-                    plugin.deny(s, "/police ticket <player> [speeding|red|licence]");
+                    plugin.deny(s, "/police ticket <player> [speeding|red|licence|insurance]");
                     return true;
                 }
                 String kind = a.length > 2 ? a[2].toLowerCase() : "speeding";
                 Car c = plugin.jobs.riding(t);
                 if (kind.startsWith("red")) minor(t, c, "running a red light", cfg("fines.red-light", 200), cfg("points.red-light", 3), false);
                 else if (kind.startsWith("lic")) minor(t, c, "driving without a licence", cfg("fines.no-licence", 500), 0, true);
+                else if (kind.startsWith("ins")) minor(t, c, "driving without insurance", cfg("fines.no-insurance", 300), cfg("points.no-insurance", 6), false);
                 else minor(t, c, "speeding", cfg("fines.speeding", 150), cfg("points.speeding", 3), false);
                 plugin.tell(s, stopping(t) ? "A police car is on its way to pull " + t.getName() + " over." : "No traffic stop (wanted already, or exempt).");
             }

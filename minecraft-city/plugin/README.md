@@ -366,6 +366,26 @@ for `buses.stuck-seconds` (240) or wrecked is taken away (riders are put out) an
   in is fixed and the owner pays the usual bill. The bus driver wears a cap and the tow driver a hi-vis vest (only into
   an empty slot; taken back at the end of the shift).
 
+### Insurance and overtaking (1.20)
+
+- **Insurance:** phone, Insurance (or `/car insurance`): cover per car for an in-game week (`insurance.week-minutes`,
+  140 = 7 Minecraft days), renewed by itself from your money unless you switch that off. **Third party**
+  (`third-party.base` $60 + 1% of the car's dealer price) is the legal minimum and pays nothing. **Fully
+  comprehensive** ($120 + 4%) pays the tow and repair bill at the impound lot and repairs at a petrol station, all but
+  the `excess` ($200), and a car reported stolen that isn't found in `theft-payout-minutes` (30) is paid out at its
+  dealer price less the excess and written off. Approved claims play the `insurance.claim` chime. You get an
+  insurance certificate per car (the `insurance_card` item; "New certificate" in the phone if you lose it). Every car
+  gets its first week of third party free (so nobody is ticketed on update day). Driving an uninsured car where the
+  police see it is a traffic stop: `police.fines.no-insurance` $300 and `police.points.no-insurance` 6, at most once
+  every `insurance.ticket-every-seconds` per car. E-scooters, job cars and emergency cars need no insurance.
+  Staff: `/police ticket <player> insurance`.
+- **Overtaking:** NPC cars stuck for 2 s behind something going well under the limit (under 75%: a slow driver, a
+  scooter) that isn't itself in a queue pull out and pass it at speed, once the other side of the road is clear for
+  the whole pass and the road runs straight long enough with no junction; on roads with two lanes each way they
+  change into the inside lane once it's free beside and behind. They also drive round a bus at its stop straight
+  away (an NPC bus, or a player's on the bus job). `traffic.overtaking: false` turns it off; `traffic.log-overtakes`
+  logs each one. Staff: `/traffic behind` puts an NPC car 25 blocks behind you on your lane (for testing).
+
 ## Furniture and seats
 
 Furniture is an item display showing a `realmcity:<model>` item model. Sofas, armchairs, chairs, stools, the office
@@ -568,6 +588,12 @@ with their own release.
 
 On a local Paper 1.21.11 server with a bot (mineflayer):
 
+- **1.20 (live road map, bot):** a new car got its free week of third party, which lapsed (short test week) with a
+  message. The phone's Insurance screen bought fully comprehensive and gave the certificate. Wrecked and towed: the
+  insurer paid $1,400 of the $1,600 bill and the impound bill was the $200 excess. `/police ticket Owner insurance`:
+  police car, officer, $300 ticket with 6 points. Overtaking: a bot crawling on a scooter at 14 km/h with an NPC car
+  put 25 blocks behind it, 5 times on a 100-block straight: overtaken 3 times (the other 2 had oncoming traffic or
+  no room before the junction), no crashes.
 - **1.19 (live road map, bot):** autopilot drove 395 m across the city in 45 s, waiting at red lights, and pulled up
   at the target. Summon brought the car 35 m to the kerb 4 m from the bot. Phone 2 bought from the phone; the GPS bar
   showed "Turn right now onto Market Road" with the glyph. Traffic stop: the police car came, the officer walked to the

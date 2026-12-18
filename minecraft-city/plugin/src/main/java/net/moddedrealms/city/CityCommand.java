@@ -423,7 +423,8 @@ final class CityCommand implements TabExecutor {
                 if (mine.isEmpty()) { plugin.tell(s, "You don't have a car yet."); return; }
                 for (Car c : mine)
                     plugin.tell(s, c.id + ": " + c.colour + " " + c.lay(plugin.catalog).name.toLowerCase() + " (" + (c.lay(plugin.catalog).electric() ? "electric" : plugin.catalog.engine(c.engine).name) + ") " + plugin.fuel.status(c) + " at " + (int) c.x + " " + (int) c.y + " " + (int) c.z + " in " + c.world + (c.locked ? ", locked" : ", unlocked") + ", " + plugin.wrecks.status(c).toLowerCase()
-                            + (c.stolenBy != null ? (c.reported ? ", reported stolen" : ", broken into (/car report)") : ""));
+                            + (c.stolenBy != null ? (c.reported ? ", reported stolen" : ", broken into (/car report)") : "")
+                            + (plugin.insurance.needs(c) ? ", " + plugin.insurance.status(c).toLowerCase() : ""));
             }
             case "call" -> {
                 Player p = player(s);
@@ -516,6 +517,10 @@ final class CityCommand implements TabExecutor {
                 Player p = player(s);
                 if (p != null) plugin.theft.report(p);
             }
+            case "insurance", "insure" -> {
+                Player p = player(s);
+                if (p != null) plugin.insurance.open(p);
+            }
             case "damage" -> { // staff, for testing: /car damage <points> hurts the car nearest you (100 wrecks it)
                 if (!admin(s)) return;
                 Player p = player(s);
@@ -575,7 +580,7 @@ final class CityCommand implements TabExecutor {
             case "engines" -> plugin.tell(s, engineList());
             default -> {
                 plugin.tell(s, "Right-click a car door to get in, sneak to get out. W/S drive, A/D steer, space handbrake, Ctrl horn. Punch a door to lock or unlock.");
-                plugin.tell(s, "/car list, /car call (brings your car), /car lock, /car refuel" + (s.hasPermission("realmcity.admin") ? "; admins: /car give <player> [vehicle] [colour] [engine], /car spawn [vehicle] [colour] [engine], /car park, /car engines, /car vehicles, /car remove" : ""));
+                plugin.tell(s, "/car list, /car call (brings your car), /car lock, /car refuel, /car insurance" + (s.hasPermission("realmcity.admin") ? "; admins: /car give <player> [vehicle] [colour] [engine], /car spawn [vehicle] [colour] [engine], /car park, /car engines, /car vehicles, /car remove" : ""));
             }
         }
     }
@@ -685,6 +690,18 @@ final class CityCommand implements TabExecutor {
                 plugin.tell(s, "Pedestrians are " + (plugin.getConfig().getBoolean("pedestrians.enabled", true) ? "on" : "off") + ": "
                         + plugin.pedestrians.count() + " walking now. /traffic people on|off");
             }
+            case "behind" -> { // staff, for testing overtaking: an NPC car 25 blocks behind you on your lane
+                Player p = player(s);
+                if (p == null) return;
+                Roads.Graph g = plugin.roads.graphIfAny(p.getWorld());
+                if (g == null) { plugin.deny(s, "No roads here yet"); return; }
+                Car in = plugin.jobs.riding(p);
+                Roads.Lane lane = plugin.traffic.laneNear(g, p.getX(), p.getZ(), in != null ? in.yaw : p.getYaw(), 8);
+                if (lane == null) { plugin.deny(s, "Stand on a road"); return; }
+                double t = Math.max(0, lane.progress(p.getX(), p.getZ()) - 25 / lane.length);
+                Car c = plugin.traffic.spawnOn(p.getWorld(), g, lane, t, "silver", plugin.catalog.defaultEngine);
+                plugin.tell(s, c == null ? "Couldn't put a car there." : "NPC car " + c.id + " behind you.");
+            }
             case "spawn" -> {
                 Player p = player(s);
                 if (p == null) return;
@@ -722,11 +739,11 @@ final class CityCommand implements TabExecutor {
                         "list", "info", "check", "history", "rollback", "apply", "owner", "landmark", "remove", "demolish", "survey", "type", "types",
                         "lot", "lots", "generate"));
                 case "car" -> {
-                    opts.addAll(List.of("list", "call", "lock", "refuel", "repair", "tow", "report", "autopilot", "summon"));
+                    opts.addAll(List.of("list", "call", "lock", "refuel", "repair", "tow", "report", "insurance", "autopilot", "summon"));
                     if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("give", "spawn", "park", "remove", "colours", "engines", "damage", "device"));
                 }
                 case "roads" -> opts.addAll(List.of("tool", "stop", "oneway", "speed", "link", "unlink", "add", "delete", "list", "clear", "import"));
-                case "traffic" -> opts.addAll(List.of("on", "off", "max", "spawn", "clear", "emergency", "people"));
+                case "traffic" -> opts.addAll(List.of("on", "off", "max", "spawn", "behind", "clear", "emergency", "people"));
                 case "city" -> {
                     opts.addAll(List.of("where", "spawn", "service"));
                     if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("build", "rebuild", "status"));

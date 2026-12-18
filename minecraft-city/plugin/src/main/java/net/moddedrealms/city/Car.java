@@ -60,6 +60,12 @@ final class Car {
     int lostDoors; // doors that came off in crashes (bit i: door i), until it is repaired
     String stolenBy; // who broke into it (Theft), until the owner gets it back
     boolean reported; // the owner reported it stolen: whoever drives it is wanted
+    long reportedAt; // when (epoch ms; a comprehensive policy pays out if it isn't found)
+    // insurance (1.20): "third" or "comp" until coverUntil (epoch ms; 0 = never insured, so the free first week is
+    // due), renewing by itself each week unless coverRenew is off
+    String cover;
+    long coverUntil;
+    boolean coverRenew = true;
     transient boolean npc;
 
     // runtime
