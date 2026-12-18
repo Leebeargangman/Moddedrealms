@@ -61,6 +61,7 @@ final class Car {
     String stolenBy; // who broke into it (Theft), until the owner gets it back
     boolean reported; // the owner reported it stolen: whoever drives it is wanted
     long reportedAt; // when (epoch ms; a comprehensive policy pays out if it isn't found)
+    boolean theftCovered; // (1.20.1) it was fully comprehensive when it was reported: only then does a theft pay out
     // insurance (1.20): "third" or "comp" until coverUntil (epoch ms; 0 = never insured, so the free first week is
     // due), renewing by itself each week unless coverRenew is off
     String cover;

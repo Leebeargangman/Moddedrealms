@@ -47,6 +47,9 @@ traffic:
   # lane on roads with two lanes each way), and drive round buses at their stops. log-overtakes: a log line for each
   overtaking: true
   log-overtakes: false
+  # (1.20.1) NPC cars go round a vehicle stopped in the road (not one waiting at lights or in a queue) after it has
+  # sat still this many ticks (20 = 1 s); a player stopped at the wheel gets 2 s more. Parked and wrecked cars at once.
+  pass-stopped-after: 80
   # on average one emergency car (police, ambulance or fire, siren on) every this many seconds near players, one at a
   # time; other cars pull over and let it pass. 0 = none (admins can still call one: /traffic emergency)
   emergency-every: 150

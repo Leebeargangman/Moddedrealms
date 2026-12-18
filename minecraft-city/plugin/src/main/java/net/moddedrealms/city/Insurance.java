@@ -161,6 +161,7 @@ final class Insurance {
     /** /car report: the clock for a theft payout starts. */
     void reported(Car c) {
         c.reportedAt = System.currentTimeMillis();
+        c.theftCovered = comprehensive(c); // (1.20.1) cover bought after the theft doesn't count, cover ending later doesn't lose it
         plugin.cars.markDirty();
     }
 
@@ -182,9 +183,11 @@ final class Insurance {
                         + "gets you a ticket: buy cover in the phone (Insurance).");
                 continue;
             }
-            if (c.cover != null && c.coverUntil <= now) renew(c, now);
+            // (1.20.1) the week's premium is only taken while the owner is online: offline, it waits for them (and the car
+            // is uninsured meanwhile, which only matters if someone drives it)
+            if (c.cover != null && c.coverUntil <= now && (!c.coverRenew || owner(c) != null)) renew(c, now);
             // stolen, reported, and still not found: a comprehensive policy pays out and the car is written off
-            if (c.reported && c.stolenBy != null && COMP.equals(c.cover) && c.reportedAt > 0 && c.reportedAt < c.coverUntil
+            if (c.reported && c.stolenBy != null && c.theftCovered && c.reportedAt > 0
                     && now - c.reportedAt > payoutAfter && !c.occupied()) payout(c);
         }
     }
@@ -208,7 +211,12 @@ final class Insurance {
     private void payout(Car c) {
         long value = plugin.phone.value(c), paid = Math.max(0, value - excess());
         OfflinePlayer o = plugin.getServer().getOfflinePlayer(UUID.fromString(c.owner));
+        // (1.20.1) safe to replay: the car is gone from cars.json before the money is paid, and both are saved at once,
+        // so a crash can't bring the car back to be paid out twice
+        plugin.cars.remove(c);
+        plugin.cars.save();
         plugin.money.add(o, paid);
+        plugin.money.save();
         Player on = o.getPlayer();
         if (on != null) {
             on.playSound(on.getLocation(), "realmcity:insurance.claim", SoundCategory.PLAYERS, 1f, 1f);
@@ -216,7 +224,6 @@ final class Insurance {
                     + Money.fmt(excess()) + " excess) is in your account. The car is written off.");
         }
         plugin.getLogger().info("Insurance theft payout: car " + c.id + " of " + c.owner + " written off, paid " + paid);
-        plugin.cars.remove(c);
     }
 
     // ---------------------------------------------------------------------------------------------- the police
