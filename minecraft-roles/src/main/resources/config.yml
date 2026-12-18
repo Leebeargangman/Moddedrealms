@@ -1,0 +1,39 @@
+# R0les: kit PvP. Everyone starts as Mafia; kills move you up the roles, dying drops you back to Mafia.
+# Killing someone with a higher role than yours takes their role straight away.
+
+# Kill streak needed for each role (Mafia is always 0). A role is never lower than your streak allows.
+streak:
+  thug: 1
+  smuggler: 2
+  hitman: 4
+  enforcer: 6
+  underboss: 9
+  godfather: 12
+
+# Time of day in the arena (12800 = sunset, the lanterns are lit)
+time: 12800
+
+# Seconds a player can't be hit after dropping into the arena (ends early if they attack)
+spawn-protection-seconds: 3
+# A hit counts towards a kill (and blocks /spawn) for this many seconds
+combat-seconds: 12
+
+# [BOT] players fill the arena while real players are online, so there is always someone to fight.
+bots:
+  enabled: true
+  # players + bots in the arena; bots leave as real players come
+  fill-to: 6
+  # bot hits against players are multiplied by this (1.0 = as hard as a player with the same sword)
+  damage-multiplier: 1.0
+  # do bot kills count towards your streak and role?
+  count-kills: true
+  respawn-seconds: 4
+
+network:
+  # server name in velocity.toml for /hub and the bed item. Empty = R0les runs on its own (no hub item, /hub explains).
+  hub-server: ""
+
+# Limited kits (Santa, Bootlegger, Phantom, Kingpin): unlocked by playing, copied from their barrel in the Kit Room.
+limited-kits:
+  # after dying with a limited kit you have to wait this long to copy it again
+  cooldown-minutes: 120
