@@ -645,6 +645,7 @@ final class Traffic {
         // ones): flat out into a corner it would miss the turn and have to find another way round
         double want = d.lane.edge.speed > 0 ? d.lane.edge.speed : plugin.getConfig().getDouble("traffic.speed", 0.5);
         if (chaseAt != null) want = chaseTop(c);
+        double hold = 1e9; // (1.20.1) the slowest a junction lets us go (red light, giving way, queue): passing never goes faster
         double tk = chaseAt != null ? ("van".equals(c.kind) ? 1.3 : 1.55) : 1;
         double toNode = Math.hypot(d.lane.to.x - c.x, d.lane.to.z - c.z);
         double sharp = 0;
@@ -684,14 +685,16 @@ final class Traffic {
             Car coming = toJ < stopRing + 10 ? giveWayTo(c, J.in().to, J.out(), g) : null;
             if (coming != null) {
                 d.waiting++;
-                want = Math.min(want, Math.max(0, (toJ - stopRing) * 0.07));
+                hold = Math.min(hold, Math.max(0, (toJ - stopRing) * 0.07));
+                want = Math.min(want, hold);
                 d.why = "giving way at a roundabout to car " + coming.id;
             }
         } else if (J != null && !Integer.valueOf(node).equals(d.holding) && !d.flee && chaseAt == null && !c.siren
                 && plugin.signals.stopFor(J.in(), toJ - stopAt, v)) {
             // traffic lights: wait at the line on red (and on amber if there is room to stop)
             d.waiting++;
-            want = Math.min(want, Math.max(0, (toJ - stopAt) * 0.07));
+            hold = Math.min(hold, Math.max(0, (toJ - stopAt) * 0.07));
+            want = Math.min(want, hold);
             d.why = "red light";
         } else if (J != null && toJ < stopAt + 10 && !Integer.valueOf(node).equals(d.holding) && !d.flee && chaseAt == null) {
             double[][] mine = junctionPath(J.in(), J.out(), box);
@@ -747,7 +750,8 @@ final class Traffic {
                 }
             } else {
                 d.waiting++;
-                want = Math.min(want, Math.max(0, (toJ - stopAt) * 0.07));
+                hold = Math.min(hold, Math.max(0, (toJ - stopAt) * 0.07));
+                want = Math.min(want, hold);
                 d.why = free ? "road out of the junction is full" : "waiting at a junction for car " + waitFor;
             }
         }
@@ -806,7 +810,7 @@ final class Traffic {
                 }
             } else d.faceOff = 0;
         } else d.faceOff = 0;
-        want = pass(c, d, J, blocker, blockerGap, want, cat);
+        want = pass(c, d, J, blocker, blockerGap, want, hold, cat);
         if (want < 0) { // a parked car blocks the way to a dead end: turn round here instead of squeezing past
             advance(g, d);
             endPass(d);
@@ -1313,7 +1317,7 @@ final class Traffic {
      * speed if the other side of the road is clear for the whole pass; on a road with two lanes each way, change into
      * the inside lane once it is free beside and behind. Returns the speed to aim for.
      */
-    private double pass(Car c, Driver d, Ahead J, Car blocker, double blockerGap, double want, Catalog cat) {
+    private double pass(Car c, Driver d, Ahead J, Car blocker, double blockerGap, double want, double hold, Catalog cat) {
         Roads.Lane L = d.lane;
         double leftX = L.dz, leftZ = -L.dx;
         boolean wide = !L.edge.oneway && L.edge.ring == 0 && L.edge.lane >= 4.5; // two lanes each way
@@ -1323,8 +1327,13 @@ final class Traffic {
             double behind = p == null ? 1e9 : -((p.x - c.x) * L.dx + (p.z - c.z) * L.dz);
             double clearOf = d.overtaking && p != null ? c.halfLength(cat) + p.halfLength(cat) + 3 + Math.abs(p.speed) * 10 : c.halfLength(cat) * 2 + 1.5;
             if (p == null || !p.spawned() || behind > clearOf) { // past it: back into the lane
+                if (!d.overtaking && p != null && plugin.getConfig().getBoolean("traffic.log-overtakes", false))
+                    plugin.getLogger().info("Back in lane: car " + c.id + " past " + p.id + " at " + (int) c.x + " " + (int) c.z);
                 endPass(d);
             } else if (++d.passTicks > (d.overtaking ? 300 : 240)) { // taking too long: something else is in the way
+                if (plugin.getConfig().getBoolean("traffic.log-overtakes", false))
+                    plugin.getLogger().info("Gave up passing: car " + c.id + " round " + p.id + " (behind " + String.format("%.1f", behind) + ", shift "
+                            + String.format("%.1f", d.shift) + ", " + d.why + ") at " + (int) c.x + " " + (int) c.z);
                 endPass(d);
             } else if (d.overtaking) {
                 // still behind it and the way out is no longer clear: drop back in behind it
@@ -1332,7 +1341,24 @@ final class Traffic {
                     endPass(d);
                     return Math.min(want, Math.abs(p.speed));
                 }
+                // (1.20.1) a junction coming up before the pass is done (the car we're passing sped up, say): drop back.
+                // Still behind it: back into the lane now. Alongside but not yet past its middle: ease off and stay out
+                // until it is ahead again, then pull in behind it (the branch above). Past its middle: finish.
+                double left = clearOf - behind;
+                if (J != null && J.dist() < box(J.in().to) + 8 + left) {
+                    if (behind < -c.halfLength(cat)) {
+                        endPass(d);
+                        return Math.min(want, Math.abs(p.speed) * 0.8);
+                    }
+                    if (behind < 0) {
+                        d.why = "dropping back behind car " + d.passing;
+                        return Math.min(want, Math.abs(p.speed) * 0.7);
+                    }
+                }
                 d.why = "overtaking car " + d.passing;
+                // (1.20.1) any cap below the limit (a red light, a turn, something in the way out there) wins over the
+                // passing speed: only a car free to do the limit gets the extra
+                if (want < limit - 1e-6) return want;
                 return Math.max(Math.min(want, limit), Math.min(limit * 1.1, Math.abs(p.speed) + 0.18));
             } else if (d.shift < 0.8 && oncoming(c, d)) {
                 d.why = "waiting to pass car " + d.passing;
@@ -1340,7 +1366,7 @@ final class Traffic {
             } else {
                 d.why = "passing car " + d.passing;
                 boolean chasing = d.chaseCar != null || d.chasePlayer != null || d.chaseSpot != null;
-                return Math.min(Math.max(want, 0.12), chasing ? 0.35 : 0.2);
+                return Math.min(Math.min(Math.max(want, 0.12), chasing ? 0.35 : 0.2), hold); // creep round it, but not through a red light
             }
             return want;
         }
@@ -1348,13 +1374,18 @@ final class Traffic {
         boolean lined = cf[0] * L.dx + cf[1] * L.dz > 0.9; // only pass once lined up with the lane (not mid-turn)
         Driver bd = blocker == null ? null : drivers.get(blocker.id);
         boolean queueing = bd != null && (bd.why.startsWith("waiting") || bd.why.startsWith("behind") || bd.why.startsWith("giving way")
-                || bd.why.startsWith("road out") || bd.why.equals("red light"));
+                || bd.why.startsWith("road out") || bd.why.equals("red light") || bd.why.startsWith("someone in the road")
+                || bd.why.startsWith("an animal") || bd.why.equals("oncoming") || bd.why.startsWith("turning round"));
         boolean chasing = d.chaseCar != null || d.chasePlayer != null || d.chaseSpot != null;
         // a bus at its stop (an NPC one, or a player's on the bus job, stopped a few seconds) is driven round too
         boolean atStop = blocker != null && Math.abs(blocker.speed) < 0.02
                 && (bd != null && bd.atStop || blocker.route > 0 && blocker.rider(0) != null && blocker.stillTicks > 60);
+        // (1.20.1) anything stopped in the road for a few seconds that isn't waiting its turn: an NPC car that broke
+        // down, ran out of fuel or was pulled over, a wreck, a player sitting still at the wheel, a parked car
+        int stoppedFor = plugin.getConfig().getInt("traffic.pass-stopped-after", 80);
         boolean parked = lined && blocker != null && Math.abs(blocker.speed) < 0.02 && !queueing
-                && (blocker.npc ? blocker.stillTicks > 300 || atStop : blocker.rider(0) == null || atStop);
+                && (blocker.wrecked() || atStop || blocker.rider(0) == null && !blocker.npc
+                || blocker.stillTicks > (blocker.npc ? stoppedFor : stoppedFor + 40));
         // police on a chase go round anything stopped (or a parked car they are shoving along)
         // (lined up with the lane or not: one that stopped at an angle steers out round it all the same)
         parked |= chasing && blocker != null && (Math.abs(blocker.speed) < 0.05 || !blocker.npc && blocker.rider(0) == null);
@@ -1370,13 +1401,15 @@ final class Traffic {
                 && !blocker.siren && !blocker.fleeing && !followed(c, blocker, L, cat);
         // near a junction, or one the pass wouldn't be over before reaching (an overtake: the distance we cover while
         // gaining two car lengths and the gap on it)
-        double passLength = slow ? overtakeLength(c, blocker, blockerGap, cat, limit) : blockerGap + c.halfLength(cat) * 4 + 6;
+        double passLength = slow ? overtakeLength(c, blocker, blockerGap, cat, limit)
+                : blockerGap + c.halfLength(cat) * 2 + (blocker == null ? c.halfLength(cat) * 2 : blocker.halfLength(cat) * 2) + 4;
         boolean nearJunction = L.edge.ring > 0
-                || (J != null && J.dist() < box(J.in().to) + (J.ring() ? 24 : 14) + passLength)
+                || (J != null && J.dist() < box(J.in().to) + (J.ring() ? 24 : slow ? 14 : 5) + passLength)
                 || (plugin.roads.graphIfAny(c.bukkitWorld(plugin)) instanceof Roads.Graph g
                 && g.degree(L.from.id) >= 3 && Math.hypot(L.from.x - c.x, L.from.z - c.z) < box(L.from) + (blocker != null && !blocker.npc ? 0.5 : 4));
         if (slow) {
-            if (nearJunction || passLength > 70 || straightAhead(c, d) < passLength + 10) {
+            // (1.20.1) junctions are only looked for 60 blocks ahead, so a pass must be over well inside that
+            if (nearJunction || passLength > 45 || straightAhead(c, d) < passLength + 10) {
                 d.blockedTicks = 0;
                 return want;
             }
@@ -1405,10 +1438,17 @@ final class Traffic {
         if (deadEnd && toEnd < blockerGap + c.halfLength(cat) * 4 + 6) return -1;
         // how far left the blocker sits from our lane line, and how far left we need to be to clear it
         double bs = (blocker.x - L.ax) * leftX + (blocker.z - L.az) * leftZ;
-        d.shiftTarget = Math.max(1.0, Math.min(3.6, bs + c.halfWidth(cat) * 2 + 0.45));
+        // (1.20.1) how far it sticks out across our lane: a wreck or a car left at an angle sticks out further
+        double[] bfw = blocker.forward();
+        double along = Math.abs(bfw[0] * L.dx + bfw[1] * L.dz), across = Math.abs(bfw[0] * L.dz - bfw[1] * L.dx);
+        double extent = blocker.halfWidth(cat) * along + blocker.halfLength(cat) * across;
+        d.shiftTarget = Math.max(1.0, Math.min(3.8, bs + extent + c.halfWidth(cat) + 0.5));
         d.passing = blocker.id;
         d.passTicks = 0;
         d.overtaking = false;
+        if (plugin.getConfig().getBoolean("traffic.log-overtakes", false))
+            plugin.getLogger().info("Going round: car " + c.id + " round stopped " + blocker.id + " (still " + blocker.stillTicks + " ticks"
+                    + (blocker.rider(0) instanceof Player rp ? ", driver " + rp.getName() : "") + ") at " + (int) c.x + " " + (int) c.z);
         if (blockerGap < 3) { // too close to steer out: back up a little first
             d.reverseTicks = 14;
             d.reverseSteer = 0;

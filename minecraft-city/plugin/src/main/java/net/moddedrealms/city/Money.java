@@ -29,6 +29,7 @@ final class Money {
         // "theory:B": the theory test is passed)
         List<String> licences;
         int points; // licence points from traffic tickets (1.19); too many and the car licence is suspended
+        List<String> claims; // (1.20.1) cars whose theft claim has been paid (Insurance.payout), so it is never paid twice
     }
 
     boolean has(OfflinePlayer p, String what) {
@@ -125,6 +126,26 @@ final class Money {
         dirty = true;
     }
 
+    /** (1.20.1) Has the theft claim on this car already been paid to its owner? */
+    boolean claimPaid(String owner, String car) {
+        Account a = accounts.get(owner);
+        return a != null && a.claims != null && a.claims.contains(car);
+    }
+
+    /** (1.20.1) Pays a theft claim and saves at once, with a note of the car. False (and nothing paid) if it can't be saved. */
+    boolean payClaim(OfflinePlayer p, String car, long amount) {
+        Account a = of(p);
+        if (a.claims == null) a.claims = new ArrayList<>();
+        if (a.claims.contains(car)) return true;
+        a.cash += amount;
+        a.claims.add(car);
+        dirty = true;
+        if (save()) return true;
+        a.cash -= amount;
+        a.claims.remove(car);
+        return false;
+    }
+
     void set(OfflinePlayer p, long amount) {
         long current = cash(p);
         if (amount < current) take(p, current - amount);
@@ -152,14 +173,19 @@ final class Money {
         return null;
     }
 
-    void save() {
-        if (!dirty) return;
+    /** False if it couldn't be written. Written to a temp file and moved over, so a crash never leaves half a file. */
+    boolean save() {
+        if (!dirty) return true;
         try {
             plugin.getDataFolder().mkdirs();
-            Files.writeString(file.toPath(), gson.toJson(accounts), StandardCharsets.UTF_8);
+            File tmp = new File(file.getParentFile(), "money.json.tmp");
+            Files.writeString(tmp.toPath(), gson.toJson(accounts), StandardCharsets.UTF_8);
+            Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
             dirty = false;
+            return true;
         } catch (Exception e) {
             plugin.getLogger().warning("Can't save money.json: " + e.getMessage());
+            return false;
         }
     }
 }

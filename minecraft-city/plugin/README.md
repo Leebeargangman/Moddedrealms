@@ -385,6 +385,14 @@ for `buses.stuck-seconds` (240) or wrecked is taken away (riders are put out) an
   change into the inside lane once it's free beside and behind. They also drive round a bus at its stop straight
   away (an NPC bus, or a player's on the bus job). `traffic.overtaking: false` turns it off; `traffic.log-overtakes`
   logs each one. Staff: `/traffic behind` puts an NPC car 25 blocks behind you on your lane (for testing).
+- **Going round stopped vehicles (1.20.1):** anything stopped in the road that isn't waiting its turn (at lights,
+  in a queue, for someone crossing) gets driven round after `traffic.pass-stopped-after` ticks (80 = 4 s; a player
+  sitting still at the wheel gets 2 s more; parked and wrecked cars at once): the car pulls out when the other side is
+  clear, steers wide enough for one left at an angle, and pulls back into its lane once past. It also does this close
+  to a junction, as long as it can get past and back in before the junction.
+- **Insurance fixes (1.20.1):** a theft only pays out if the car was fully comprehensive when it was reported (cover
+  bought afterwards doesn't count; cover ending before the payout doesn't lose it). The weekly premium is only taken
+  while the owner is online. A theft payout removes and saves the car before paying, so a crash can't pay it twice.
 
 ## Furniture and seats
 
@@ -588,6 +596,10 @@ with their own release.
 
 On a local Paper 1.21.11 server with a bot (mineflayer):
 
+- **1.20.1 (live road map, bot):** a bot stopped on a scooter at the wheel: NPC cars went round it after 7–12 s and
+  pulled back into their lane (2 of 2 runs). A hatchback left parked in the lane and an old wreck lying at an angle:
+  driven round and back in lane every time (one pass gave up once behind traffic, then went round). The 1.20 scooter
+  overtaking test again: 4 overtakes in 5 runs, no crashes. The insurance fixes are code-reviewed, not bot-tested.
 - **1.20 (live road map, bot):** a new car got its free week of third party, which lapsed (short test week) with a
   message. The phone's Insurance screen bought fully comprehensive and gave the certificate. Wrecked and towed: the
   insurer paid $1,400 of the $1,600 bill and the impound bill was the $200 excess. `/police ticket Owner insurance`:

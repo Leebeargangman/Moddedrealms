@@ -161,6 +161,7 @@ final class Insurance {
     /** /car report: the clock for a theft payout starts. */
     void reported(Car c) {
         c.reportedAt = System.currentTimeMillis();
+        c.theftCovered = comprehensive(c); // (1.20.1) cover bought after the theft doesn't count, cover ending later doesn't lose it
         plugin.cars.markDirty();
     }
 
@@ -182,9 +183,21 @@ final class Insurance {
                         + "gets you a ticket: buy cover in the phone (Insurance).");
                 continue;
             }
-            if (c.cover != null && c.coverUntil <= now) renew(c, now);
-            // stolen, reported, and still not found: a comprehensive policy pays out and the car is written off
-            if (c.reported && c.stolenBy != null && COMP.equals(c.cover) && c.reportedAt > 0 && c.reportedAt < c.coverUntil
+            // (1.20.1) the week's premium is only taken while the owner is online: offline, it waits for them (and the car
+            // is uninsured meanwhile, which only matters if someone drives it)
+            if (c.cover != null && c.coverUntil <= now && (!c.coverRenew || owner(c) != null)) renew(c, now);
+            if (c.reported && c.theftCovered == null) { // a report made under 1.20.0
+                c.theftCovered = comprehensive(c);
+                plugin.cars.markDirty();
+            }
+            // stolen, reported, and still not found: a comprehensive policy pays out and the car is written off.
+            // A claim already paid (money.json says so) but whose car came back after a crash is just finished off.
+            if (c.reported && plugin.money.claimPaid(c.owner, c.id)) {
+                plugin.cars.remove(c);
+                plugin.getLogger().info("Insurance: car " + c.id + " was already paid out, removed it");
+                continue;
+            }
+            if (c.reported && c.stolenBy != null && Boolean.TRUE.equals(c.theftCovered) && c.reportedAt > 0
                     && now - c.reportedAt > payoutAfter && !c.occupied()) payout(c);
         }
     }
@@ -208,7 +221,15 @@ final class Insurance {
     private void payout(Car c) {
         long value = plugin.phone.value(c), paid = Math.max(0, value - excess());
         OfflinePlayer o = plugin.getServer().getOfflinePlayer(UUID.fromString(c.owner));
-        plugin.money.add(o, paid);
+        // (1.20.1) safe to replay: the money and a note of the claim go into money.json in one save, then the car goes.
+        // If that save fails nothing is paid and it's tried again later; if the server stops before cars.json is saved,
+        // the car comes back but tick() sees the note and only removes it.
+        if (!plugin.money.payClaim(o, c.id, paid)) {
+            plugin.getLogger().warning("Insurance theft payout for car " + c.id + " held: couldn't save money.json");
+            return;
+        }
+        plugin.cars.remove(c);
+        plugin.cars.save();
         Player on = o.getPlayer();
         if (on != null) {
             on.playSound(on.getLocation(), "realmcity:insurance.claim", SoundCategory.PLAYERS, 1f, 1f);
@@ -216,7 +237,6 @@ final class Insurance {
                     + Money.fmt(excess()) + " excess) is in your account. The car is written off.");
         }
         plugin.getLogger().info("Insurance theft payout: car " + c.id + " of " + c.owner + " written off, paid " + paid);
-        plugin.cars.remove(c);
     }
 
     // ---------------------------------------------------------------------------------------------- the police
