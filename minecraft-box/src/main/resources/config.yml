@@ -29,6 +29,9 @@ bounties:
   check-seconds: 60
   max-stakes: 256          # per target
   names-shown: 8           # per head in the menu
+gangs:
+  create-cost: 10000       # to start a gang
+  max-members: 8
 hats:
   offset: 0.04             # blocks above the head, over armour
   scale: 1.0

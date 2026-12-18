@@ -142,6 +142,18 @@ final class WebStats {
             num(sb, "lastSeen", online ? now : p.lastSeen);
             sb.append(",\"online\":").append(online).append('}');
         }
+        // 1.13.0: gangs, for the Top gangs board
+        sb.append("],\"gangs\":[");
+        first = true;
+        for (Gangs.Gang g : plugin.gangs.all()) {
+            if (!first) sb.append(',');
+            first = false;
+            sb.append("{\"name\":\"").append(json(g.name)).append("\",\"tag\":\"").append(json(g.tag)).append("\",\"leader\":\"").append(g.leader).append('"');
+            num(sb, "members", g.members.size());
+            num(sb, "kills", plugin.gangs.kills(g));
+            num(sb, "bank", g.bank);
+            sb.append(",\"online\":").append(g.members.stream().anyMatch(id -> Bukkit.getPlayer(id) != null)).append('}');
+        }
         return sb.append("]}").toString();
     }
 

@@ -610,8 +610,8 @@ void gear(Player pl) {
         Profile p = plugin.profiles.get(pl);
         if (type == null) {
             Menu m = open(pl, 3, "Cosmetics");
-            int slot = 10;
-            Material[] icons = {Material.BLAZE_POWDER, Material.GOLDEN_HELMET, Material.TNT, Material.NAME_TAG};
+            int slot = 9;
+            Material[] icons = {Material.BLAZE_POWDER, Material.GOLDEN_HELMET, Material.TNT, Material.NAME_TAG, Material.LEATHER_HELMET};
             for (Cosmetics.Type ty : Cosmetics.Type.values()) {
                 Cosmetics.Cos eq = plugin.cosmetics.equipped(p, ty);
                 set(m, slot, item(icons[ty.ordinal()], t(ty.label, NamedTextColor.LIGHT_PURPLE).decorate(TextDecoration.BOLD),
@@ -636,6 +636,7 @@ void gear(Player pl) {
                             owned ? t(on ? "EQUIPPED - click to take off" : "Click to equip", on ? NamedTextColor.GOLD : NamedTextColor.YELLOW)
                                     : earned ? t("Only for the best fighter against the Wither Storm", NamedTextColor.DARK_PURPLE) : price(p, price)));
             if (on) it.editMeta(mm -> mm.setEnchantmentGlintOverride(true));
+            if (type == Cosmetics.Type.HAT) it.editMeta(mm -> mm.setItemModel(new org.bukkit.NamespacedKey("moddedrealms", cos.id()))); // pack preview
             set(m, slot++, it, c -> {
                 if (!owned && earned) return;
                 if (!owned) {

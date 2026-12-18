@@ -170,6 +170,19 @@ const MIGRATIONS = [
     online     INTEGER NOT NULL DEFAULT 0
   );
   `,
+  `
+  -- Box 1.13 gangs, sent with the Box stats (leaderboard.js): the Top gangs board.
+  CREATE TABLE box_gangs (
+    name        TEXT PRIMARY KEY,
+    tag         TEXT NOT NULL,
+    leader      TEXT NOT NULL,
+    members     INTEGER NOT NULL DEFAULT 0,
+    kills       INTEGER NOT NULL DEFAULT 0,
+    bank        REAL NOT NULL DEFAULT 0,
+    online      INTEGER NOT NULL DEFAULT 0,
+    updated_at  TEXT NOT NULL
+  );
+  `,
 ];
 
 fs.mkdirSync(config.dataDir, { recursive: true });
