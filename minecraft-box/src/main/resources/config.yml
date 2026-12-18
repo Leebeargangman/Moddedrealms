@@ -23,6 +23,15 @@ workers:
 offline:
   share: 0.5              # workers and gens earn this share while you're offline
   cap-minutes: 120
+bounties:
+  minimum: 1000
+  expiry-days: 7           # each contribution expires separately
+  check-seconds: 60
+  max-stakes: 256          # per target
+  names-shown: 8           # per head in the menu
+hats:
+  offset: 0.04             # blocks above the head, over armour
+  scale: 1.0
 pvp:
   kill-share: 0.02        # a knockout in the Battle Pit takes this share of the victim's money (at most the killer's next rank cost)
 golem:
@@ -34,9 +43,9 @@ guns:
 resource-pack:
   # The Box pack (machine and vehicle models), offered while players join. Optional: without it (and on Bedrock)
   # players see the fallback models. It must be on a host Minehut allows (raw.githubusercontent.com...).
-  url: "https://raw.githubusercontent.com/Leebeargangman/Moddedrealms/54ed480f21ebf20fc7f128589073ef98c0c61701/minecraft-box/resourcepack/hosted/box-6c10b8761f.zip"
-  sha1: "6c10b8761fbcef3a24f6e9dfa18008b7a2c68baa"
-  prompt: "<gold>The Box pack shows machines and vehicles as real models and colours your elytra. (Optional!)"
+  url: "https://raw.githubusercontent.com/Leebeargangman/Moddedrealms/a4dd717a7159ae987f84df510468609a3954ed5b/minecraft-box/resourcepack/hosted/box-3c89e6cded.zip"
+  sha1: "3c89e6cdedffa0371889f5a2fdb6543c987b980c"
+  prompt: "<gold>The Box pack adds hats, sounds, machines, vehicles and coloured elytra. (Optional!)"
 wither-storm:
   every-minutes: 40       # how often the Wither Storm rises over spawn (the first time after 5/8 of this)
   base-health: 900
