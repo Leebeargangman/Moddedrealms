@@ -454,6 +454,16 @@ def sounds():
               "gps.turn": cue([(0, 831)], .085, .25)})
     s["police.ticket"] = (ticket_printer(), 8)
     s["insurance.claim"] = cue([(0, 523.25), (.09, 659.25), (.22, 1046.5)], .102, .42)
+    # Two pulls of cloth, a spring injector, a low double pulse and a rising recovery chord.
+    x = t(.55)
+    rub = band(noise(.55), 780, 5700) * (.7 + .3*np.cos(2*np.pi*42*x))
+    s["medical.bandage"] = (norm(rub*(np.exp(-((x-.12)/.065)**2) + .7*np.exp(-((x-.38)/.085)**2)), .43), 8)
+    hiss = fades(band(noise(.3), 2400, 7500), .025, .18)
+    s["medical.inject"] = (norm(hiss + damped(1380, .011, .3) + .6*damped(415, .027, .3), .5), 8)
+    beat = fades(damped(78, .079, .44) + .45*damped(148, .04, .44), .012, .06)
+    delay = int(.21*SR)
+    s["medical.down"] = (norm(np.pad(beat, (0, delay)) + .66*np.pad(beat, (delay, 0)), .8), 12)
+    s["medical.revive"] = cue([(0, 392), (.14, 587.33), (.27, 783.99), (.28, 987.77)], .135, .44)
     return s
 
 
