@@ -421,6 +421,7 @@ final class Listeners implements Listener {
             e.setCancelled(true);
             Player by = source(damager);
             Player cloneOwner = plugin.clones.ownerOf(v);
+            if (plugin.gangs.sameGang(by, cloneOwner)) return; // a gang mate's clone: no PvP flag, no damage
             if (by != null && cloneOwner != null && cloneOwner != by && v.getWorld() == plugin.world && !plugin.inPit(v.getLocation()) && !plugin.hurting())
                 plugin.flagPvp(by, "attacked " + cloneOwner.getName() + "'s clone");
             if (by != null && plugin.canTarget(by, (LivingEntity) v)) {
@@ -513,7 +514,11 @@ final class Listeners implements Listener {
                 if (by != null) plugin.bosses.hit(v, by, e.getFinalDamage());
                 return;
             }
-            // summons (wolves) and the like: other players' things only in the Pit, or between PvP players
+            // summons (wolves) and the like: other players' things only in the Pit, or between PvP players; never a gang mate's
+            if (owner != null && plugin.gangs.sameGang(by, owner)) {
+                e.setCancelled(true);
+                return;
+            }
             if (owner != null && by != null && by != owner && !(plugin.inPit(v.getLocation()) && plugin.inPit(by.getLocation()))) {
                 if (!plugin.hurting()) plugin.flagPvp(by, "attacked " + owner.getName() + "'s " + Dungeon.nice(v.getType()).toLowerCase());
                 if (!plugin.pvpOk(by, owner)) e.setCancelled(true);
@@ -759,7 +764,8 @@ final class Listeners implements Listener {
         if (plugin.gangs.chatting.contains(who.getUniqueId())) { // gang chat mode (/g): to the gang only
             e.setCancelled(true);
             String text = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(e.message());
-            org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> plugin.gangs.chat(who, text));
+            Gangs.Gang sent = plugin.gangs.of(who.getUniqueId());
+            org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> plugin.gangs.chat(who, text, sent));
             return;
         }
         Profile p = plugin.profiles.get(e.getPlayer());

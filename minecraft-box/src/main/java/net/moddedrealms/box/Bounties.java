@@ -144,17 +144,16 @@ final class Bounties implements CommandExecutor {
         long now = System.currentTimeMillis();
         refundDue(stakes, now);
         if (amount > from.balance || !Double.isFinite(from.balance)) return error(pl, "You don't have that much.");
-        // Never create money that wasn't debited: the stake is what actually left the balance. (Above ~$9 quadrillion
-        // a double can't hold every whole dollar, so that can differ from the typed amount by a hair.)
-        double debit = from.balance - (from.balance - amount);
-        if (!(debit >= minimum())) return error(pl, "That amount is too small to count against your balance.");
         long duration = Math.round(plugin.getConfig().getDouble("bounties.expiry-days", 7) * 86_400_000);
         if (duration <= 0 || duration > Long.MAX_VALUE - now) return error(pl, "Invalid bounty duration.");
-        double sum = total(stakes);
-        if (!Double.isFinite(sum + amount) || sum + amount == sum) return error(pl, "That amount can't be added to this bounty.");
         if (stakes.size() >= plugin.getConfig().getInt("bounties.max-stakes", 256)) return error(pl, "This bounty is full.");
-        from.balance -= debit;
-        amount = debit;
+        // Never create money that wasn't debited. Above ~$9 quadrillion a double can't hold every whole dollar, so the
+        // debit and the pot's growth are checked against the typed amount; the stake is what the pot really gained.
+        double sum = total(stakes);
+        Econ.Move mv = Econ.move(from.balance, sum, amount);
+        if (mv == null) return error(pl, "That amount is too small to count against your balance or this bounty. Try a bigger one.");
+        from.balance = Math.max(0, mv.from());
+        amount = mv.to() - sum;
         pots.put(target.id, stakes);
         stakes.add(new Stake(from.id, amount, now + duration));
         dirty = true;

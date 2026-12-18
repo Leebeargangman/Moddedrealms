@@ -7,9 +7,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -146,13 +149,24 @@ final class WebStats {
         sb.append("],\"gangs\":[");
         first = true;
         for (Gangs.Gang g : plugin.gangs.all()) {
+            // players in website.hide stay off this board too: their kills, skin and online status aren't sent
+            List<UUID> shown = new ArrayList<>();
+            long kills = 0;
+            for (UUID m : g.members) {
+                Profile p = plugin.profiles.get(m);
+                if (p != null && p.name != null && hide.contains(p.name.toLowerCase(Locale.ROOT))) continue;
+                shown.add(m);
+                if (p != null) kills += p.kills;
+            }
+            if (shown.isEmpty()) continue;
+            UUID face = shown.contains(g.leader) ? g.leader : shown.get(0);
             if (!first) sb.append(',');
             first = false;
-            sb.append("{\"name\":\"").append(json(g.name)).append("\",\"tag\":\"").append(json(g.tag)).append("\",\"leader\":\"").append(g.leader).append('"');
+            sb.append("{\"name\":\"").append(json(g.name)).append("\",\"tag\":\"").append(json(g.tag)).append("\",\"leader\":\"").append(face).append('"');
             num(sb, "members", g.members.size());
-            num(sb, "kills", plugin.gangs.kills(g));
+            num(sb, "kills", kills);
             num(sb, "bank", g.bank);
-            sb.append(",\"online\":").append(g.members.stream().anyMatch(id -> Bukkit.getPlayer(id) != null)).append('}');
+            sb.append(",\"online\":").append(shown.stream().anyMatch(id -> Bukkit.getPlayer(id) != null)).append('}');
         }
         return sb.append("]}").toString();
     }

@@ -130,6 +130,23 @@ final class Econ {
         return Math.max(4, 20 - 1.6 * (level - 1));
     }
 
+    /** The two balances after moving amount from one to the other, and what really left the first one. */
+    record Move(double from, double to, double amount) {}
+
+    /**
+     * Moves amount between two double balances without creating money. Above ~$9 quadrillion a double can't hold every
+     * whole dollar, so a small amount can vanish (or round up) on either side. Returns null when what leaves one side
+     * isn't within a millionth of amount, or when the other side would gain more than really left.
+     */
+    static Move move(double from, double to, double amount) {
+        if (!(amount > 0) || !Double.isFinite(amount) || !Double.isFinite(from) || !Double.isFinite(to)) return null;
+        double newFrom = from - amount, taken = from - newFrom;
+        double newTo = to + taken, given = newTo - to;
+        double slack = amount * 1e-6;
+        if (Math.abs(taken - amount) > slack || Math.abs(given - amount) > slack || given > taken || !(taken > 0)) return null;
+        return new Move(newFrom, newTo, taken);
+    }
+
     static String money(double v) {
         return "$" + num(v);
     }

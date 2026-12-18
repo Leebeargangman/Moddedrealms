@@ -69,7 +69,8 @@ final class Gangs implements CommandExecutor {
     private final BoxPlugin plugin;
     private final File file;
     private final Map<String, Gang> gangs = new LinkedHashMap<>(); // by lower-case name
-    private final Map<UUID, Gang> of = new HashMap<>();
+    /** Who is in which gang. Concurrent because async chat reads it for the [TAG] and gang chat; only the main thread writes. */
+    private final Map<UUID, Gang> of = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<UUID, Invite> invites = new HashMap<>();
     /** Players whose normal chat goes to the gang (/g with no message toggles it). */
     final Set<UUID> chatting = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -98,7 +99,7 @@ final class Gangs implements CommandExecutor {
                 g.officers.remove(g.leader);
                 g.bank = Math.max(0, s.getDouble("bank"));
                 ConfigurationSection put = s.getConfigurationSection("put");
-                if (put != null) for (String m : put.getKeys(false)) g.put.put(UUID.fromString(m), put.getDouble(m));
+                if (put != null) for (String m : put.getKeys(false)) if (put.getDouble(m) > 0) g.put.put(UUID.fromString(m), put.getDouble(m));
                 g.created = s.getLong("created");
                 if (!TAG.matcher(g.tag).matches()) throw new IllegalArgumentException("bad tag " + g.tag);
                 gangs.put(g.name.toLowerCase(Locale.ROOT), g);
@@ -180,6 +181,25 @@ final class Gangs implements CommandExecutor {
         dirty = true;
     }
 
+    /**
+     * A withdrawal comes off the withdrawer's own deposits first, then off everyone else's in proportion, so what's
+     * recorded as put in never adds up to more than the bank holds and nobody's share goes negative.
+     */
+    private void tookOut(Gang g, UUID by, double amount) {
+        double own = Math.max(0, g.put.getOrDefault(by, 0.0));
+        g.put.put(by, own - Math.min(own, amount));
+        double total = 0;
+        for (Map.Entry<UUID, Double> e : g.put.entrySet()) {
+            if (e.getValue() <= 0) e.setValue(0.0);
+            total += e.getValue();
+        }
+        if (total > g.bank && total > 0) {
+            double keep = Math.max(0, g.bank) / total;
+            g.put.replaceAll((id, v) -> v * keep);
+        }
+        g.put.values().removeIf(v -> v <= 0);
+    }
+
     /** The gang money a rebirth would take away (shown in the rebirth menu). */
     double parked(UUID id) {
         Gang g = of.get(id);
@@ -197,7 +217,7 @@ final class Gangs implements CommandExecutor {
         if (!(sender instanceof Player pl)) return true;
         if (command.getName().equals("g")) {
             if (args.length == 0) toggleChat(pl);
-            else chat(pl, String.join(" ", args));
+            else chat(pl, String.join(" ", args), of.get(pl.getUniqueId()));
             return true;
         }
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
@@ -414,11 +434,18 @@ final class Gangs implements CommandExecutor {
             deny(pl, "/gang deposit <amount>");
             return;
         }
-        if (!p.take(amt)) {
+        if (p.balance + 1e-6 < amt) {
             deny(pl, "You don't have that much.");
             return;
         }
-        g.bank += amt;
+        Econ.Move mv = Econ.move(p.balance, g.bank, amt);
+        if (mv == null) {
+            deny(pl, "That amount is too small to count against your balance or the gang bank.");
+            return;
+        }
+        p.balance = Math.max(0, mv.from());
+        g.bank = mv.to();
+        amt = mv.amount();
         g.put.merge(pl.getUniqueId(), amt, Double::sum);
         dirty = true;
         tell(g, pl.getName() + " put " + Econ.money(amt) + " in the gang bank (" + Econ.money(g.bank) + ").", NamedTextColor.GREEN);
@@ -437,9 +464,16 @@ final class Gangs implements CommandExecutor {
             return;
         }
         amt = Math.min(amt, g.bank);
-        g.bank -= amt;
-        g.put.merge(pl.getUniqueId(), -amt, Double::sum);
-        plugin.profiles.get(pl).balance += amt; // moved, not earned
+        Profile p = plugin.profiles.get(pl);
+        Econ.Move mv = Econ.move(g.bank, p.balance, amt); // moved, not earned
+        if (mv == null) {
+            deny(pl, "That amount is too small to count against the gang bank or your balance.");
+            return;
+        }
+        g.bank = Math.max(0, mv.from());
+        p.balance = mv.to();
+        amt = mv.amount();
+        tookOut(g, pl.getUniqueId(), amt);
         dirty = true;
         tell(g, pl.getName() + " took " + Econ.money(amt) + " from the gang bank (" + Econ.money(g.bank) + " left).", NamedTextColor.YELLOW);
     }
@@ -476,10 +510,17 @@ final class Gangs implements CommandExecutor {
         msg(pl, on ? "Gang chat ON: what you type goes to your gang. /g again to turn it off." : "Gang chat off.", NamedTextColor.AQUA);
     }
 
-    /** On the main thread (Listeners.onChat hands gang-chat lines over with the scheduler). */
-    void chat(Player pl, String text) {
+    /**
+     * On the main thread (Listeners.onChat hands gang-chat lines over with the scheduler). `sent` is the gang the player
+     * was in when they typed it; if they've left or switched since, the line is dropped rather than sent to a new gang.
+     */
+    void chat(Player pl, String text, Gang sent) {
         Gang g = mine(pl);
         if (g == null) return;
+        if (g != sent) {
+            deny(pl, "You changed gangs, so that gang chat message wasn't sent.");
+            return;
+        }
         Component line = Component.text("[Gang] ", g.color()).append(Component.text(pl.getName() + ": ", NamedTextColor.AQUA))
                 .append(Component.text(text, NamedTextColor.WHITE));
         for (UUID m : g.members) {
@@ -537,6 +578,7 @@ final class Gangs implements CommandExecutor {
     private void remove(Gang g, UUID id) {
         g.members.remove(id);
         g.officers.remove(id);
+        g.put.remove(id); // what they put in stays with the gang
         of.remove(id);
         chatting.remove(id);
         dirty = true;
