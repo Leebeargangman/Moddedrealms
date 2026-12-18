@@ -186,8 +186,18 @@ final class Insurance {
             // (1.20.1) the week's premium is only taken while the owner is online: offline, it waits for them (and the car
             // is uninsured meanwhile, which only matters if someone drives it)
             if (c.cover != null && c.coverUntil <= now && (!c.coverRenew || owner(c) != null)) renew(c, now);
-            // stolen, reported, and still not found: a comprehensive policy pays out and the car is written off
-            if (c.reported && c.stolenBy != null && c.theftCovered && c.reportedAt > 0
+            if (c.reported && c.theftCovered == null) { // a report made under 1.20.0
+                c.theftCovered = comprehensive(c);
+                plugin.cars.markDirty();
+            }
+            // stolen, reported, and still not found: a comprehensive policy pays out and the car is written off.
+            // A claim already paid (money.json says so) but whose car came back after a crash is just finished off.
+            if (c.reported && plugin.money.claimPaid(c.owner, c.id)) {
+                plugin.cars.remove(c);
+                plugin.getLogger().info("Insurance: car " + c.id + " was already paid out, removed it");
+                continue;
+            }
+            if (c.reported && c.stolenBy != null && Boolean.TRUE.equals(c.theftCovered) && c.reportedAt > 0
                     && now - c.reportedAt > payoutAfter && !c.occupied()) payout(c);
         }
     }
@@ -211,12 +221,15 @@ final class Insurance {
     private void payout(Car c) {
         long value = plugin.phone.value(c), paid = Math.max(0, value - excess());
         OfflinePlayer o = plugin.getServer().getOfflinePlayer(UUID.fromString(c.owner));
-        // (1.20.1) safe to replay: the car is gone from cars.json before the money is paid, and both are saved at once,
-        // so a crash can't bring the car back to be paid out twice
+        // (1.20.1) safe to replay: the money and a note of the claim go into money.json in one save, then the car goes.
+        // If that save fails nothing is paid and it's tried again later; if the server stops before cars.json is saved,
+        // the car comes back but tick() sees the note and only removes it.
+        if (!plugin.money.payClaim(o, c.id, paid)) {
+            plugin.getLogger().warning("Insurance theft payout for car " + c.id + " held: couldn't save money.json");
+            return;
+        }
         plugin.cars.remove(c);
         plugin.cars.save();
-        plugin.money.add(o, paid);
-        plugin.money.save();
         Player on = o.getPlayer();
         if (on != null) {
             on.playSound(on.getLocation(), "realmcity:insurance.claim", SoundCategory.PLAYERS, 1f, 1f);
