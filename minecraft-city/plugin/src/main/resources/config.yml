@@ -2,8 +2,8 @@
 
 # The Realm City resource pack (models, textures and car sounds). Leave url empty to send nothing.
 resource-pack:
-  url: "https://raw.githubusercontent.com/Leebeargangman/Moddedrealms/f82e2c43ebd3cd85d734a2ac2ee2fc6f79904b49/minecraft-city/models/hosted/realmcity-78166dde66.zip"
-  sha1: "78166dde66612ea157bb44c5e5be3ce5ec205c7b"
+  url: "https://raw.githubusercontent.com/Leebeargangman/Moddedrealms/eb5e729a4f4f4de218c8979b5837439d01d39054/minecraft-city/models/hosted/realmcity-48e3216cf1.zip"
+  sha1: "48e3216cf15455d37ebe254da3654036aedb3394"
   required: false
 
 designs:
@@ -383,3 +383,51 @@ phone2:
 # chunks load and never spawned again. Named, leashed, tamed or ridden animals stay.
 animals:
   clear-wild: true
+
+# City survival and adventure players only. Blood is a percentage, loss and recovery are per second.
+medical:
+  enabled: true
+  status-interval-ticks: 10
+  bleed-out-seconds: 45
+  give-up-seconds: 3
+  down-health: 2
+  revive-health: 4
+  revive-blood: 25
+  alert-radius: 48
+  sound-volume: 0.8
+  min-impact: 1.5
+  # Chance of each possible internal injury on a torso hit (fractions, sum <= 1).
+  heart-chance: 0.12
+  spine-chance: 0.12
+  lung-chance: 0.35
+  bleeding:
+    head: 2
+    torso: 1.2
+    arm: 0.6
+    leg: 0.8
+    heart-extra: 4
+    lung-extra: 2
+    damage-unit: 8
+    min-scale: 0.5
+    max-scale: 2
+    repeat-scale: 0.5
+    max-per-part: 10
+    recovery: 0.15
+  # Slowness levels (0 is normal movement).
+  limp: 1
+  crawl: 4
+  eased-crawl: 2
+  low-blood: 50
+  darkness-seconds: 2
+  darkness-interval-seconds: 3
+  treatment-reach: 4
+  treatment-movement: 1.5
+  morphine-seconds: 60
+  transfusion-blood: 40
+  # Price in City dollars and time to apply each item in seconds.
+  items:
+    field_dressing: {price: 12, self: 3, other: 2}
+    tourniquet: {price: 8, self: 1.5, other: 1}
+    surgical_kit: {price: 75, self: 8, other: 5}
+    morphine: {price: 15, self: 1, other: 1}
+    transfusion: {price: 35, self: 6, other: 4}
