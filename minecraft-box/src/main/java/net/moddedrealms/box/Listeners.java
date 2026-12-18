@@ -562,6 +562,11 @@ final class Listeners implements Listener {
                 e.setCancelled(true);
                 return;
             }
+            if (plugin.gangs.sameGang(attacker, victim)) { // no friendly fire, the Battle Pit included
+                e.setCancelled(true);
+                attacker.sendActionBar(Component.text(victim.getName() + " is in your gang", NamedTextColor.YELLOW));
+                return;
+            }
             boolean zone = (plugin.inPit(victim.getLocation()) && plugin.inPit(attacker.getLocation())) || plugin.bank.heistFight(victim.getLocation(), attacker.getLocation());
             if (!zone) {
                 // anyone not in /pvp who goes for another player is put in PvP; players not in PvP can't be hurt
@@ -620,6 +625,7 @@ final class Listeners implements Listener {
         plugin.cosmetics.killEffect(killer, victim.getLocation());
         killer.sendActionBar(Component.text("You knocked out " + victim.getName() + " +" + Econ.money(steal), NamedTextColor.GOLD));
         victim.sendMessage(Component.text(killer.getName() + " took " + Econ.money(steal) + " from you", NamedTextColor.RED));
+        plugin.bounties.claimed(killer, victim);
     }
 
     @EventHandler
@@ -749,9 +755,17 @@ final class Listeners implements Listener {
 
     @EventHandler
     public void onChat(AsyncChatEvent e) {
+        Player who = e.getPlayer();
+        if (plugin.gangs.chatting.contains(who.getUniqueId())) { // gang chat mode (/g): to the gang only
+            e.setCancelled(true);
+            String text = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(e.message());
+            org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> plugin.gangs.chat(who, text));
+            return;
+        }
         Profile p = plugin.profiles.get(e.getPlayer());
         int rank = p.rank;
-        Component prefix = plugin.perms.prefix(e.getPlayer()).append(plugin.cosmetics.title(p)).append(BoxPlugin.rebirthBadge(p));
+        Component prefix = plugin.perms.prefix(e.getPlayer()).append(plugin.cosmetics.title(p)).append(BoxPlugin.rebirthBadge(p))
+                .append(plugin.gangs.tag(who.getUniqueId()));
         e.renderer((src, name, msg, viewer) -> prefix.append(Component.text("[" + rank + "] ", NamedTextColor.LIGHT_PURPLE))
                 .append(name.colorIfAbsent(NamedTextColor.WHITE)).append(Component.text(": ", NamedTextColor.GRAY)).append(msg));
     }

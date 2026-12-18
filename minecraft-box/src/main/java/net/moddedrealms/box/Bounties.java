@@ -136,6 +136,7 @@ final class Bounties implements CommandExecutor {
         if (target == null) return error(pl, "That player hasn't played Box.");
         Profile from = plugin.profiles.get(pl);
         if (from.id.equals(target.id)) return error(pl, "You can't place a bounty on yourself.");
+        if (plugin.gangs.sameGang(from.id, target.id)) return error(pl, "You can't place a bounty on someone in your gang.");
         double amount = BoxPlugin.parse(args[1]);
         if (!Double.isFinite(amount) || amount < minimum()) return error(pl, "Minimum bounty is " + Econ.money(minimum()) + ".");
         List<Stake> stakes = pots.get(target.id);
@@ -143,15 +144,17 @@ final class Bounties implements CommandExecutor {
         long now = System.currentTimeMillis();
         refundDue(stakes, now);
         if (amount > from.balance || !Double.isFinite(from.balance)) return error(pl, "You don't have that much.");
-        // At very high ranks a small charge can round away entirely. Never create money that wasn't debited.
+        // Never create money that wasn't debited: the stake is what actually left the balance. (Above ~$9 quadrillion
+        // a double can't hold every whole dollar, so that can differ from the typed amount by a hair.)
         double debit = from.balance - (from.balance - amount);
-        if (Math.abs(debit - amount) > Math.ulp(amount)) return error(pl, "Choose a rounder amount for your balance.");
+        if (!(debit >= minimum())) return error(pl, "That amount is too small to count against your balance.");
         long duration = Math.round(plugin.getConfig().getDouble("bounties.expiry-days", 7) * 86_400_000);
         if (duration <= 0 || duration > Long.MAX_VALUE - now) return error(pl, "Invalid bounty duration.");
         double sum = total(stakes);
         if (!Double.isFinite(sum + amount) || sum + amount == sum) return error(pl, "That amount can't be added to this bounty.");
         if (stakes.size() >= plugin.getConfig().getInt("bounties.max-stakes", 256)) return error(pl, "This bounty is full.");
-        from.balance -= amount;
+        from.balance -= debit;
+        amount = debit;
         pots.put(target.id, stakes);
         stakes.add(new Stake(from.id, amount, now + duration));
         dirty = true;
@@ -172,6 +175,7 @@ final class Bounties implements CommandExecutor {
     /** Called after a qualifying PvP knockout. No contributor can take any part of this pot. */
     public void claimed(Player killer, Player victim) {
         if (!ready || killer == null || victim == null || killer.getUniqueId().equals(victim.getUniqueId())) return;
+        if (plugin.gangs.sameGang(killer, victim)) return; // no cashing in on a gang mate
         UUID id = victim.getUniqueId();
         List<Stake> stakes = pots.get(id);
         if (stakes == null) return;

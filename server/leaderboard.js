@@ -44,6 +44,11 @@ const q = {
   setMeta: db.prepare(`INSERT INTO stat_pushes (server, pushed_at, players, online) VALUES (?, ?, ?, ?)
     ON CONFLICT(server) DO UPDATE SET pushed_at = excluded.pushed_at, players = excluded.players, online = excluded.online`),
   meta: db.prepare("SELECT pushed_at, players, online FROM stat_pushes WHERE server = ?"),
+  clearGangs: db.prepare("DELETE FROM box_gangs"),
+  insertGang: db.prepare(`INSERT OR IGNORE INTO box_gangs (name, tag, leader, members, kills, bank, online, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
+  gangs: db.prepare(`SELECT name, tag, leader, members, kills, online FROM box_gangs
+    WHERE kills > 0 ORDER BY kills DESC, members DESC, name COLLATE NOCASE LIMIT ${TOP}`),
   boards: BOARDS.map((b) =>
     db.prepare(`SELECT uuid, name, rank, rebirths, online, (${b.score}) AS score FROM box_stats
       WHERE (${b.score}) > 0 ORDER BY score DESC, name COLLATE NOCASE LIMIT ${TOP}`)
@@ -68,6 +73,25 @@ function cleanStats(p) {
   return row;
 }
 
+const GANG_NAME = /^[A-Za-z0-9_]{3,16}$/;
+const GANG_TAG = /^[A-Za-z0-9]{2,4}$/;
+const MAX_GANGS = 2000;
+
+function cleanGang(g) {
+  if (!g || typeof g !== "object") return null;
+  const name = String(g.name || "");
+  const tag = String(g.tag || "");
+  const leader = String(g.leader || "").toLowerCase();
+  if (!GANG_NAME.test(name) || !GANG_TAG.test(tag) || !accounts.MC_UUID.test(leader)) return null;
+  return {
+    name, tag, leader,
+    members: Math.floor(finite(g.members, 100)),
+    kills: Math.floor(finite(g.kills, Number.MAX_SAFE_INTEGER)),
+    bank: finite(g.bank),
+    online: g.online === true ? 1 : 0,
+  };
+}
+
 async function pluginBoxStats(req, res) {
   const body = await jsonBodyOrError(req, res, 4 * 1024 * 1024);
   if (!body) return;
@@ -81,12 +105,18 @@ async function pluginBoxStats(req, res) {
       rows.push(row);
     }
   }
+  // Box 1.13+ also sends its gangs (older plugins don't: then the gang board is left as it was).
+  const gangs = Array.isArray(body.gangs) ? body.gangs.slice(0, MAX_GANGS).map(cleanGang).filter(Boolean) : null;
   const now = nowIso();
   const online = Math.floor(finite(body.online, 100000));
   transaction(() => {
     q.clear.run();
     for (const r of rows) q.insert.run(r.uuid, r.name, ...Object.values(FIELDS).map((c) => r[c]), r.online, now);
     q.setMeta.run("box", now, rows.length, online);
+    if (gangs) {
+      q.clearGangs.run();
+      for (const g of gangs) q.insertGang.run(g.name, g.tag, g.leader, g.members, g.kills, g.bank, g.online, now);
+    }
   });
   sendJson(res, 200, { ok: true, received: rows.length });
 }
@@ -115,6 +145,23 @@ function getLeaderboard(req, res) {
       online: fresh && Boolean(r.online),
     })),
   }));
+  const gangRows = q.gangs.all();
+  if (gangRows.length > 0)
+    boards.push({
+      id: "gangs",
+      title: "Top gangs",
+      note: "PvP kills by everyone in the gang",
+      unit: "count",
+      label: "kills",
+      rows: gangRows.map((g) => ({
+        name: "[" + g.tag + "] " + g.name + " (" + g.members + ")",
+        head: headId(g.leader),
+        value: g.kills,
+        rank: null,
+        rebirths: null,
+        online: fresh && Boolean(g.online),
+      })),
+    });
   res.setHeader("Cache-Control", "public, max-age=20");
   sendJson(res, 200, {
     ok: true,

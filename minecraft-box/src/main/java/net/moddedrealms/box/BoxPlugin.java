@@ -88,6 +88,8 @@ public final class BoxPlugin extends JavaPlugin {
     Bots bots;
     Storage storage;
     OpPowers opPowers;
+    Bounties bounties;
+    Gangs gangs;
     private int boardTurn;
     NamespacedKey dmobKey;
     AntiCheat antiCheat;
@@ -148,6 +150,13 @@ public final class BoxPlugin extends JavaPlugin {
         opPowers = new OpPowers(this);
         antiCheat = new AntiCheat(this);
         perms = new Perms(this);
+        gangs = new Gangs(this);
+        gangs.load();
+        bounties = new Bounties(this);
+        bounties.load();
+        getCommand("bounty").setExecutor(bounties);
+        getCommand("gang").setExecutor(gangs);
+        getCommand("g").setExecutor(gangs);
         world = Bukkit.getWorld("box");
         if (world == null) world = new WorldCreator("box").generator(new Flat()).createWorld();
         world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
@@ -264,7 +273,7 @@ public final class BoxPlugin extends JavaPlugin {
             }
             spawn.updateStormBoard(profiles.stormTop(10));
         }, 40, 200);
-        Bukkit.getScheduler().runTaskTimer(this, profiles::save, 1200, 1200);
+        Bukkit.getScheduler().runTaskTimer(this, this::saveAll, 1200, 1200);
         webStats = new WebStats(this);
         webStats.start();
         getLogger().info("Box ready: " + mines.list.size() + " mines, " + profiles.all().size() + " players known");
@@ -301,7 +310,14 @@ public final class BoxPlugin extends JavaPlugin {
         if (clones != null) clones.shutdown();
         if (golem != null) golem.shutdown();
         if (world != null) spawn.clear(world);
+        saveAll();
+    }
+
+    /** Players, bounties and gangs together (the minute timer, /boxadmin save, shutdown). */
+    void saveAll() {
         profiles.save();
+        if (bounties != null) bounties.save();
+        if (gangs != null) gangs.save();
     }
 
     // ---------------------------------------------------------------- players
@@ -389,6 +405,7 @@ public final class BoxPlugin extends JavaPlugin {
         vehicles.quit(pl);
         machines.offline(p);
         cosmetics.quit(pl);
+        gangs.quit(pl);
         pets.despawn(pl);
         quests.quit(pl);
         perms.forget(pl);
@@ -397,7 +414,7 @@ public final class BoxPlugin extends JavaPlugin {
     void listName(Player pl) {
         Profile p = profiles.get(pl);
         pl.playerListName(perms.prefix(pl).append(p.pvp ? Component.text("⚔ ", NamedTextColor.RED) : Component.empty()).append(cosmetics.title(p))
-                .append(rebirthBadge(p)).append(Component.text("[" + p.rank + "] ", NamedTextColor.LIGHT_PURPLE))
+                .append(rebirthBadge(p)).append(gangs.tag(pl.getUniqueId())).append(Component.text("[" + p.rank + "] ", NamedTextColor.LIGHT_PURPLE))
                 .append(Component.text(pl.getName(), NamedTextColor.WHITE)));
     }
 
@@ -476,12 +493,12 @@ public final class BoxPlugin extends JavaPlugin {
         if (storm.is(t)) return true;
         if (boxBosses.is(t)) return true;
         if (bots.is(t)) return !realms.at(t.getLocation()).inPlaza(t.getLocation());
-        if (t instanceof Player tp) return tp.getGameMode() == GameMode.SURVIVAL
+        if (t instanceof Player tp) return tp.getGameMode() == GameMode.SURVIVAL && !gangs.sameGang(by, tp)
                 && ((inPit(tp.getLocation()) && inPit(by.getLocation())) || bank.heistFight(tp.getLocation(), by.getLocation()) || pvpOk(by, tp));
         if (bank.isGuard(t)) return bank.robber != null;
         if (clones.isClone(t)) {
             Player owner = clones.ownerOf(t);
-            return owner != by && ((inPit(t.getLocation()) && inPit(by.getLocation())) || (owner != null && pvpOk(by, owner)));
+            return owner != by && !gangs.sameGang(by, owner) && ((inPit(t.getLocation()) && inPit(by.getLocation())) || (owner != null && pvpOk(by, owner)));
         }
         return false;
     }
@@ -1056,7 +1073,7 @@ public final class BoxPlugin extends JavaPlugin {
                 s.sendMessage("Config reloaded.");
             }
             case "save" -> {
-                profiles.save();
+                saveAll();
                 s.sendMessage("Saved.");
             }
             default -> s.sendMessage("Unknown subcommand.");

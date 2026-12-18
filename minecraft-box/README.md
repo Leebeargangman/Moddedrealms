@@ -38,7 +38,12 @@ seconds, and your own plot with gens and workers that keep earning.
   Transfusion, the same as a teammate.
 - **Guns**: Wooden, Stone, Iron, Golden, Diamond, Netherite (unlocked at Rank 1/4/8/12/16/22), each with its own
   bullets (a gun also takes weaker bullets). Right-click to shoot. Shop: click = gun + 32 bullets, shift = bullets.
-- **Cosmetics** (`/cosmetics`): trails, auras, kill effects and chat titles in the same five rarities.
+- **Cosmetics** (`/cosmetics`): trails, auras, hats (shown to players with the Box pack), kill effects and chat titles in the same five rarities.
+- **Gangs** (`/gang`, 1.13.0): up to 8 players under a name and a `[TAG]` (chat and tab list); leader, officers, members;
+  a gang bank (`/gang deposit|withdraw`); gang chat `/g`; no friendly fire anywhere; Top gangs on the website leaderboard.
+  A rebirth forfeits what you put in the gang bank, like your own money.
+- **Bounties** (`/bounty <player> <amount>`, 1.13.0): money on a player's head, paid to whoever knocks them out in the
+  Battle Pit or PvP (never to a placer or a gang mate); refunded after 7 days. No rebirth while you have one out.
 - **17 boxes** (1.8.0, `/boxes`, the Boxes tile in the main menu, the Gate NPC in every box): Box 1 (spawn, open sky)
   and Frostpeak (now walled in, with a glass roof) are joined by 15 bigger boxes in a row at z=-6000, each an enclosed
   box (walls and roof) that gets bigger (105 to 285 blocks across) and unlocks at a higher rank: Ember Canyon 40,
@@ -208,7 +213,7 @@ seconds, and your own plot with gens and workers that keep earning.
 - Sidebar with money, tokens, rank, next rank, events, the Golem and Storm timers, your boosters. Money shows as
   2.47M, 165.8B ...
 
-Commands: `/box /daily /quests /enchants /rebirth /pets /boosters /thanks /travel /settings /tokens /shop /rankup /workers /powers /cosmetics /garage /genbank /pvp /stormtop /dungeon /plot /spawn /bal /pay /baltop`, `/hub` (proxy) for other games.
+Commands: `/box /daily /quests /enchants /rebirth /pets /boosters /thanks /travel /settings /tokens /shop /rankup /workers /powers /cosmetics /gang /g /bounty /garage /genbank /pvp /stormtop /dungeon /plot /spawn /bal /pay /baltop`, `/hub` (proxy) for other games.
 Admin (`box.admin`): `/boxadmin give|setrank|orbs|power|tokens|eggs|rebirths|guide|booster|event|golem|storm|resetmines|rebuild|reload|save|webstats`. Console
 commands can be appended to `plugins/ModdedrealmsBox/console.in` (run once a second). All prices are in `config.yml`.
 

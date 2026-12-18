@@ -335,6 +335,7 @@ final class Enchants {
         int next = p.rebirths + 1;
         mm.set(m, 11, Menus.item(Material.BARRIER, Menus.t("Starts over", NamedTextColor.RED).decorate(TextDecoration.BOLD),
                 List.of(Menus.t("Rank back to 1", NamedTextColor.GRAY), Menus.t("Money and the Gen Bank to $0", NamedTextColor.GRAY),
+                        Menus.t("What you put in your gang bank" + (plugin.gangs.parked(p.id) > 0 ? " (" + Econ.money(plugin.gangs.parked(p.id)) + ")" : ""), NamedTextColor.GRAY),
                         Menus.t("Efficiency and Fortune back to the start", NamedTextColor.GRAY), Menus.t("Your gens (you get a new Coal Gen)", NamedTextColor.GRAY))), null);
         mm.set(m, 15, Menus.item(Material.CHEST, Menus.t("You keep", NamedTextColor.GREEN).decorate(TextDecoration.BOLD),
                 List.of(Menus.t("Tokens and enchants, powers, pets", NamedTextColor.GRAY), Menus.t("Workers, clones, machines, vehicles", NamedTextColor.GRAY),
@@ -352,6 +353,10 @@ final class Enchants {
         mm.set(m, 13, star, c -> {
             if (!canRebirth(p)) {
                 plugin.deny(pl, "Rebirth needs Rank " + rebirthRank(p));
+                return;
+            }
+            if (plugin.bounties.hasPlaced(p.id)) {
+                plugin.deny(pl, "You have a bounty out. Rebirth once it's claimed or refunded (/bounty)");
                 return;
             }
             confirm(pl);
@@ -375,6 +380,11 @@ final class Enchants {
     void rebirth(Player pl) {
         Profile p = plugin.profiles.get(pl);
         if (!canRebirth(p)) return;
+        if (plugin.bounties.hasPlaced(p.id)) { // the refund would land after the reset and carry money through it
+            plugin.deny(pl, "You have a bounty out. Rebirth once it's claimed or refunded (/bounty)");
+            return;
+        }
+        plugin.gangs.reborn(p.id);
         World w = plugin.world;
         for (Profile.Gen g : new ArrayList<>(p.gens)) {
             plugin.plots.removeGenLabel(p, g);

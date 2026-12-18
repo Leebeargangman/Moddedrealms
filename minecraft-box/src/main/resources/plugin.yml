@@ -2,7 +2,7 @@ name: ModdedrealmsBox
 version: '${project.version}'
 main: net.moddedrealms.box.BoxPlugin
 api-version: '1.21'
-description: "Box: mines, daily rewards, quests, pickaxe enchants, rebirths, pets, boosters, events, superpowers, clones, TrenchWar guns and medics, RPGs and grenades, nine elytra, Box Portals, supply drops, the Dungeon with bosses and crate keys, the Ore Golem, Frostpeak, plots with gens and workers."
+description: "Box: mines, daily rewards, quests, pickaxe enchants, rebirths, pets, boosters, events, superpowers, gangs, bounties, hats, clones, TrenchWar guns and medics, RPGs and grenades, nine elytra, Box Portals, supply drops, the Dungeon with bosses and crate keys, the Ore Golem, Frostpeak, plots with gens and workers."
 author: Moddedrealms
 softdepend: [LuckPerms, ModdedrealmsGuard, Vulcan]
 commands:
@@ -23,7 +23,7 @@ commands:
     description: Your superpowers and Power Orbs
     aliases: [power, orb, orbs]
   cosmetics:
-    description: Trails, auras, kill effects and titles
+    description: Trails, auras, hats, kill effects and titles
     aliases: [cosmetic, trails]
   plot:
     description: Go to your plot
@@ -95,6 +95,15 @@ commands:
   tokens:
     description: How many tokens you have
     aliases: [token]
+  bounty:
+    description: List bounties or place one on a player
+    usage: /bounty [player amount]
+    aliases: [bounties]
+  gang:
+    description: Gangs - create, invite, join, leave, the gang bank (/gang for help)
+    aliases: [gangs, clan]
+  g:
+    description: Gang chat (/g <message>, or /g alone to switch gang chat on or off)
   boxadmin:
     description: Box admin
     permission: box.admin
