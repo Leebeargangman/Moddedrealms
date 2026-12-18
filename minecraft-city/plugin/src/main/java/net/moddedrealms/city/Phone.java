@@ -282,6 +282,14 @@ final class Phone implements Listener, TabExecutor {
         }
         else set(s, 21, icon(Material.MINECART, "My car", NamedTextColor.GRAY, "You don't have a car yet.",
                 "Buy one at the car dealer."), null);
+        if (plugin.insurance.enabled()) {
+            boolean uninsured = mine.stream().anyMatch(c -> plugin.insurance.needs(c) && !plugin.insurance.covered(c));
+            ItemStack ins = icon(Material.PAPER, "Insurance", uninsured ? NamedTextColor.RED : NamedTextColor.AQUA,
+                    "Cover for your cars, by the week.", "Driving uninsured is a ticket.",
+                    uninsured ? "One of your cars isn't insured!" : mine.isEmpty() ? "" : "All your cars are insured.");
+            ins.editMeta(m -> m.setItemModel(new org.bukkit.NamespacedKey("realmcity", Insurance.CARD)));
+            set(s, 26, ins, () -> plugin.insurance.open(p));
+        }
         List<String> have = new ArrayList<>();
         for (Licences.Kind k : Licences.KINDS) if (plugin.money.has(p, k.id())) have.add(k.name());
         set(s, 23, icon(Material.NAME_TAG, "Licences", NamedTextColor.AQUA, "The driving school: theory and", "driving tests for your licences.",
@@ -365,6 +373,11 @@ final class Phone implements Listener, TabExecutor {
 
     private long vehiclePrice(String id) {
         return plugin.getConfig().getLong("dealer.vehicles." + id, VEHICLE_PRICES.getOrDefault(id, 6000L));
+    }
+
+    /** What this car cost (or would cost) at the dealer: insurance premiums and payouts go by it. */
+    long value(Car c) {
+        return c.model == null ? price(c.engine == null ? plugin.catalog.defaultEngine : c.engine) : vehiclePrice(c.model);
     }
 
     private long cheapest() {
@@ -510,6 +523,7 @@ final class Phone implements Listener, TabExecutor {
                 : "Click: the GPS takes you to it.",
                 "At " + (int) c.x + " " + (int) c.z + (c.world.equals(p.getWorld().getName()) ? ", " + (int) Math.hypot(c.x - p.getX(), c.z - p.getZ()) + " blocks away" : ""),
                 plugin.fuel.status(c), plugin.wrecks.status(c)));
+        if (plugin.insurance.needs(c)) lore.add(plugin.insurance.status(c));
         lore.addAll(plugin.theft.notes(c));
         String name = title != null ? title : Character.toUpperCase(c.colour.charAt(0)) + c.colour.substring(1) + " " + l.name.toLowerCase();
         boolean bad = c.wrecked() || c.stolenBy != null && !c.reported || c.impoundFine != 0;

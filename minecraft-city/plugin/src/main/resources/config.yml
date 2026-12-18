@@ -43,6 +43,10 @@ traffic:
   # write a line to the server log for every NPC car moved or taken away as stuck, saying why (for finding traffic
   # problems)
   log-stuck: false
+  # overtaking (1.20): NPC cars pass slow vehicles when the other side of the road is clear (or change into the inside
+  # lane on roads with two lanes each way), and drive round buses at their stops. log-overtakes: a log line for each
+  overtaking: true
+  log-overtakes: false
   # on average one emergency car (police, ambulance or fire, siren on) every this many seconds near players, one at a
   # time; other cars pull over and let it pass. 0 = none (admins can still call one: /traffic emergency)
   emergency-every: 150
@@ -168,9 +172,11 @@ police:
     speeding: 150
     red-light: 200
     no-licence: 500
+    no-insurance: 300
   points:
     speeding: 3
     red-light: 3
+    no-insurance: 6
   # this many points suspends the car licence (the tests have to be taken again)
   licence-points-ban: 12
   # player police calls: a stolen car that flees this often, else a shoplifter who runs
@@ -283,6 +289,27 @@ damage:
   # a player's wreck nobody deals with is towed after this long; an NPC one is towed away for good
   abandoned-wreck-seconds: 600
   npc-wreck-seconds: 30
+
+# motor insurance (1.20): cover per car, bought in the phone (Insurance) for an in-game week (week-minutes; 7 Minecraft
+# days) and renewed by itself from the owner's money. Third party (base + per-value x the dealer price) is the legal
+# minimum and pays nothing; fully comprehensive pays the tow and repairs less the excess, and a car reported stolen
+# that isn't found within theft-payout-minutes is paid out at its dealer price less the excess. Driving an uninsured
+# car where the police see it (seen-distance) is a ticket: police.fines.no-insurance and police.points.no-insurance,
+# at most once every ticket-every-seconds per car. Every car gets its first week of third party free.
+insurance:
+  enabled: true
+  required: true
+  week-minutes: 140
+  third-party:
+    base: 60
+    per-value: 0.01
+  comprehensive:
+    base: 120
+    per-value: 0.04
+  excess: 200
+  theft-payout-minutes: 30
+  seen-distance: 24
+  ticket-every-seconds: 300
 
 # car theft (1.17): sneak and click a door of someone else's locked car. Old cars are forced by hand, newer ones need
 # the hacking device (gun dealer). The owner can report it stolen (/car report): then whoever drives it is wanted.
