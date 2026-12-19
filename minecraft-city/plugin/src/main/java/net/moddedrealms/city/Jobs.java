@@ -937,6 +937,11 @@ final class Jobs implements Listener {
 
     // ---------------------------------------------------------------------------------------------- emergencies
 
+    private boolean availableMedic(Player p) {
+        return p != null && !p.isDead() && !plugin.medical.isDowned(p) && !plugin.police.isHeld(p)
+                && p.getGameMode() != org.bukkit.GameMode.SPECTATOR;
+    }
+
     /** (1.21) A downed player called an ambulance: the nearest paramedic on shift who isn't taking someone to the
      *  hospital (or already going to a real patient) drops their NPC call and takes this one. Null if none. */
     Player takeCall(Player patient) {
@@ -946,7 +951,7 @@ final class Jobs implements Listener {
         for (Shift s : shifts.values()) {
             if (s.kind != Kind.PARAMEDIC || s.patient != null || s.stage != 0 && s.nextAt == 0) continue;
             Player p = plugin.getServer().getPlayer(s.player);
-            if (p == null || p == patient || p.getWorld() != patient.getWorld() || plugin.medical.isDowned(p)) continue;
+            if (!availableMedic(p) || p == patient || p.getWorld() != patient.getWorld()) continue;
             double d = p.getLocation().distance(patient.getLocation());
             if (d < bestD) {
                 bestD = d;
@@ -973,7 +978,7 @@ final class Jobs implements Listener {
     /** True while this paramedic is still on their way to this patient. */
     boolean answering(UUID medic, UUID patient) {
         Shift s = shifts.get(medic);
-        return s != null && patient.equals(s.patient);
+        return s != null && patient.equals(s.patient) && availableMedic(plugin.getServer().getPlayer(medic));
     }
 
     private Stop patientStop(Player v) {
@@ -984,8 +989,8 @@ final class Jobs implements Listener {
     /** A paramedic on their way to a real downed player: on foot within reach, they treat them on the spot. */
     private void realPatient(Player p, Shift s, int now) {
         Player v = plugin.getServer().getPlayer(s.patient);
-        if (v == null || !plugin.medical.isDowned(v) || v.getWorld() != p.getWorld()) {
-            plugin.tell(p, s.passengerName + (v != null && !v.isDead() && v.isOnline() ? " is back on their feet." : " didn't make it.") + " Off to the next call.");
+        if (v == null || v.getWorld() != p.getWorld() || !availableMedic(p) || !plugin.ambulance.assigned(v, p)) {
+            plugin.tell(p, "The call for " + s.passengerName + " has ended. Off to the next call.");
             s.patient = null;
             s.from = s.to = null;
             if (s.car != null) s.car.siren = false;
@@ -1007,13 +1012,22 @@ final class Jobs implements Listener {
         }
         plugin.medical.revive(v, p, true);
         long bill = Math.min(plugin.getConfig().getLong("hospital.bill", 50), plugin.money.cash(v));
-        if (bill > 0) plugin.money.take(v, bill);
+        if (bill > 0 && !plugin.money.take(v, bill)) bill = 0;
         plugin.tell(v, p.getName() + " (paramedic) treated you on the spot" + (bill > 0 ? ": the bill was " + Money.fmt(bill) + "." : ", free of charge."));
         double secs = (now - s.stageStart) / 20.0;
         long base = pay("paramedic.base", 40) + pay("paramedic.player-bonus", 30);
         long bonus = secs <= plugin.getConfig().getInt("medical.ambulance.fast-seconds", 40) ? pay("paramedic.fast-bonus", 20) : 0;
         s.patient = null;
-        paid(p, s, base + bonus, "You saved " + v.getName() + ".", bonus > 0 ? "fast +" + Money.fmt(bonus) : null);
+        // Repeated collapses next to a medic must not mint money, even after a shift change or reconnect.
+        var lastRescue = new org.bukkit.NamespacedKey(plugin, "paid_rescue");
+        var data = v.getPersistentDataContainer();
+        long time = System.currentTimeMillis();
+        long cooldown = 1000L * pay("paramedic.repeat-seconds", 120);
+        boolean repeat = time - data.getOrDefault(lastRescue, PersistentDataType.LONG, 0L) < cooldown;
+        if (!repeat) data.set(lastRescue, PersistentDataType.LONG, time);
+        long reward = repeat ? Math.min(base + bonus, Math.max(0, bill)) : base + bonus;
+        String extra = repeat ? "repeat call, up to the bill" : bonus > 0 ? "fast +" + Money.fmt(bonus) : null;
+        paid(p, s, reward, "You saved " + v.getName() + ".", extra);
     }
 
     /** The kerb in front of the hospital (or the plaza first-aid post). */

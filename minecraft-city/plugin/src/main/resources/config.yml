@@ -100,6 +100,8 @@ jobs:
     base: 40
     per-block: 0.15
     fast-bonus: 20
+    player-bonus: 30
+    repeat-seconds: 120  # another rescue of the same player within this time pays at most their bill
   firefighter:
     base: 60
     fast-bonus: 20

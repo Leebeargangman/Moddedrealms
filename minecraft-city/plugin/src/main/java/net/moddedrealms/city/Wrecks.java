@@ -69,7 +69,7 @@ final class Wrecks {
      *  medical.crash-wound (the car's damage) nobody is hurt. */
     private void injureRiders(Car c, double dmg) {
         double min = plugin.getConfig().getDouble("medical.crash-wound", 30);
-        if (min <= 0 || dmg < min) return;
+        if (!plugin.medical.enabled() || c.seats == null || min <= 0 || dmg < min) return;
         for (int i = 0; i < c.seats.length; i++)
             if (c.rider(i) instanceof Player p) {
                 double r = Math.random();
