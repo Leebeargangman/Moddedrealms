@@ -37,3 +37,10 @@ network:
 limited-kits:
   # after dying with a limited kit you have to wait this long to copy it again
   cooldown-minutes: 120
+
+# Optional pack (minecraft-roles/resourcepack): glitched HUD hearts plus the unstable death crackle and heartbeat.
+# Offered on join, never required; players who say no keep the vanilla look and sounds. Empty url = no pack.
+resource-pack:
+  url: "https://raw.githubusercontent.com/Leebeargangman/Moddedrealms/6aeadd9f305654404245582c6694e6a18c3f03ee/minecraft-roles/resourcepack/hosted/roles-45f2c96eba.zip"
+  sha1: "45f2c96ebaace1a9430bf6dfcc21c1f1aa7df4e2"
+  prompt: "R0les: unstable hearts and sounds (optional)"

@@ -151,6 +151,7 @@ public final class RolesPlugin extends JavaPlugin implements Listener {
 
         getServer().getMessenger().registerOutgoingPluginChannel(this, "BungeeCord");
         getServer().getPluginManager().registerEvents(this, this);
+        getServer().getPluginManager().registerEvents(unstable, this);
         getServer().getScheduler().runTaskTimer(this, this::tick, 1, 1);
         for (Player p : getServer().getOnlinePlayers()) join(p);
         getLogger().info("R0les ready: " + Role.values().length + " roles, bots " + (bots.enabled() ? "on" : "off"));

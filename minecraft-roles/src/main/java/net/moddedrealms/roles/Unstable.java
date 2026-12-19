@@ -1,6 +1,13 @@
 package net.moddedrealms.roles;
 
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import net.kyori.adventure.resource.ResourcePackInfo;
+import net.kyori.adventure.resource.ResourcePackRequest;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -12,12 +19,18 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 
 /**
  * The "unstable" look: hearts under everyone's name that flicker and glitch (more the lower they are), sparks round
- * players on low health, and a distorted crackle that everyone hears when someone dies. Vanilla only, no pack.
+ * players on low health, and a distorted crackle that everyone hears when someone dies. Works with vanilla only; the
+ * optional pack (config resource-pack) adds glitched HUD hearts and its own death/heartbeat sounds for whoever loads it.
  */
-final class Unstable {
+final class Unstable implements Listener {
 
     private static final String[] GLITCH = {"♡", "❥", "▓", "▒", "¤", "✕"};
     private static final TextColor[] FLICKER = {NamedTextColor.RED, NamedTextColor.DARK_RED, TextColor.color(0xFF2E63), NamedTextColor.LIGHT_PURPLE, TextColor.color(0x8A0F2E)};
@@ -26,9 +39,42 @@ final class Unstable {
 
     private final RolesPlugin plugin;
     private long ticks;
+    /** Players who loaded the pack: they hear roles:unstable.* instead of the vanilla stand-ins. */
+    private final Set<UUID> packed = new HashSet<>();
+    private ResourcePackRequest pack;
+    private UUID packId;
 
     Unstable(RolesPlugin plugin) {
         this.plugin = plugin;
+        String url = plugin.getConfig().getString("resource-pack.url", "");
+        String sha1 = plugin.getConfig().getString("resource-pack.sha1", "");
+        if (!url.isBlank() && sha1.matches("[0-9a-f]{40}")) {
+            packId = UUID.nameUUIDFromBytes(sha1.getBytes(StandardCharsets.UTF_8));
+            pack = ResourcePackRequest.resourcePackRequest()
+                    .packs(ResourcePackInfo.resourcePackInfo(packId, URI.create(url), sha1))
+                    .required(false).replace(false)
+                    .prompt(Component.text(plugin.getConfig().getString("resource-pack.prompt", "Unstable hearts and sounds (optional)"), NamedTextColor.RED))
+                    .build();
+        } else if (!url.isBlank()) plugin.getLogger().warning("resource-pack.sha1 must be 40 lowercase hex characters; not sending the pack.");
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        packed.remove(e.getPlayer().getUniqueId());
+        if (pack != null) e.getPlayer().sendResourcePacks(pack);
+    }
+
+    @EventHandler
+    public void onPack(PlayerResourcePackStatusEvent e) {
+        if (!e.getID().equals(packId)) return;
+        if (e.getStatus() == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) packed.add(e.getPlayer().getUniqueId());
+        else if (e.getStatus() != PlayerResourcePackStatusEvent.Status.ACCEPTED && e.getStatus() != PlayerResourcePackStatusEvent.Status.DOWNLOADED)
+            packed.remove(e.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        packed.remove(e.getPlayer().getUniqueId());
     }
 
     /** Ten hearts for this much health, glitching: the lower the health, the more they break up. */
@@ -61,7 +107,9 @@ final class Unstable {
             int n = p.getHealth() <= 4 ? 5 : 2;
             p.getWorld().spawnParticle(Particle.DUST_COLOR_TRANSITION, at, n, 0.35, 0.5, 0.35, 0, RED_TO_BLACK);
             if (rnd.nextInt(3) == 0) p.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, at, 2, 0.3, 0.4, 0.3, 0.05);
-            if (ticks % 20 == 0) {
+            if (ticks % 20 == 0 && packed.contains(p.getUniqueId())) {
+                p.playSound(p, "roles:unstable.heartbeat", SoundCategory.PLAYERS, p.getHealth() <= 4 ? 1f : 0.8f, 1f); // both thumps are in the sound
+            } else if (ticks % 20 == 0) {
                 float pitch = p.getHealth() <= 4 ? 0.7f : 0.55f;
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASEDRUM, SoundCategory.PLAYERS, 0.8f, pitch);
                 plugin.getServer().getScheduler().runTaskLater(plugin, () -> p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASEDRUM, SoundCategory.PLAYERS, 0.5f, pitch), 5);
@@ -85,7 +133,8 @@ final class Unstable {
             if (p.getWorld() != at.getWorld()) continue;
             // louder near the death, still heard across the map
             float vol = (float) Math.max(0.25, 1.0 - p.getLocation().distance(at) / 80.0);
-            crackle(p, vol);
+            if (packed.contains(p.getUniqueId())) p.playSound(p, "roles:unstable.death", SoundCategory.PLAYERS, vol, 1f);
+            else crackle(p, vol);
         }
     }
 
