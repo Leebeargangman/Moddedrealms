@@ -169,6 +169,7 @@ final class Cars implements Listener {
                 continue;
             }
             Player driver = c.rider(0) instanceof Player p ? p : null;
+            if (c.autopilot && driver != null && plugin.medical.isDowned(driver)) plugin.autopilot.stop(c, "Autopilot off.");
             if (c.autopilot && !(driver != null && plugin.autopilot.takeOver(c, driver))) plugin.traffic.drive(c, now);
             else if (driver != null) controls(c, driver);
             else if (c.npc) plugin.traffic.drive(c, now);

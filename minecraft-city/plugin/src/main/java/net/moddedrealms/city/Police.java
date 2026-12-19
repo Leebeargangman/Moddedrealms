@@ -389,6 +389,11 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         wanted.get(attacker.getUniqueId()).fightAt = now;
     }
 
+    /** Pause the existing ten-second police credit window only for time actually spent down. */
+    void bleedOut(Player p, int downedAt) {
+        shotByPolice.computeIfPresent(p.getUniqueId(), (id, shot) -> shot + (plugin.ticks() - downedAt));
+    }
+
     @EventHandler
     public void onDeath(PlayerDeathEvent e) {
         Player victim = e.getPlayer(), killer = victim.getKiller();
@@ -404,9 +409,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             } else offence(killer, "knocking someone out", 2, true);
         }
         Integer shot = shotByPolice.remove(victim.getUniqueId());
-        // (1.21: someone shot down lies there for up to medical.bleed-out-seconds before they die)
-        int window = 200 + (plugin.medical.enabled() ? 20 * plugin.getConfig().getInt("medical.bleed-out-seconds", 45) : 0);
-        if (killer == null && shot != null && plugin.ticks() - shot < window && level(victim) > 0) {
+        if (killer == null && shot != null && plugin.ticks() - shot < 200 && level(victim) > 0) {
             arrestOnRespawn.add(victim.getUniqueId()); // brought down by armed police: booked when they come round
             plugin.getLogger().info("Brought down by armed police: " + victim.getName());
         }
@@ -1893,6 +1896,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     }
 
     private void hurt(Player t, Mannequin by, int now) {
+        if (plugin.medical.isDowned(t)) return;
         shotByPolice.put(t.getUniqueId(), now);
         double dmg = cfgD("swat-damage", 3.0);
         if (plugin.jobs.riding(t) == null && t.getHealth() - dmg < cfgD("swat-stop-health", 6) && t.getHealth() > cfgD("swat-stop-health", 6))
@@ -2681,7 +2685,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
 
     private Held hold(Player p, Wanted w) {
         if (plugin.medical.isDowned(p)) { // (1.21) cuffed while down: the police patch them up so they don't bleed out on the way
-            plugin.medical.revive(p, null, false);
+            plugin.medical.stabilise(p);
             plugin.tell(p, "The police stopped your bleeding before taking you in.");
         }
         List<String> evidence = plugin.prints.arrest(p);

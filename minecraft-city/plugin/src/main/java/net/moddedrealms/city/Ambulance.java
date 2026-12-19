@@ -21,8 +21,6 @@ final class Ambulance {
         final UUID patient;
         UUID medic;   // a player paramedic answering, or null
         Car car;      // the NPC ambulance, or null
-        int since;
-        boolean triedMedic;
 
         Call(UUID patient) {
             this.patient = patient;
@@ -36,14 +34,20 @@ final class Ambulance {
         this.plugin = plugin;
     }
 
-    private int maxWait() {
-        return 20 * Math.max(10, plugin.getConfig().getInt("medical.ambulance.max-wait-seconds", 150));
-    }
-
     /** Help is on the way to this player (Medical holds their bleed-out clock meanwhile). */
     boolean coming(Player p) {
         Call c = calls.get(p.getUniqueId());
-        return c != null && plugin.ticks() - c.since < maxWait();
+        return c != null && plugin.medical.canWaitForAmbulance(p);
+    }
+
+    boolean assigned(Player patient, Player medic) {
+        Call c = calls.get(patient.getUniqueId());
+        return c != null && medic.getUniqueId().equals(c.medic) && plugin.medical.canWaitForAmbulance(patient);
+    }
+
+    void cancel(Player p) {
+        Call c = calls.get(p.getUniqueId());
+        if (c != null) finish(c);
     }
 
     void call(Player p) {
@@ -55,18 +59,19 @@ final class Ambulance {
             plugin.tell(p, "An ambulance is already on its way. Hold on.");
             return;
         }
+        if (!plugin.medical.canWaitForAmbulance(p)) {
+            plugin.deny(p, "The ambulance timed out. Someone nearby can still revive you with a dressing or kit.");
+            return;
+        }
         Call c = new Call(p.getUniqueId());
-        c.since = plugin.ticks();
         Player medic = plugin.jobs.takeCall(p);
         if (medic != null) {
             c.medic = medic.getUniqueId();
-            c.triedMedic = true;
             calls.put(c.patient, c);
             plugin.tell(p, "Paramedic " + medic.getName() + " is on the way (" + Math.round(medic.getLocation().distance(p.getLocation()))
                     + " m). Hold on: your clock is paused while help comes.");
             return;
         }
-        c.triedMedic = true;
         if (!dispatch(p, c)) return;
         calls.put(c.patient, c);
     }
@@ -92,7 +97,6 @@ final class Ambulance {
         Traffic.Driver d = plugin.traffic.drivers.get(car.id);
         d.hiredBy = c.patient; // (hired cars are never tidied away)
         c.car = car;
-        c.since = plugin.ticks();
         long secs = Math.round(d.routeLength / 2.5 + 5);
         plugin.getLogger().info("Ambulance " + car.id + " for " + p.getName() + ": from " + (int) car.x + " " + (int) car.z + " to "
                 + (int) sx + " " + (int) sz + ", " + Math.round(d.routeLength) + " m by road");
@@ -103,14 +107,13 @@ final class Ambulance {
     /** Every 10 ticks. */
     void tick() {
         if (calls.isEmpty()) return;
-        int now = plugin.ticks();
         for (Call c : new ArrayList<>(calls.values())) {
             Player p = plugin.getServer().getPlayer(c.patient);
             if (p == null || !plugin.medical.isDowned(p)) { // treated by someone, gave up, bled out or left
                 finish(c);
                 continue;
             }
-            if (now - c.since >= maxWait()) {
+            if (!plugin.medical.canWaitForAmbulance(p)) {
                 plugin.deny(p, "The ambulance couldn't get through in time. Your clock is running again.");
                 finish(c);
                 continue;

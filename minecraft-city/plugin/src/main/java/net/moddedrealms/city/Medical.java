@@ -74,7 +74,7 @@ final class Medical implements Listener {
         EnumMap<Part, Integer> clotTicks = new EnumMap<>(Part.class);
         double blood = 100;
         boolean heart, lung, spine;
-        int remaining, relief;
+        int remaining, relief, ambulanceTicks;
         transient UUID downedBy;
         transient int downedAt, sneak;
         transient BossBar bar;
@@ -119,6 +119,12 @@ final class Medical implements Listener {
     boolean isDowned(Player p) {
         Wounds w = get(p);
         return w != null && w.down();
+    }
+
+    /** Count the pause once per collapse, across retries and replacement crews. */
+    boolean canWaitForAmbulance(Player p) {
+        Wounds w = get(p);
+        return w != null && w.down() && w.ambulanceTicks < ticks("ambulance.max-wait-seconds");
     }
 
     /** The player who landed the downing hit, or null for other causes and after revival. */
@@ -247,6 +253,7 @@ final class Medical implements Listener {
         w.downedBy = attacker != null && attacker != p ? attacker.getUniqueId() : null;
         w.downedAt = plugin.ticks();
         w.remaining = ticks("bleed-out-seconds");
+        w.ambulanceTicks = 0;
         treating.remove(p.getUniqueId());
         p.closeInventory();
         p.setHealth(downHealth(p));
@@ -263,12 +270,22 @@ final class Medical implements Listener {
 
     private void giveUp(Player p, Wounds w) {
         Player killer = w.downedBy == null ? null : plugin.getServer().getPlayer(w.downedBy);
+        plugin.police.bleedOut(p, w.downedAt);
         clear(p);
         if (killer != null && killer.isOnline()) p.setKiller(killer);
         p.setHealth(0);
     }
 
     private double maxHealth(Player p) { return p.getAttribute(Attribute.MAX_HEALTH).getValue(); }
+
+    /** Cuffs prevent self-treatment. Stop every bleed but keep the injuries and partial revival health. */
+    void stabilise(Player p) {
+        Wounds w = get(p);
+        if (w == null || !w.down()) return;
+        w.bleeding.clear();
+        w.clotTicks.clear();
+        revive(p, null, false);
+    }
 
     /** A dressing stops one bleed. A surgical kit (or full paramedic treatment) restores everything. */
     void revive(Player p, Player by, boolean full) {
@@ -282,6 +299,7 @@ final class Medical implements Listener {
             if (w == null) return;
             w.bleeding.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).ifPresent(w::stopBleed);
             if (!down) return;
+            plugin.ambulance.cancel(p);
             w.downedBy = null;
             w.downedAt = w.sneak = w.remaining = 0;
             w.blood = Math.min(100, Math.max(w.blood, cfg("revive-blood")));
@@ -445,7 +463,8 @@ final class Medical implements Listener {
             }
             if (w.down()) {
                 w.sneak = p.isSneaking() ? w.sneak + 1 : 0;
-                if (!plugin.ambulance.coming(p)) w.remaining--; // (the clock waits while an ambulance is on its way)
+                if (plugin.ambulance.coming(p)) w.ambulanceTicks++;
+                else w.remaining--;
                 if (w.remaining <= 0 || w.sneak >= ticks("give-up-seconds")) {
                     giveUp(p, w);
                     continue;
@@ -555,6 +574,7 @@ final class Medical implements Listener {
     private void clear(Player p) {
         Wounds w = wounds.remove(p.getUniqueId());
         if (w == null) return;
+        plugin.ambulance.cancel(p);
         if (w.bar != null) p.hideBossBar(w.bar);
         if (w.prone) p.setPose(Pose.STANDING, false);
     }
@@ -575,7 +595,10 @@ final class Medical implements Listener {
             Wounds w = gson.fromJson(data, Wounds.class);
             wounds.put(p.getUniqueId(), w);
             // A player may regenerate before the join listener runs.
-            if (w.down()) p.setHealth(downHealth(p));
+            if (w.down()) {
+                w.downedAt = plugin.ticks();
+                p.setHealth(downHealth(p));
+            }
             pose(p, w);
         } catch (RuntimeException ex) {
             clear(p);
