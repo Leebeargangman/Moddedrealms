@@ -857,7 +857,12 @@ final class Car {
             org.bukkit.util.Vector push = new org.bukkit.util.Vector(f[0] * speed * 1.6 + l[0] * Math.signum(side) * 0.35, 0.35 + v * 0.3,
                     f[1] * speed * 1.6 + l[1] * Math.signum(side) * 0.35);
             le.setVelocity(push);
-            if (plugin.getConfig().getBoolean("cars.hit-damage", true) && v > 0.35) le.damage(Math.min(10, v * 8));
+            if (plugin.getConfig().getBoolean("cars.hit-damage", true) && v > 0.35) {
+                // (1.21) a bumper takes the legs; a fast car throws them onto the bonnet (torso)
+                if (e instanceof org.bukkit.entity.Player hit)
+                    plugin.police.injure(hit, Math.min(10, v * 8), null, v > 0.7 ? "torso" : side > 0 ? "right_leg" : "left_leg", "car");
+                else le.damage(Math.min(10, v * 8));
+            }
             le.setNoDamageTicks(20);
             if (driver != null && e instanceof org.bukkit.entity.Player victim && v > 0.2) plugin.police.ranOver(driver, victim);
             speed *= 0.85;

@@ -185,7 +185,7 @@ final class Crime implements Listener {
     /** Fists: a punch on a person in the street (Mannequins can't be hurt the normal way). */
     @EventHandler
     public void onPunch(PrePlayerAttackEntityEvent e) {
-        if (!(e.getAttacked() instanceof Mannequin m)) return;
+        if (!(e.getAttacked() instanceof Mannequin m) || !plugin.medical.canFight(e.getPlayer())) return; // (down, or both arms hit)
         String k = kind(m);
         if (Police.OFFICER.equals(k)) { // police officers can be hit too (a serious crime)
             e.setCancelled(true);
