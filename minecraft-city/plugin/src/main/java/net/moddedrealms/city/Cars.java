@@ -243,7 +243,7 @@ final class Cars implements Listener {
                 c.spawn(plugin);
                 if (c.npc) plugin.traffic.reseat(c); // its driver went when it was put away
             }
-            else if (c.spawned() && d > far && !c.occupied()) {
+            else if (c.spawned() && d > far && !c.occupied() && !c.autopilot) { // (a summoned car drives here from far off)
                 if (c.npc) remove(c);
                 else {
                     c.despawn();

@@ -18,6 +18,10 @@ import org.bukkit.entity.Player;
  * wheel: pick a place, the GPS target, the nearest bus stop or one of your cars, and the car drives itself there on
  * the roads the NPC cars use (Traffic: lanes, junctions, traffic lights, people in the road) and pulls up at the kerb.
  * W or S takes over; getting out stops it. Away from the car: Summon brings it, empty, to the kerb nearest you.
+ * (1.20.2) A summoned car drives the whole way from where it was parked: its chunks are kept loaded round it while
+ * it goes (plugin chunk tickets), and the player sees how far off it is by road and about how long on the action bar.
+ * Parked off the road, it pulls out onto the nearest road first; it only jumps to a road near the player when there
+ * is no way by road from where it is.
  *
  * A dashboard screen shows "off", "on" (driving) and "arrive" (Car.screen).
  */
@@ -32,6 +36,8 @@ final class Autopilot {
         final boolean summon;
         double ax, az;
         int anchorAt, arrivedAt, jumps;
+        int startedAt; // (summon) for the ETA: how far it has come since, by road
+        double startLength;
 
         Trip(Car car, UUID player, String label, boolean summon) {
             this.car = car;
@@ -43,6 +49,7 @@ final class Autopilot {
 
     private final CityPlugin plugin;
     final Map<String, Trip> trips = new HashMap<>(); // car id -> where it is going
+    private final Map<String, java.util.Set<Long>> held = new HashMap<>(); // car id -> chunks kept loaded round it (summon)
 
     Autopilot(CityPlugin plugin) {
         this.plugin = plugin;
@@ -103,14 +110,120 @@ final class Autopilot {
             plugin.deny(p, why);
             return;
         }
-        if (!c.spawned() && !bringNear(p, c)) {
-            plugin.deny(p, "It can't find a road to you from where it is. Walk to it: phone, My car.");
-            return;
-        }
         Location kerb = plugin.jobs.kerbNear(p.getLocation());
-        if (start(p, c, "you", kerb.getX(), kerb.getZ(), true)) {
-            plugin.tell(p, "Your car is on its way to the kerb by you (" + (int) Math.hypot(c.x - p.getX(), c.z - p.getZ()) + " m). Wait by the road.");
+        boolean jumped = false;
+        // it drives from where it is parked: drawn there (its chunks loaded) and out onto the road
+        if (!wake(c) || !ontoRoad(c) || !canRoute(c, kerb)) {
+            // the last resort: no way by road from there, so it comes up a road near them, out of sight
+            letGo(c.id);
+            if (!bringNear(p, c)) {
+                plugin.deny(p, "It can't find a road to you from where it is. Walk to it: phone, My car.");
+                return;
+            }
+            jumped = true;
         }
+        if (start(p, c, "you", kerb.getX(), kerb.getZ(), true)) {
+            hold(c);
+            double len = plugin.traffic.driver(c).routeLength;
+            plugin.tell(p, (jumped ? "Your car couldn't get out by road from where it was, so it's coming from a road nearby: "
+                    : "Your car is driving to you from where you left it: ") + (int) len + " m by road, about " + eta(len, 0) + ". Wait by the road.");
+        } else letGo(c.id);
+    }
+
+    /** Draws a parked car where it is, loading its chunk if nobody is near (kept loaded while it drives). */
+    private boolean wake(Car c) {
+        World w = c.bukkitWorld(plugin);
+        if (w == null) return false;
+        if (c.spawned()) return true;
+        int cx = (int) Math.floor(c.x) >> 4, cz = (int) Math.floor(c.z) >> 4;
+        w.getChunkAt(cx, cz); // loads it now
+        hold(c);
+        c.spawn(plugin);
+        return c.spawned();
+    }
+
+    /** A car parked off the road (a car park, a drive) pulls out onto the nearest road within 40 blocks. */
+    private boolean ontoRoad(Car c) {
+        World w = c.bukkitWorld(plugin);
+        Roads.Graph g = w == null ? null : plugin.roads.graphIfAny(w);
+        if (g == null) return false;
+        if (plugin.traffic.laneNear(g, c.x, c.z, c.yaw, 6) != null) return true;
+        Roads.Lane l = plugin.traffic.laneNear(g, c.x, c.z, c.yaw, 40);
+        if (l == null || l.edge.ring > 0) return false;
+        double t = Math.max(0.15, Math.min(0.85, l.progress(c.x, c.z)));
+        double x = l.ax + l.dx * l.length * t, z = l.az + l.dz * l.length * t;
+        Location to = new Location(w, x, l.y(t), z, (float) l.yaw(), 0);
+        if (plugin.cars.nearest(to, 4) != null) return false;
+        plugin.getLogger().info("Autopilot: car " + c.id + " pulls out onto the road at " + (int) x + " " + (int) z);
+        plugin.cars.moveTo(c, to);
+        hold(c);
+        if (!c.spawned()) c.spawn(plugin);
+        return c.spawned();
+    }
+
+    /** True if there is a way by road from where the car is to the kerb lane by `kerb`. */
+    private boolean canRoute(Car c, Location kerb) {
+        World w = c.bukkitWorld(plugin);
+        Roads.Graph g = w == null ? null : plugin.roads.graphIfAny(w);
+        if (g == null) return false;
+        Roads.Lane on = plugin.traffic.laneNear(g, c.x, c.z, c.yaw, 6), to = g.kerbLane(kerb.getX(), kerb.getZ(), 60);
+        return on != null && to != null && (on == to || g.route(on, to) != null);
+    }
+
+    /** Keeps the chunks round a summoned car loaded (5 by 5, so the road ahead is there too). */
+    private void hold(Car c) {
+        World w = c.bukkitWorld(plugin);
+        if (w == null) return;
+        int r = Math.max(1, plugin.getConfig().getInt("autopilot.summon-chunks", 2));
+        int cx = (int) Math.floor(c.x) >> 4, cz = (int) Math.floor(c.z) >> 4;
+        java.util.Set<Long> want = new java.util.HashSet<>();
+        for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) want.add(((long) (cx + dx) << 32) | ((cz + dz) & 0xffffffffL));
+        java.util.Set<Long> have = held.computeIfAbsent(c.id, k -> new java.util.HashSet<>());
+        for (Long k : have) if (!want.contains(k)) w.removePluginChunkTicket((int) (k >> 32), (int) (long) k, plugin);
+        for (Long k : want) if (!have.contains(k)) w.addPluginChunkTicket((int) (k >> 32), (int) (long) k, plugin);
+        have.clear();
+        have.addAll(want);
+    }
+
+    /** Lets the chunks round a car unload again. */
+    private void letGo(String carId) {
+        java.util.Set<Long> have = held.remove(carId);
+        Car c = plugin.cars.cars.get(carId);
+        World w = c == null ? null : c.bukkitWorld(plugin);
+        if (have == null) return;
+        for (Long k : have) {
+            if (w != null) w.removePluginChunkTicket((int) (k >> 32), (int) (long) k, plugin);
+            else for (World x : plugin.getServer().getWorlds()) x.removePluginChunkTicket((int) (k >> 32), (int) (long) k, plugin);
+        }
+    }
+
+    /** About how long `len` blocks takes, at the speed it has made so far (blocks a second; 0: not known yet). */
+    private String eta(double len, double rate) {
+        double v = rate > 1 ? rate : plugin.getConfig().getDouble("autopilot.eta-speed", 6);
+        int s = (int) Math.round(len / v);
+        if (s < 60) return Math.max(5, (s + 4) / 5 * 5) + " s";
+        int m = (s + 30) / 60;
+        return m + (m == 1 ? " minute" : " minutes");
+    }
+
+    /** How far the car still has to go by road to where it pulls up. */
+    double remaining(Car c) {
+        Traffic.Driver d = plugin.traffic.driver(c);
+        if (d == null || d.lane == null) return 0;
+        Roads.Lane stop = d.stopLane;
+        double stopT = stop == null ? 1 : Math.max(0, Math.min(1, stop.progress(d.stopX, d.stopZ)));
+        double here = Math.max(0, Math.min(1, d.lane.progress(c.x, c.z)));
+        if (d.lane == stop) return Math.max(0, (stopT - here) * d.lane.length);
+        double len = (1 - here) * d.lane.length;
+        List<Roads.Lane> ahead = new java.util.ArrayList<>();
+        if (d.next != null) ahead.add(d.next);
+        ahead.addAll(d.later);
+        if (d.route != null) ahead.addAll(d.route);
+        for (Roads.Lane l : ahead) {
+            if (l == stop) return len + stopT * l.length;
+            len += l.length;
+        }
+        return len;
     }
 
     /** A car parked far off (not drawn), or one that went out of the loaded part of the city: it comes up a road 30 to
@@ -164,7 +277,9 @@ final class Autopilot {
         }
         double t = Math.max(0.2, Math.min(0.8, to.progress(x, z)));
         double sx = to.ax + to.dx * to.length * t, sz = to.az + to.dz * to.length * t;
+        java.util.Set<Long> keep = held.remove(c.id); // (the chunks a summoned car was just drawn in stay loaded)
         stop(c, null);
+        if (keep != null) held.put(c.id, keep);
         plugin.traffic.autopilot(c, g, on);
         if (!plugin.traffic.sendTo(c, to, sx, sz)) {
             plugin.traffic.dropAutopilot(c);
@@ -180,6 +295,8 @@ final class Autopilot {
         trip.ax = c.x;
         trip.az = c.z;
         trip.anchorAt = plugin.ticks();
+        trip.startedAt = plugin.ticks();
+        trip.startLength = plugin.traffic.driver(c).routeLength;
         trips.put(c.id, trip);
         p.playSound(p, "realmcity:autopilot.on", SoundCategory.NEUTRAL, 1f, 1f);
         plugin.getLogger().info("Autopilot: " + p.getName() + "'s car " + c.id + (summon ? " summoned" : " to " + label) + " ("
@@ -200,6 +317,7 @@ final class Autopilot {
     /** Ends a trip (a message for the owner, or null); the car is the player's again, stopped where it is. */
     void stop(Car c, String why) {
         Trip t = trips.remove(c.id);
+        letGo(c.id);
         boolean was = c.autopilot;
         c.autopilot = false;
         plugin.traffic.dropAutopilot(c);
@@ -226,13 +344,24 @@ final class Autopilot {
                 continue;
             }
             if (t.summon && !c.spawned() && p != null && t.jumps < 2 && plugin.cars.cars.containsKey(c.id)) {
-                // it went the long way round, out of the loaded part of the city: it comes up a road near them instead
+                // it was put away on the way (its chunk unloaded after all): drawn again where it is and on it goes;
+                // only if that fails does it come up a road near them instead
                 trips.remove(c.id);
                 c.autopilot = false;
                 plugin.traffic.dropAutopilot(c);
                 Location kerb = plugin.jobs.kerbNear(p.getLocation());
-                if (bringNear(p, c) && start(p, c, "you", kerb.getX(), kerb.getZ(), true)) trips.get(c.id).jumps = t.jumps + 1;
-                else plugin.deny(p, "Your car can't find a way to you. Walk to it: phone, My car.");
+                boolean ok = wake(c) && ontoRoad(c) && canRoute(c, kerb);
+                if (!ok) {
+                    letGo(c.id);
+                    ok = bringNear(p, c);
+                }
+                if (ok && start(p, c, "you", kerb.getX(), kerb.getZ(), true)) {
+                    hold(c);
+                    trips.get(c.id).jumps = t.jumps + 1;
+                } else {
+                    letGo(c.id);
+                    plugin.deny(p, "Your car can't find a way to you. Walk to it: phone, My car.");
+                }
                 continue;
             }
             if (!plugin.cars.cars.containsKey(c.id) || !c.spawned() || c.wrecked() || d == null || !d.auto) {
@@ -253,6 +382,10 @@ final class Autopilot {
                 arrive(t, p, now);
                 continue;
             }
+            if (t.summon) {
+                hold(c);
+                if (p.getVehicle() == null && !plugin.guns.holding(p)) p.sendActionBar(progress(t, c, d, now));
+            }
             if (Math.hypot(c.x - t.ax, c.z - t.az) > 3) {
                 t.ax = c.x;
                 t.az = c.z;
@@ -269,6 +402,7 @@ final class Autopilot {
         Car c = t.car;
         c.autopilot = false;
         plugin.traffic.dropAutopilot(c);
+        letGo(c.id);
         c.screen("arrive");
         t.arrivedAt = now;
         p.playSound(p, "realmcity:autopilot.arrive", SoundCategory.NEUTRAL, 1f, 1f);
@@ -287,8 +421,20 @@ final class Autopilot {
                 .append(Component.text("   W or S to take over", NamedTextColor.DARK_GRAY));
     }
 
+    /** The action bar for someone waiting for their summoned car: how far off it is by road, about how long, and why
+     *  it is stopped if it is. */
+    private Component progress(Trip t, Car c, Traffic.Driver d, int now) {
+        double left = remaining(c), secs = (now - t.startedAt) / 20.0, came = t.startLength - left;
+        double rate = secs >= 8 && came > 10 ? came / secs : 0;
+        String why = d.why.isEmpty() || Math.abs(c.speed) > 0.05 ? "" : "   (" + d.why.replaceAll(" [0-9a-f]{8}.*$", "").replaceAll(" car [0-9a-f-]+", "") + ")";
+        return Component.text("YOUR CAR", NamedTextColor.AQUA).append(Component.text(" is coming: " + (int) Math.round(left) + " m by road, about "
+                + eta(left, rate) + "   " + (int) Math.round(Math.abs(c.speed) * 72) + " km/h" + why, NamedTextColor.WHITE))
+                .append(Component.text("   wait by the road", NamedTextColor.DARK_GRAY));
+    }
+
     void shutdown() {
         for (Trip t : new java.util.ArrayList<>(trips.values())) stop(t.car, null);
+        for (String id : new java.util.ArrayList<>(held.keySet())) letGo(id);
     }
 
     // ---------------------------------------------------------------------------------------------- the phone app
