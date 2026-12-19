@@ -1,0 +1,51 @@
+{
+  "small_home": [
+    {"model":"office_desk","x":10.5,"y":1,"z":4.5,"rot":90},
+    {"model":"office_chair","x":9.4,"y":1,"z":4.5,"rot":270}
+  ],
+  "family_house": [
+    {"model":"kitchen_counter","x":6,"y":1,"z":12.5,"rot":180},
+    {"model":"office_desk","x":8,"y":5,"z":12.5,"rot":180},
+    {"model":"office_chair","x":8,"y":5,"z":11.4,"rot":0}
+  ],
+  "brick_flats": [
+    {"model":"coffee_table","x":5.5,"y":1,"z":10,"rot":180},
+    {"model":"mailbox","x":1.6,"y":1,"z":5.5,"rot":270},
+    {"model":"shoe_cabinet","x":4,"y":5,"z":7.5,"rot":0},
+    {"model":"shoe_cabinet","x":4,"y":5,"z":8.5,"rot":180}
+  ],
+  "corner_cafe": [
+    {"model":"shop_shelf","x":1.5,"y":1,"z":5.9,"rot":270},
+    {"model":"trash_bin","x":7.4,"y":1,"z":6.3,"rot":90}
+  ],
+  "corner_shop": [
+    {"model":"shop_shelf","x":2.5,"y":1,"z":4,"rot":270},
+    {"model":"shop_shelf","x":6.5,"y":1,"z":4,"rot":90}
+  ],
+  "family_restaurant": [
+    {"model":"restaurant_table","x":1.6,"y":1,"z":4.5,"rot":90},
+    {"model":"restaurant_table","x":11.4,"y":1,"z":4.5,"rot":90},
+    {"model":"kitchen_counter","x":1.5,"y":1,"z":10,"rot":270}
+  ],
+  "neon_bar": [
+    {"model":"bar_counter","x":10.4,"y":1,"z":3.9,"rot":90},
+    {"model":"bar_stool","x":9.45,"y":1,"z":4.4,"rot":270}
+  ],
+  "market_offices": [
+    {"model":"office_desk","x":13,"y":1,"z":3,"rot":0},
+    {"model":"office_chair","x":13,"y":1,"z":4.1,"rot":180},
+    {"model":"office_desk","x":13,"y":1,"z":7,"rot":180},
+    {"model":"office_chair","x":13,"y":1,"z":5.9,"rot":0}
+  ],
+  "grand_hotel": [
+    {"model":"hotel_reception","x":8,"y":1,"z":21.5,"rot":180},
+    {"model":"office_chair","x":8,"y":1,"z":22.6,"rot":180},
+    {"model":"restaurant_table","x":19,"y":1,"z":9,"rot":0},
+    {"model":"restaurant_table","x":19,"y":1,"z":12,"rot":0}
+  ],
+  "seafront_hotel": [
+    {"model":"hotel_reception","x":8,"y":1,"z":15.5,"rot":180},
+    {"model":"office_chair","x":8,"y":1,"z":16.6,"rot":180},
+    {"model":"restaurant_table","x":15,"y":1,"z":8,"rot":0}
+  ]
+}

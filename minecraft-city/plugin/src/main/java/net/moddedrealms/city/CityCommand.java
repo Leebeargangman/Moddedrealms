@@ -213,6 +213,7 @@ final class CityCommand implements TabExecutor {
                 if (b == null) { plugin.deny(s, "Stand inside the building"); return; }
                 if (b.landmark && sub.equals("demolish")) { plugin.deny(s, "Landmarks are never demolished. /design landmark to change that first"); return; }
                 if (plugin.editor.editing(b) != null) { plugin.deny(s, "Someone is editing it"); return; }
+                plugin.interiors.unlink(b);
                 ds.remove(b, sub.equals("demolish"));
                 plugin.tell(s, sub.equals("demolish") ? "Building #" + b.id + " demolished." : "Building #" + b.id + " is no longer linked to its design (the blocks stay).");
             }
@@ -329,6 +330,9 @@ final class CityCommand implements TabExecutor {
     private void city(CommandSender s, String sub, String[] a) {
         CityPlan c = plugin.city;
         switch (sub) {
+            case "interiors" -> {
+                if (admin(s)) plugin.interiors.command(s, a);
+            }
             case "service", "services" -> {
                 if (a.length < 2 || !Services.NAMES.containsKey(a[1].toLowerCase())) {
                     StringBuilder sb = new StringBuilder("Public services (staff mark each with /city service <hospital|police|fire> here|clear):");
@@ -746,10 +750,12 @@ final class CityCommand implements TabExecutor {
                 case "traffic" -> opts.addAll(List.of("on", "off", "max", "spawn", "behind", "clear", "emergency", "people"));
                 case "city" -> {
                     opts.addAll(List.of("where", "spawn", "service"));
-                    if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("build", "rebuild", "status"));
+                    if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("build", "rebuild", "status", "interiors"));
                 }
                 default -> {}
             }
+        } else if (a.length == 2 && cmd.getName().equals("city") && a[0].equalsIgnoreCase("interiors") && s.hasPermission("realmcity.admin")) {
+            opts.addAll(List.of("fill", "clear", "near"));
         } else if (cmd.getName().equals("city") && a[0].toLowerCase().startsWith("service") && (a.length == 2 || a.length == 3)) {
             if (a.length == 2) opts.addAll(Services.NAMES.keySet());
             else if (s.hasPermission("realmcity.admin")) opts.addAll(List.of("here", "clear"));

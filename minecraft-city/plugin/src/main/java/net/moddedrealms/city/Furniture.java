@@ -68,6 +68,10 @@ final class Furniture {
 
     /** Places a piece of furniture for a building (persistent: it is saved with the chunk). Returns the display. */
     ItemDisplay spawn(Location bottomCentre, String model, float yaw, int building) {
+        return spawn(bottomCentre, model, yaw, building, null);
+    }
+
+    ItemDisplay spawn(Location bottomCentre, String model, float yaw, int building, Integer lot) {
         Catalog.Model m = plugin.catalog.models.get(model);
         double scale = m == null ? 1 : m.scale, base = m == null ? 0 : m.base;
         Location at = bottomCentre.clone().subtract(0, base, 0);
@@ -79,20 +83,29 @@ final class Furniture {
         pdc.set(plugin.kKind, PersistentDataType.STRING, KIND_FURNITURE);
         pdc.set(plugin.kModel, PersistentDataType.STRING, model);
         pdc.set(plugin.kBuilding, PersistentDataType.INTEGER, building);
-        if (m != null) for (double[] s : m.seats) seat(bottomCentre, yaw, s[0], s[1], m.seatHeight, d.getUniqueId(), building);
+        if (lot != null) pdc.set(plugin.kInteriorLot, PersistentDataType.INTEGER, lot);
+        if (m != null) for (double[] s : m.seats) {
+            seat(bottomCentre, yaw, s[0], s[1], m.seatHeight, d.getUniqueId(), building, lot);
+        }
         return d;
     }
 
-    private void seat(Location bottomCentre, float yaw, double sx, double sz, double h, UUID link, int building) {
+    static Location seatLocation(Location bottomCentre, float yaw, double sx, double sz) {
         double a = Math.toRadians(yaw);
         Location at = bottomCentre.clone().add(sx * Math.cos(a) - sz * Math.sin(a), 0, sx * Math.sin(a) + sz * Math.cos(a));
         at.setYaw(yaw);
+        return at;
+    }
+
+    private void seat(Location bottomCentre, float yaw, double sx, double sz, double h, UUID link, int building, Integer lot) {
+        Location at = seatLocation(bottomCentre, yaw, sx, sz);
         at.getWorld().spawn(at, Interaction.class, i -> {
             i.setInteractionWidth(0.7f);
             i.setInteractionHeight((float) h);
             i.setResponsive(true);
             PersistentDataContainer pdc = i.getPersistentDataContainer();
             pdc.set(plugin.kKind, PersistentDataType.STRING, KIND_SEAT);
+            if (lot != null) pdc.set(plugin.kInteriorLot, PersistentDataType.INTEGER, lot);
             pdc.set(plugin.kLink, PersistentDataType.STRING, link.toString());
             pdc.set(plugin.kHeight, PersistentDataType.DOUBLE, h);
             pdc.set(plugin.kBuilding, PersistentDataType.INTEGER, building);
@@ -136,11 +149,12 @@ final class Furniture {
         d.remove();
     }
 
-    /** Every furniture display, seat and click box that belongs to a building, inside the box given. */
+    /** Only design furniture. Lot interiors must survive rebuilds and stay out of design snapshots. */
     List<Entity> ofBuilding(org.bukkit.World w, org.bukkit.util.BoundingBox box, int building) {
         List<Entity> out = new ArrayList<>();
         for (Entity e : w.getNearbyEntities(box.clone().expand(1)))
-            if (Integer.valueOf(building).equals(building(e)) && kind(e) != null) out.add(e);
+            if (Integer.valueOf(building).equals(building(e)) && kind(e) != null
+                    && !e.getPersistentDataContainer().has(plugin.kInteriorLot)) out.add(e);
         return out;
     }
 

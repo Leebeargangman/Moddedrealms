@@ -28,6 +28,7 @@ final class Lots {
         int front; // the street side: 0 north (-z), 1 east (+x), 2 south (+z), 3 west (-x)
         int building = -1;
         boolean plan; // from the city's street plan (/city build)
+        boolean handEdited; // survey flag. A missing flag alone does not make a building safe.
         String district;
 
         boolean contains(int bx, int bz) {
@@ -78,8 +79,8 @@ final class Lots {
 
     /** Replaces the lots from an earlier street plan with this one's (lots staff marked by hand stay). */
     int replacePlanLots(World w, List<CityPlan.Lot> plan, int y) {
-        Map<String, Integer> kept = new java.util.HashMap<>();
-        for (Lot l : lots) if (l.plan && l.building >= 0) kept.put(l.x + "," + l.z, l.building);
+        Map<String, Lot> kept = new java.util.HashMap<>();
+        for (Lot l : lots) if (l.plan) kept.put(l.x + "," + l.z, l);
         lots.removeIf(l -> l.plan);
         int id = lots.stream().mapToInt(o -> o.id + 1).max().orElse(1);
         for (CityPlan.Lot p : plan) {
@@ -95,7 +96,11 @@ final class Lots {
             l.type = p.type;
             l.district = p.district;
             l.plan = true;
-            l.building = kept.getOrDefault(l.x + "," + l.z, -1);
+            Lot previous = kept.get(l.x + "," + l.z);
+            if (previous != null) {
+                l.building = previous.building;
+                l.handEdited = previous.handEdited;
+            }
             lots.add(l);
         }
         save();

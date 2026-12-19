@@ -2,9 +2,13 @@
 
 # The Realm City resource pack (models, textures and car sounds). Leave url empty to send nothing.
 resource-pack:
-  url: "https://raw.githubusercontent.com/Leebeargangman/Moddedrealms/eb5e729a4f4f4de218c8979b5837439d01d39054/minecraft-city/models/hosted/realmcity-48e3216cf1.zip"
-  sha1: "48e3216cf15455d37ebe254da3654036aedb3394"
+  url: "https://raw.githubusercontent.com/Leebeargangman/Moddedrealms/f091c1b8793787ae75b7b150a4bd022b5baed3c5/minecraft-city/models/hosted/realmcity-02c1b1b689.zip"
+  sha1: "02c1b1b689ecd568ef155166ef67b451280e4c4e"
   required: false
+
+interiors:
+  enabled: true
+  max-per-tick: 40
 
 designs:
   # blocks changed per tick when a design update is rebuilt across the city
