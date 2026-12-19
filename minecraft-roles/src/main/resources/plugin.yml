@@ -1,0 +1,26 @@
+name: ModdedrealmsRoles
+version: '${project.version}'
+main: net.moddedrealms.roles.RolesPlugin
+api-version: '1.21'
+description: "R0les: kit PvP where everyone starts as Mafia and climbs the roles with kills"
+author: Moddedrealms
+softdepend: [LuckPerms]
+commands:
+  roles:
+    description: The role ladder (kits and abilities)
+    aliases: [kits, ladder]
+  spawn:
+    description: Back to the spawn platform (gives up your role)
+  stats:
+    description: Your R0les stats, or another player's
+    usage: /stats [player]
+  hub:
+    description: Back to the network hub
+    aliases: [lobby, leave]
+  rolesadmin:
+    description: R0les admin tools
+    permission: roles.admin
+    aliases: [ra]
+permissions:
+  roles.admin:
+    default: op
