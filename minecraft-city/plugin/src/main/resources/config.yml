@@ -412,6 +412,9 @@ medical:
     max-scale: 2
     repeat-scale: 0.5
     max-per-part: 10
+    # Only minor arm and leg bleeds clot. A new hit restarts that limb's timer.
+    clot-max: 1.0
+    clot-seconds: 60
     recovery: 0.15
   # Slowness levels (0 is normal movement).
   limp: 1

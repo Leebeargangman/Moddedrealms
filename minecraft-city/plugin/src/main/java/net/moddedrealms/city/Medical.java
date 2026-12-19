@@ -24,10 +24,12 @@ import org.bukkit.SoundCategory;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Pose;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
@@ -69,12 +71,19 @@ final class Medical implements Listener {
     private static final class Wounds {
         EnumSet<Part> injured = EnumSet.noneOf(Part.class);
         EnumMap<Part, Double> bleeding = new EnumMap<>(Part.class);
+        EnumMap<Part, Integer> clotTicks = new EnumMap<>(Part.class);
         double blood = 100;
         boolean heart, lung, spine;
         int remaining, relief;
-        transient int sneak;
+        transient UUID downedBy;
+        transient int downedAt, sneak;
         transient BossBar bar;
         transient boolean prone;
+
+        void stopBleed(Part part) {
+            bleeding.remove(part);
+            clotTicks.remove(part);
+        }
 
         boolean down() { return remaining > 0; }
         boolean crawl() { return spine || injured.contains(Part.LEFT_LEG) && injured.contains(Part.RIGHT_LEG); }
@@ -110,6 +119,12 @@ final class Medical implements Listener {
     boolean isDowned(Player p) {
         Wounds w = get(p);
         return w != null && w.down();
+    }
+
+    /** The player who landed the downing hit, or null for other causes and after revival. */
+    UUID downedBy(Player p) {
+        Wounds w = get(p);
+        return w != null && w.down() ? w.downedBy : null;
     }
 
     boolean canFight(Player p) {
@@ -167,7 +182,12 @@ final class Medical implements Listener {
             }
         }
         double loss = Math.min(cfg("bleeding.max-per-part"), w.bleeding.getOrDefault(hit, 0.0) + rate);
-        if (loss > 0) w.bleeding.put(hit, loss);
+        if (loss > 0) {
+            w.bleeding.put(hit, loss);
+            if ((hit.arm() || hit.leg()) && loss <= cfg("bleeding.clot-max"))
+                w.clotTicks.put(hit, ticks("bleeding.clot-seconds"));
+            else w.clotTicks.remove(hit);
+        }
         if (fresh && hit.arm()) plugin.deny(p, w.armsOut() ? "Both arms hit. You can't fight." : "Arm hit. Sidearms only.");
         if (fresh && hit.leg()) plugin.deny(p, w.crawl() ? "Both legs hit. You can only crawl." : "Leg hit. You're limping.");
         if (fresh && w.injured.size() == 1) plugin.tell(p, "Right-click with a Field Dressing to stop bleeding or a Surgical Kit to heal.");
@@ -192,7 +212,13 @@ final class Medical implements Listener {
         }
         if (damage < p.getHealth()) return;
         e.setCancelled(true);
-        down(p, wounds.computeIfAbsent(p.getUniqueId(), id -> new Wounds()));
+        Player attacker = null;
+        if (e instanceof EntityDamageByEntityEvent hit) {
+            if (hit.getDamager() instanceof Player direct) attacker = direct;
+            else if (hit.getDamager() instanceof Projectile shot && shot.getShooter() instanceof Player shooter)
+                attacker = shooter;
+        }
+        down(p, wounds.computeIfAbsent(p.getUniqueId(), id -> new Wounds()), attacker);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -217,7 +243,9 @@ final class Medical implements Listener {
         return Math.min(maxHealth(p), Math.max(1, cfg("down-health")));
     }
 
-    private void down(Player p, Wounds w) {
+    private void down(Player p, Wounds w, Player attacker) {
+        w.downedBy = attacker != null && attacker != p ? attacker.getUniqueId() : null;
+        w.downedAt = plugin.ticks();
         w.remaining = ticks("bleed-out-seconds");
         treating.remove(p.getUniqueId());
         p.closeInventory();
@@ -233,6 +261,13 @@ final class Medical implements Listener {
                 plugin.tell(other, p.getName() + " is down! Right-click them with a Field Dressing or Surgical Kit.");
     }
 
+    private void giveUp(Player p, Wounds w) {
+        Player killer = w.downedBy == null ? null : plugin.getServer().getPlayer(w.downedBy);
+        clear(p);
+        if (killer != null && killer.isOnline()) p.setKiller(killer);
+        p.setHealth(0);
+    }
+
     private double maxHealth(Player p) { return p.getAttribute(Attribute.MAX_HEALTH).getValue(); }
 
     /** A dressing stops one bleed. A surgical kit (or full paramedic treatment) restores everything. */
@@ -245,9 +280,10 @@ final class Medical implements Listener {
             p.setHealth(maxHealth(p));
         } else {
             if (w == null) return;
-            w.bleeding.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).ifPresent(w.bleeding::remove);
+            w.bleeding.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).ifPresent(w::stopBleed);
             if (!down) return;
-            w.sneak = w.remaining = 0;
+            w.downedBy = null;
+            w.downedAt = w.sneak = w.remaining = 0;
             w.blood = Math.min(100, Math.max(w.blood, cfg("revive-blood")));
             p.setHealth(Math.min(maxHealth(p), Math.max(1, cfg("revive-health"))));
             pose(p, w);
@@ -381,7 +417,10 @@ final class Medical implements Listener {
         switch (t.item) {
             case FIELD_DRESSING -> revive(p, m, false);
             case SURGICAL_KIT -> revive(p, m, true);
-            case TOURNIQUET -> w.bleeding.keySet().removeIf(part -> part.arm() || part.leg());
+            case TOURNIQUET -> {
+                w.bleeding.keySet().removeIf(part -> part.arm() || part.leg());
+                w.clotTicks.clear();
+            }
             case MORPHINE -> w.relief = ticks("morphine-seconds");
             case TRANSFUSION -> w.blood = Math.min(100, w.blood + cfg("transfusion-blood"));
         }
@@ -407,8 +446,7 @@ final class Medical implements Listener {
             if (w.down()) {
                 w.sneak = p.isSneaking() ? w.sneak + 1 : 0;
                 if (--w.remaining == 0 || w.sneak >= ticks("give-up-seconds")) {
-                    clear(p);
-                    p.setHealth(0);
+                    giveUp(p, w);
                     continue;
                 }
             }
@@ -423,7 +461,17 @@ final class Medical implements Listener {
             double loss = 0;
             for (double rate : w.bleeding.values()) loss += rate;
             w.blood = Math.clamp(w.blood + (loss > 0 ? -loss : cfg("bleeding.recovery")) * interval / 20, 0, 100);
-            if (w.blood <= 0) down(p, w);
+            // A new hit restarts just that limb's timer. Clotting leaves the injury in place.
+            w.clotTicks.entrySet().removeIf(entry -> {
+                int left = entry.getValue() - interval;
+                if (left <= 0) {
+                    w.bleeding.remove(entry.getKey());
+                    return true;
+                }
+                entry.setValue(left);
+                return false;
+            });
+            if (w.blood <= 0) down(p, w, null);
             else if (w.injured.isEmpty() && w.blood == 100) {
                 clear(p);
                 return;
@@ -538,7 +586,12 @@ final class Medical implements Listener {
     public void join(PlayerJoinEvent e) { restore(e.getPlayer()); }
 
     @EventHandler
-    public void quit(PlayerQuitEvent e) { leave(e.getPlayer(), true); }
+    public void quit(PlayerQuitEvent e) {
+        Player p = e.getPlayer();
+        Wounds w = get(p);
+        if (w != null && w.down() && !p.isDead()) giveUp(p, w);
+        leave(p, true);
+    }
 
     @EventHandler(ignoreCancelled = true)
     public void death(PlayerDeathEvent e) { leave(e.getPlayer(), false); }
