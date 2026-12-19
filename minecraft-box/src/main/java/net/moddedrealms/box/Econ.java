@@ -155,6 +155,8 @@ final class Econ {
         if (!(amount > 0) || !Double.isFinite(amount) || !Double.isFinite(balance)) return Double.NaN;
         double after = balance + amount, gained = after - balance;
         if (gained > amount || Math.abs(gained - amount) > amount * 1e-6 || !(gained > 0)) return Double.NaN;
+        // Check the other direction too: a $1e22 payment can swallow an existing $100k balance.
+        if (amount > balance && Math.abs((after - amount) - balance) > Math.abs(balance) * 1e-6) return Double.NaN;
         return after;
     }
 
