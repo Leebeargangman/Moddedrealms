@@ -54,12 +54,27 @@ final class Wrecks {
         if (base <= 0) return;
         if (b == null) {
             hurt(a, base);
+            injureRiders(a, base);
             return;
         }
         double ma = a.mass(), mb = b.mass();
         hurt(a, base * Math.max(0.4, Math.min(2, mb / ma)));
         hurt(b, base * Math.max(0.4, Math.min(2, ma / mb)));
+        injureRiders(a, base * Math.max(0.4, Math.min(2, mb / ma)));
+        injureRiders(b, base * Math.max(0.4, Math.min(2, ma / mb)));
         b.crashCooldown = 10;
+    }
+
+    /** (1.21 medical) A hard crash hurts the players inside: chest on the wheel or belt, or a leg. Below
+     *  medical.crash-wound (the car's damage) nobody is hurt. */
+    private void injureRiders(Car c, double dmg) {
+        double min = plugin.getConfig().getDouble("medical.crash-wound", 30);
+        if (min <= 0 || dmg < min) return;
+        for (int i = 0; i < c.seats.length; i++)
+            if (c.rider(i) instanceof Player p) {
+                double r = Math.random();
+                plugin.police.injure(p, Math.min(8, dmg / 10), null, r < 0.4 ? "torso" : r < 0.7 ? "left_leg" : "right_leg", "crash");
+            }
     }
 
     void hurt(Car c, double dmg) {

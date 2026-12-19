@@ -438,3 +438,10 @@ medical:
     surgical_kit: {price: 75, self: 8, other: 5}
     morphine: {price: 15, self: 1, other: 1}
     transfusion: {price: 35, self: 6, other: 4}
+  # A hard crash (the car's damage, see damage:) hurts the players inside: torso or a leg. 0 = never.
+  crash-wound: 30
+  # Call an ambulance (phone, while down). A paramedic on shift takes it if one is near, else an NPC ambulance comes.
+  ambulance:
+    max-wait-seconds: 150   # the bleed-out clock waits at most this long for help
+    medic-range: 600        # a paramedic on shift within this many blocks takes the call
+    fast-seconds: 40        # a paramedic there this fast earns the paramedic fast bonus

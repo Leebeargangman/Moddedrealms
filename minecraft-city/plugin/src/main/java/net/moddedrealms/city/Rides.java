@@ -91,33 +91,7 @@ final class Rides implements Listener, TabExecutor {
         double ts = Math.max(0.3, Math.min(0.7, pick.progress(p.getX(), p.getZ())));
         double sx = pick.ax + pick.dx * pick.length * ts, sz = pick.az + pick.dz * pick.length * ts;
         // a taxi a little way back up the road, so it drives up to the kerb (and stays where chunks are loaded)
-        Map<Integer, List<Roads.Lane>> into = new HashMap<>();
-        for (Roads.Lane l : g.lanes()) into.computeIfAbsent(l.to.id, k -> new ArrayList<>()).add(l);
-        Car taxi = null;
-        for (int attempt = 0; attempt < 40 && taxi == null; attempt++) {
-            double want = attempt < 25 ? 40 + random.nextDouble() * 40 : 20 + random.nextDouble() * 20;
-            Roads.Lane l = pick;
-            double back = ts * pick.length;
-            for (int i = 0; i < 12 && back < want; i++) {
-                List<Roads.Lane> in = new ArrayList<>(into.getOrDefault(l.from.id, List.of()));
-                Roads.Lane cur = l;
-                in.removeIf(x -> x.from.id == cur.to.id); // not a U-turn
-                if (in.isEmpty()) break;
-                l = in.get(random.nextInt(in.size()));
-                back += l.length;
-            }
-            if (l == pick || l.length < 8 || l.edge.ring > 0) continue;
-            double mx = (l.ax + l.bx) / 2, mz = (l.az + l.bz) / 2;
-            if (!w.isChunkLoaded((int) Math.floor(mx) >> 4, (int) Math.floor(mz) >> 4)) continue;
-            if (plugin.cars.nearest(new Location(w, mx, l.y(0.5), mz), 8) != null) continue;
-            Car c = plugin.traffic.spawnOn(w, g, l, 0.4, "yellow", "i4");
-            if (c == null) continue;
-            if (!plugin.traffic.sendTo(c, pick, sx, sz)) {
-                plugin.traffic.remove(c);
-                continue;
-            }
-            taxi = c;
-        }
+        Car taxi = plugin.traffic.spawnUpRoad(w, g, pick, ts, sx, sz, "yellow", "i4", null);
         if (taxi == null) {
             plugin.deny(p, "No taxi can get to you here right now. Try from another street.");
             return;

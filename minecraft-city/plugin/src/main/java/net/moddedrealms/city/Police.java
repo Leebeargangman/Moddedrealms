@@ -40,6 +40,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Pose;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -403,7 +404,9 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             } else offence(killer, "knocking someone out", 2, true);
         }
         Integer shot = shotByPolice.remove(victim.getUniqueId());
-        if (killer == null && shot != null && plugin.ticks() - shot < 200 && level(victim) > 0) {
+        // (1.21: someone shot down lies there for up to medical.bleed-out-seconds before they die)
+        int window = 200 + (plugin.medical.enabled() ? 20 * plugin.getConfig().getInt("medical.bleed-out-seconds", 45) : 0);
+        if (killer == null && shot != null && plugin.ticks() - shot < window && level(victim) > 0) {
             arrestOnRespawn.add(victim.getUniqueId()); // brought down by armed police: booked when they come round
             plugin.getLogger().info("Brought down by armed police: " + victim.getName());
         }
@@ -496,7 +499,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             return;
         }
         if (le instanceof Player v && !onDuty(shooter)) { // a civilian shooting someone
-            v.damage(dmg * cfgD("gun-damage-scale", 0.5), shooter);
+            shoot(shooter, v, dmg * cfgD("gun-damage-scale", 0.5), at);
             v.getWorld().spawnParticle(Particle.BLOCK, at, 8, 0.1, 0.1, 0.1, Material.REDSTONE_BLOCK.createBlockData());
             Wanted ww = wanted.get(shooter.getUniqueId());
             if (ww == null || plugin.ticks() - ww.seenAt > 200 || !ww.crimes.contains("shooting someone")) offence(shooter, "shooting someone", 2, true);
@@ -504,7 +507,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         }
         if (le instanceof Player v) {
             if (level(v) > 0 && !isHeld(v)) {
-                v.damage(dmg * cfgD("gun-damage-scale", 0.5), shooter);
+                shoot(shooter, v, dmg * cfgD("gun-damage-scale", 0.5), at);
                 v.getWorld().spawnParticle(Particle.BLOCK, at, 8, 0.1, 0.1, 0.1, Material.REDSTONE_BLOCK.createBlockData());
                 Call c = calls.get(shooter.getUniqueId());
                 if (c != null) c.clean = false;
@@ -531,6 +534,35 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
             return;
         }
         le.damage(dmg, shooter);
+    }
+
+    /** A round hits a player: the damage, then (1.21 medical) a wound where it landed, if it got through. */
+    private void shoot(Player shooter, Player v, double dmg, Location at) {
+        injure(v, dmg, shooter, bodyPart(v, at), "gunshot");
+    }
+
+    /** Damage (from `by`, or none) and then a wound on `part` (null: any), only if the hit got through. Someone
+     *  already down takes neither. */
+    void injure(Player v, double dmg, Entity by, String part, String cause) {
+        if (plugin.medical.isDowned(v)) return;
+        double before = v.getHealth();
+        if (by != null) v.damage(dmg, by);
+        else v.damage(dmg);
+        if (v.isDead() || !plugin.medical.isDowned(v) && v.getHealth() >= before) return; // blocked or cancelled
+        plugin.medical.wound(v, part, dmg, cause);
+    }
+
+    /** Which part of a standing player a point is on: head, torso, an arm (off to the side of the chest) or a leg. */
+    static String bodyPart(Player v, Location at) {
+        double h = Math.max(0.6, v.getHeight());
+        double up = (at.getY() - v.getY()) / h;
+        double yaw = Math.toRadians(v.getLocation().getYaw());
+        // the player's right is (-cos, -sin) in Minecraft's yaw (0 = south, +z)
+        double side = (at.getX() - v.getX()) * -Math.cos(yaw) + (at.getZ() - v.getZ()) * -Math.sin(yaw);
+        if (v.getPose() == Pose.SWIMMING || h < 1) return null; // lying down or crawling: any part (Medical rolls one)
+        if (up >= 0.78) return "head";
+        if (up >= 0.42) return Math.abs(side) > 0.2 ? (side > 0 ? "right_arm" : "left_arm") : "torso";
+        return side >= 0 ? "right_leg" : "left_leg";
     }
 
     /** Someone punched a police officer (Crime sends punches here). Police on duty don't hit their colleagues. */
@@ -718,6 +750,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     public void onCuff(PlayerInteractEntityEvent e) {
         if (e.getHand() != EquipmentSlot.HAND) return;
         Player p = e.getPlayer();
+        if (plugin.medical.isDowned(p)) return;
         if (!isCuffs(p.getInventory().getItemInMainHand())) {
             if (e.getRightClicked() instanceof Mannequin m && suspectOf(m) != null) {
                 e.setCancelled(true);
@@ -1361,8 +1394,9 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
                 u.warned = true;
                 u.warnAt = now;
                 m.getEquipment().setItemInMainHand(plugin.guns.item(level(t) >= 3 ? "pistol" : "taser"));
-                t.showTitle(Title.title(Component.text("POLICE! HANDS UP!", NamedTextColor.RED), Component.text("Crouch (sneak) to give yourself up", NamedTextColor.GRAY),
-                        Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(2000), Duration.ofMillis(400))));
+                if (!plugin.medical.isDowned(t)) // (holding sneak while down means giving up: no crouch title then)
+                    t.showTitle(Title.title(Component.text("POLICE! HANDS UP!", NamedTextColor.RED), Component.text("Crouch (sneak) to give yourself up", NamedTextColor.GRAY),
+                            Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(2000), Duration.ofMillis(400))));
                 say(t, "Police", "Police! Hands up! Get down on the ground!");
             }
             // they don't storm buildings: they wait outside and call them out
@@ -2646,6 +2680,10 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
     // ---------------------------------------------------------------------------------------------- justice
 
     private Held hold(Player p, Wanted w) {
+        if (plugin.medical.isDowned(p)) { // (1.21) cuffed while down: the police patch them up so they don't bleed out on the way
+            plugin.medical.revive(p, null, false);
+            plugin.tell(p, "The police stopped your bleeding before taking you in.");
+        }
         List<String> evidence = plugin.prints.arrest(p);
         Held h = new Held();
         h.level = w == null ? 1 : Math.max(1, w.level);
@@ -3044,6 +3082,7 @@ final class Police implements Listener, CommandExecutor, TabCompleter {
         Player p = e.getPlayer();
         if (e.getClickedBlock() == null || e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK || !isSpoon(e.getItem())) return;
         e.setCancelled(true);
+        if (plugin.medical.isDowned(p)) return;
         Held h = held.get(p.getUniqueId());
         if (h == null || !(h.stage.equals("jail") || h.stage.equals("prison"))) return;
         int now = plugin.ticks();

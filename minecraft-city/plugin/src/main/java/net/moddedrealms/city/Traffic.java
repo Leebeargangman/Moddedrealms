@@ -253,6 +253,38 @@ final class Traffic {
         return null;
     }
 
+    /** An NPC car 20 to 80 blocks back up the road from (sx, sz) on `pick` (`ts` of the way along it), already sent
+     *  there to pull up (a taxi, an ambulance). Null if there is no room on a loaded road. */
+    Car spawnUpRoad(World w, Roads.Graph g, Roads.Lane pick, double ts, double sx, double sz, String colour, String engine, String service) {
+        Map<Integer, List<Roads.Lane>> into = new HashMap<>();
+        for (Roads.Lane l : g.lanes()) into.computeIfAbsent(l.to.id, k -> new ArrayList<>()).add(l);
+        for (int attempt = 0; attempt < 40; attempt++) {
+            double want = attempt < 25 ? 40 + random.nextDouble() * 40 : 20 + random.nextDouble() * 20;
+            Roads.Lane l = pick;
+            double back = ts * pick.length;
+            for (int i = 0; i < 12 && back < want; i++) {
+                List<Roads.Lane> in = new ArrayList<>(into.getOrDefault(l.from.id, List.of()));
+                Roads.Lane cur = l;
+                in.removeIf(x -> x.from.id == cur.to.id); // not a U-turn
+                if (in.isEmpty()) break;
+                l = in.get(random.nextInt(in.size()));
+                back += l.length;
+            }
+            if (l == pick || l.length < 8 || l.edge.ring > 0) continue;
+            double mx = (l.ax + l.bx) / 2, mz = (l.az + l.bz) / 2;
+            if (!w.isChunkLoaded((int) Math.floor(mx) >> 4, (int) Math.floor(mz) >> 4)) continue;
+            if (plugin.cars.nearest(new Location(w, mx, l.y(0.5), mz), 8) != null) continue;
+            Car c = spawnOn(w, g, l, 0.4, colour, engine, service);
+            if (c == null) continue;
+            if (!sendTo(c, pick, sx, sz)) {
+                remove(c);
+                continue;
+            }
+            return c;
+        }
+        return null;
+    }
+
     /** Flashing roof lights and the siren: police wail fast, ambulances and fire cars a slower two-tone. */
     private void lights(int now) {
         for (Car c : plugin.cars.cars.values()) {

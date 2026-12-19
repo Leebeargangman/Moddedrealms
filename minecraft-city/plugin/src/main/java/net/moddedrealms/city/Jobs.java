@@ -94,6 +94,7 @@ final class Jobs implements Listener {
         int busRoute, busNext; // a bus driver's route and the stop they are driving to (stage 1: doors open there)
         Car wreck;            // a tow truck driver's wreck (stage 1: on the hook)
         boolean madeWreck;    // a breakdown made for the job (taken away at the end), not someone's car
+        UUID patient;         // (1.21) a paramedic's patient who is a real player, down and calling for an ambulance
 
         boolean parcels() {
             return kind == Kind.DELIVERY || kind == Kind.COURIER;
@@ -607,6 +608,10 @@ final class Jobs implements Listener {
     }
 
     private void taxi(Player p, Shift s, int now) {
+        if (s.patient != null) {
+            realPatient(p, s, now);
+            return;
+        }
         Car c = driving(p);
         if (s.stage == 0) {
             if (s.passenger == null || !s.passenger.isValid()) {
@@ -932,6 +937,85 @@ final class Jobs implements Listener {
 
     // ---------------------------------------------------------------------------------------------- emergencies
 
+    /** (1.21) A downed player called an ambulance: the nearest paramedic on shift who isn't taking someone to the
+     *  hospital (or already going to a real patient) drops their NPC call and takes this one. Null if none. */
+    Player takeCall(Player patient) {
+        Shift best = null;
+        Player medic = null;
+        double range = plugin.getConfig().getDouble("medical.ambulance.medic-range", 600), bestD = range;
+        for (Shift s : shifts.values()) {
+            if (s.kind != Kind.PARAMEDIC || s.patient != null || s.stage != 0 && s.nextAt == 0) continue;
+            Player p = plugin.getServer().getPlayer(s.player);
+            if (p == null || p == patient || p.getWorld() != patient.getWorld() || plugin.medical.isDowned(p)) continue;
+            double d = p.getLocation().distance(patient.getLocation());
+            if (d < bestD) {
+                bestD = d;
+                best = s;
+                medic = p;
+            }
+        }
+        if (best == null) return null;
+        removePassenger(best, true);
+        best.nextAt = 0;
+        best.stage = 0;
+        best.stageStart = plugin.ticks();
+        best.patient = patient.getUniqueId();
+        best.passengerName = patient.getName();
+        best.from = patientStop(patient);
+        best.to = hospitalStop(patient.getWorld());
+        if (best.car != null) best.car.siren = true;
+        guide(medic, best);
+        plugin.tell(medic, "Emergency call: " + patient.getName() + " is down at " + best.from.address() + " (" + Math.round(bestD)
+                + " m). Get there fast, step out and walk up to them to treat them.");
+        return medic;
+    }
+
+    /** True while this paramedic is still on their way to this patient. */
+    boolean answering(UUID medic, UUID patient) {
+        Shift s = shifts.get(medic);
+        return s != null && patient.equals(s.patient);
+    }
+
+    private Stop patientStop(Player v) {
+        Location l = v.getLocation();
+        return new Stop(v.getName(), plugin.city.where(l).split(" \\| ")[0], l.getX(), l.getY(), l.getZ(), l.getYaw());
+    }
+
+    /** A paramedic on their way to a real downed player: on foot within reach, they treat them on the spot. */
+    private void realPatient(Player p, Shift s, int now) {
+        Player v = plugin.getServer().getPlayer(s.patient);
+        if (v == null || !plugin.medical.isDowned(v) || v.getWorld() != p.getWorld()) {
+            plugin.tell(p, s.passengerName + (v != null && !v.isDead() && v.isOnline() ? " is back on their feet." : " didn't make it.") + " Off to the next call.");
+            s.patient = null;
+            s.from = s.to = null;
+            if (s.car != null) s.car.siren = false;
+            plugin.city.gps.remove(p.getUniqueId());
+            s.nextAt = now + 40;
+            return;
+        }
+        if (Math.hypot(v.getX() - s.from.x(), v.getZ() - s.from.z()) > 3) { // moved (carried, fell): the bar follows them
+            s.from = patientStop(v);
+            guide(p, s);
+        }
+        double d = p.getLocation().distance(v.getLocation());
+        if (p.isInsideVehicle() || d > plugin.getConfig().getDouble("medical.treatment-reach", 3) + 0.5) {
+            if (p.isInsideVehicle() && d < 12 && now - s.warnedAt > 100) {
+                s.warnedAt = now;
+                plugin.tell(p, "You're there: step out and walk up to " + s.passengerName + " to treat them.");
+            }
+            return;
+        }
+        plugin.medical.revive(v, p, true);
+        long bill = Math.min(plugin.getConfig().getLong("hospital.bill", 50), plugin.money.cash(v));
+        if (bill > 0) plugin.money.take(v, bill);
+        plugin.tell(v, p.getName() + " (paramedic) treated you on the spot" + (bill > 0 ? ": the bill was " + Money.fmt(bill) + "." : ", free of charge."));
+        double secs = (now - s.stageStart) / 20.0;
+        long base = pay("paramedic.base", 40) + pay("paramedic.player-bonus", 30);
+        long bonus = secs <= plugin.getConfig().getInt("medical.ambulance.fast-seconds", 40) ? pay("paramedic.fast-bonus", 20) : 0;
+        s.patient = null;
+        paid(p, s, base + bonus, "You saved " + v.getName() + ".", bonus > 0 ? "fast +" + Money.fmt(bonus) : null);
+    }
+
     /** The kerb in front of the hospital (or the plaza first-aid post). */
     private Stop hospitalStop(World w) {
         Location h = plugin.services.hospital();
@@ -1008,6 +1092,7 @@ final class Jobs implements Listener {
         if (e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_AIR && e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) return;
         e.setCancelled(true);
         Player p = e.getPlayer();
+        if (plugin.medical.isDowned(p)) return;
         Shift s = of(p);
         Location eye = p.getEyeLocation();
         org.bukkit.util.Vector v = eye.getDirection();

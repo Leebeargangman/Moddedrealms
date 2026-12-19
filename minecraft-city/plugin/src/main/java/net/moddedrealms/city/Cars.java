@@ -192,6 +192,10 @@ final class Cars implements Listener {
         Input in = p.getCurrentInput();
         Car.Controls k = c.controls;
         k.clear();
+        if (plugin.medical.isDowned(p)) { // (1.21) gone down at the wheel: the foot comes off and the car rolls to a stop
+            k.brake = 1;
+            return;
+        }
         if (in.isForward()) {
             if (c.speed < -0.02) k.brake = 1;
             else k.throttle = 1;
@@ -471,6 +475,7 @@ final class Cars implements Listener {
         e.setCancelled(true);
         Car c = carOf(box);
         Player p = e.getPlayer();
+        if (!plugin.medical.canFight(p)) return; // down, or both arms hit
         if (c == null) return;
         plugin.prints.car(p, c);
         if (!p.getUniqueId().toString().equals(c.owner)) {

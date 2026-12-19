@@ -51,6 +51,7 @@ final class Phone implements Listener, TabExecutor {
     static final class Screen implements InventoryHolder {
         final Map<Integer, Runnable> actions = new HashMap<>();
         Inventory inv;
+        boolean whileDown; // (1.21) the only screen that works while down: the ambulance call
 
         @Override
         public Inventory getInventory() {
@@ -122,8 +123,15 @@ final class Phone implements Listener, TabExecutor {
         if (e.getClickedInventory() != e.getInventory()) return;
         Runnable r = s.actions.get(e.getRawSlot());
         if (r == null) return;
-        if (e.getWhoClicked() instanceof Player p) p.playSound(p, Sound.UI_BUTTON_CLICK, SoundCategory.MASTER, 0.4f, 1.6f);
-        plugin.getServer().getScheduler().runTask(plugin, r);
+        if (!(e.getWhoClicked() instanceof Player p)) return;
+        p.playSound(p, Sound.UI_BUTTON_CLICK, SoundCategory.MASTER, 0.4f, 1.6f);
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (plugin.medical.isDowned(p) && !s.whileDown) { // went down with the phone open: only the ambulance now
+                down(p);
+                return;
+            }
+            r.run();
+        });
     }
 
     @EventHandler
@@ -166,6 +174,10 @@ final class Phone implements Listener, TabExecutor {
     }
 
     void open(Player p) {
+        if (plugin.medical.isDowned(p)) {
+            down(p);
+            return;
+        }
         Jobs.Shift shift = plugin.jobs.of(p);
         Money.Account a = plugin.money.of(p);
         Licences lic = plugin.licences;
@@ -336,9 +348,32 @@ final class Phone implements Listener, TabExecutor {
                         : seated ? "Click to pick where to go." : "Click to summon it to you.",
                 "W or S takes the wheel back."), () -> plugin.autopilot.open(p));
         set(s, 34, plugin.navigation.icon(p), () -> plugin.navigation.buy(p));
+        if (plugin.medical.enabled()) {
+            ItemStack ph = icon(Material.PAPER, "Pharmacy", NamedTextColor.GREEN, "Field dressings, tourniquets,", "surgical kits, morphine and blood.",
+                    "Right-click someone hurt (or yourself) with one.");
+            ph.editMeta(m -> m.setItemModel(new org.bukkit.NamespacedKey("realmcity", "pharmacy")));
+            set(s, 27, ph, () -> plugin.medical.openPharmacy(p));
+        }
         set(s, 31, icon(Material.BOOK, "Help", NamedTextColor.WHITE,
                 "/city or /where: where you are", "/city spawn: City Plaza", "/job: your job, /job quit: end a shift",
                 "/money: your cash, /pay: send money", "/taxi: call a taxi, /bus: the nearest bus stop", "/licence: licences", "Lost your phone? /phone"), null);
+        p.openInventory(s.inv);
+    }
+
+    /** (1.21) The phone while you're down: your injuries and the ambulance, nothing else. */
+    void down(Player p) {
+        Screen s = screen("Phone: you're down");
+        s.whileDown = true;
+        boolean coming = plugin.ambulance.coming(p);
+        set(s, 11, icon(Material.PAPER, "Your injuries", NamedTextColor.RED, plugin.medical.summary(p)), null);
+        set(s, 13, icon(Material.RED_BED, coming ? "An ambulance is coming" : "Call an ambulance", NamedTextColor.RED,
+                coming ? "Hold on: your clock is paused while it comes." : "A paramedic comes to you, patches you up",
+                coming ? "" : "and takes you to " + plugin.services.hospitalName() + ".",
+                coming ? "" : "Hospital bill up to " + Money.fmt(plugin.getConfig().getLong("hospital.bill", 50)) + "."), () -> {
+            if (plugin.medical.isDowned(p)) plugin.ambulance.call(p);
+            p.closeInventory();
+        });
+        set(s, 15, icon(Material.SKELETON_SKULL, "Give up", NamedTextColor.GRAY, "Hold sneak for a few seconds.", "You wake up in hospital and pay the bill."), null);
         p.openInventory(s.inv);
     }
 

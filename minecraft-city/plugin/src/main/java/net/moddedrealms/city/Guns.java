@@ -294,6 +294,9 @@ final class Guns implements Listener {
     private void fire(Player p, ItemStack item, Def d, State s) {
         if (s.reloading || now < s.nextFire) return;
         String why = plugin.police.cantFire(p);
+        // (1.21 medical) both arms hit: no guns; one arm: no carbine, the pistol and taser still work
+        if (why == null && !plugin.medical.canFight(p)) why = plugin.medical.isDowned(p) ? "You're down" : "Both arms hit: you can't shoot";
+        else if (why == null && d.auto() && !plugin.medical.canUseTwoHanded(p)) why = "Arm hit: the carbine needs both hands";
         if (why != null) {
             p.sendActionBar(Component.text(why, NamedTextColor.RED));
             s.nextFire = now + 10;

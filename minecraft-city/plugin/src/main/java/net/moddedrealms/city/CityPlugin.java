@@ -59,6 +59,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     Autopilot autopilot;
     Signals signals;
     Navigation navigation;
+    Medical medical;
+    Ambulance ambulance;
     private int ticks;
 
     @Override
@@ -103,6 +105,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         autopilot = new Autopilot(this);
         signals = new Signals(this);
         navigation = new Navigation(this);
+        medical = new Medical(this);
+        ambulance = new Ambulance(this);
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
         pm.registerEvents(editor, this);
@@ -122,6 +126,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         getCommand("scooter").setExecutor(scooters);
         getCommand("scooter").setTabCompleter(scooters);
         pm.registerEvents(police, this);
+        pm.registerEvents(medical, this);
         for (String c : new String[]{"police", "plead"}) {
             var pc = getCommand(c);
             pc.setExecutor(police);
@@ -160,6 +165,8 @@ public final class CityPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (ambulance != null) ambulance.shutdown();
+        if (medical != null) medical.shutdown();
         if (police != null) police.shutdown();
         if (crime != null) crime.shutdown();
         if (guns != null) guns.clear();
@@ -198,6 +205,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         traffic.tick(ticks);
         pedestrians.tick(ticks);
         guns.tick();
+        medical.tick();
         police.tick(ticks);
         if (ticks % 10 == 0) crime.tick(ticks);
         if (ticks % 10 == 0) roads.show();
@@ -206,6 +214,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         if (ticks % 10 == 0) licences.tick();
         if (ticks % 10 == 0) rides.tick();
         if (ticks % 10 == 3) buses.tick();
+        if (ticks % 10 == 7) ambulance.tick();
         if (ticks % 200 == 0) {
             money.save();
             prints.save();

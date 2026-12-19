@@ -445,7 +445,8 @@ final class Medical implements Listener {
             }
             if (w.down()) {
                 w.sneak = p.isSneaking() ? w.sneak + 1 : 0;
-                if (--w.remaining == 0 || w.sneak >= ticks("give-up-seconds")) {
+                if (!plugin.ambulance.coming(p)) w.remaining--; // (the clock waits while an ambulance is on its way)
+                if (w.remaining <= 0 || w.sneak >= ticks("give-up-seconds")) {
                     giveUp(p, w);
                     continue;
                 }
@@ -489,7 +490,7 @@ final class Medical implements Listener {
             if (w.relief == 0 && w.blood < cfg("low-blood") && plugin.ticks() % ticks("darkness-interval-seconds") < interval)
                 p.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, ticks("darkness-seconds"), 0, true, false, false));
         }
-        String label = w.down() ? "Down " + seconds(w.remaining) + "s • Hold sneak to give up " + seconds(ticks("give-up-seconds") - w.sneak) + "s"
+        String label = w.down() ? (plugin.ambulance.coming(p) ? "Down • Ambulance coming" : "Down " + seconds(w.remaining) + "s") + " • Hold sneak to give up " + seconds(ticks("give-up-seconds") - w.sneak) + "s"
                 : summary(p) + (w.relief > 0 ? " • Morphine" : "");
         Component title = Component.text(label, NamedTextColor.RED);
         float progress = w.down() ? Math.min(1f, (float) w.remaining / ticks("bleed-out-seconds")) : (float) (w.blood / 100);
