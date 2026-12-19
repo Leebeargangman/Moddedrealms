@@ -27,7 +27,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  */
 public final class CityPlugin extends JavaPlugin implements Listener {
 
-    NamespacedKey kKind, kModel, kBuilding, kLink, kHeight, kTool, kCar, kDoor;
+    NamespacedKey kKind, kModel, kBuilding, kLink, kHeight, kTool, kCar, kDoor, kInteriorLot;
     Catalog catalog;
     Furniture furniture;
     Designs designs;
@@ -36,6 +36,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     CityPlan city;
     CityBuilder builder;
     Lots lots;
+    Interiors interiors;
     Cars cars;
     Roads roads;
     Traffic traffic;
@@ -74,12 +75,14 @@ public final class CityPlugin extends JavaPlugin implements Listener {
         kTool = key("tool");
         kCar = key("car");
         kDoor = key("door");
+        kInteriorLot = key("interior_lot");
         catalog = new Catalog(this);
         furniture = new Furniture(this);
         editor = new Editor(this);
         designs = new Designs(this);
         survey = new Survey(this);
         lots = new Lots(this);
+        interiors = new Interiors(this);
         city = new CityPlan(this);
         builder = new CityBuilder(this, city);
         cars = new Cars(this);
@@ -201,6 +204,7 @@ public final class CityPlugin extends JavaPlugin implements Listener {
     private void tick() {
         ticks++;
         designs.tick();
+        interiors.tick();
         cars.tick(ticks);
         traffic.tick(ticks);
         pedestrians.tick(ticks);

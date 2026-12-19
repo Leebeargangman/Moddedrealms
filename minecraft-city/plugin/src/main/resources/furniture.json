@@ -658,6 +658,290 @@
     0.438,
     0.188
    ]
+  },
+  "highway_sign": {
+   "about": "Blank sign for a text display on the +Z face",
+   "scale": 4,
+   "base": 0.0,
+   "bounds": [
+    -5.9,
+    0.0,
+    -0.5,
+    5.9,
+    7.75,
+    0.5
+   ]
+  },
+  "highway_sign_roadside": {
+   "about": "Blank sign for a text display on the +Z face",
+   "scale": 2,
+   "base": 0.0,
+   "bounds": [
+    -1.625,
+    0.0,
+    -0.25,
+    1.625,
+    3.625,
+    0.25
+   ]
+  },
+  "town_welcome_sign": {
+   "about": "Blank sign for a text display on the +Z face",
+   "scale": 2,
+   "base": 0.0,
+   "bounds": [
+    -2.0,
+    0.0,
+    -0.25,
+    2.0,
+    2.375,
+    0.375
+   ]
+  },
+  "speed_sign_60": {
+   "about": "60 km/h",
+   "scale": 2,
+   "base": 0.0,
+   "bounds": [
+    -0.5,
+    0.0,
+    -0.188,
+    0.5,
+    3.0,
+    0.188
+   ]
+  },
+  "speed_sign_80": {
+   "about": "80 km/h",
+   "scale": 2,
+   "base": 0.0,
+   "bounds": [
+    -0.5,
+    0.0,
+    -0.188,
+    0.5,
+    3.0,
+    0.188
+   ]
+  },
+  "cell_bars": {
+   "about": "One metre square, stackable",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.5,
+    0.0,
+    -0.062,
+    0.5,
+    1.0,
+    0.062
+   ]
+  },
+  "cell_door_closed": {
+   "about": "One metre wide, double height",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.5,
+    0.0,
+    -0.094,
+    0.5,
+    2.0,
+    0.137
+   ]
+  },
+  "cell_door_open": {
+   "about": "One metre wide, double height",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.637,
+    0.0,
+    0.0,
+    -0.406,
+    2.0,
+    1.0
+   ]
+  },
+  "prison_bunk": {
+   "about": "Two steel bunks with a ladder and folded blankets",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -1.0,
+    0.0,
+    -0.5,
+    1.0,
+    1.875,
+    0.562
+   ]
+  },
+  "cell_toilet": {
+   "about": "Wall cistern and brushed steel bowl",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.312,
+    0.0,
+    -0.5,
+    0.312,
+    1.0,
+    0.438
+   ]
+  },
+  "visiting_booth": {
+   "about": "Partition with a ledge and handset on each side",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.75,
+    0.0,
+    -0.5,
+    0.75,
+    2.0,
+    0.5
+   ]
+  },
+  "mugshot_board": {
+   "about": "Two metre height chart",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.75,
+    0.0,
+    -0.062,
+    0.75,
+    2.0,
+    0.062
+   ]
+  },
+  "yard_fence": {
+   "about": "Two metre fence run with coiled wire",
+   "scale": 1.5,
+   "base": 0.0,
+   "bounds": [
+    -0.999,
+    0.0,
+    -0.052,
+    0.999,
+    2.906,
+    0.052
+   ]
+  },
+  "bed": {
+   "about": "Oak single bed with a teal runner",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -0.5,
+    0.0,
+    -1.0,
+    0.5,
+    0.875,
+    1.0
+   ]
+  },
+  "shop_shelf": {
+   "about": "Two bays of boxed goods with shelf labels",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -1.0,
+    0.0,
+    -0.375,
+    1.0,
+    1.875,
+    0.381
+   ]
+  },
+  "restaurant_table": {
+   "about": "Bistro table for two",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -1.312,
+    0.0,
+    -0.5,
+    1.312,
+    1.125,
+    0.5
+   ],
+   "seats": [
+    [
+     -0.9375,
+     0.0
+    ],
+    [
+     0.9375,
+     0.0
+    ]
+   ],
+   "seat_height": 0.5625
+  },
+  "kitchen_counter": {
+   "about": "Two metre kitchen counter",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -1.0,
+    0.0,
+    -0.5,
+    1.0,
+    1.125,
+    0.5
+   ]
+  },
+  "office_desk": {
+   "about": "Two metre office desk",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -1.0,
+    0.0,
+    -0.5,
+    1.0,
+    1.5,
+    0.5
+   ]
+  },
+  "bar_counter": {
+   "about": "Two metre bar counter",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -1.0,
+    0.0,
+    -0.5,
+    1.0,
+    1.562,
+    0.562
+   ]
+  },
+  "hotel_reception": {
+   "about": "Two metre hotel reception",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -1.0,
+    0.0,
+    -0.5,
+    1.0,
+    1.688,
+    0.5
+   ]
+  },
+  "booking_desk": {
+   "about": "Two metre booking desk",
+   "scale": 1.0,
+   "base": 0.0,
+   "bounds": [
+    -1.0,
+    0.0,
+    -0.5,
+    1.0,
+    1.688,
+    0.5
+   ]
   }
  },
  "groups": [
@@ -730,6 +1014,42 @@
     "traffic_cone",
     "bus_shelter",
     "billboard"
+   ]
+  },
+  {
+   "title": "Interiors",
+   "models": [
+    "bed",
+    "kitchen_counter",
+    "office_desk",
+    "shop_shelf",
+    "restaurant_table",
+    "bar_counter",
+    "hotel_reception"
+   ]
+  },
+  {
+   "title": "Custody",
+   "models": [
+    "cell_bars",
+    "cell_door_closed",
+    "cell_door_open",
+    "prison_bunk",
+    "cell_toilet",
+    "booking_desk",
+    "visiting_booth",
+    "mugshot_board",
+    "yard_fence"
+   ]
+  },
+  {
+   "title": "Highway",
+   "models": [
+    "highway_sign",
+    "highway_sign_roadside",
+    "town_welcome_sign",
+    "speed_sign_60",
+    "speed_sign_80"
    ]
   }
  ],
