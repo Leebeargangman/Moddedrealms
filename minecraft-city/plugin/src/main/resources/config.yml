@@ -370,10 +370,14 @@ signals:
 
 # The autopilot (1.19) on the Autopilot car: phone, Autopilot. It drives itself on the roads to a place, or comes to
 # you (summon, up to summon-range blocks). It gives up if it gets no further for stuck-seconds.
+# (1.20.2) A summoned car drives the whole way from where it was parked: the chunks within summon-chunks of it are
+# kept loaded while it drives. eta-speed (blocks a second) is the guess for the ETA until it has been going 8 s.
 autopilot:
   enabled: true
   summon-range: 500
   stuck-seconds: 40
+  summon-chunks: 2
+  eta-speed: 6
 
 # Phone 2 (1.19): turn-by-turn GPS, sold at the car dealer
 phone2:
