@@ -658,3 +658,9 @@ for cx in (4.5, 11.5):
     m.box((cx + 2, 6, 6), (cx + 3, 7, 10), "metal_steel")
 m.box((7.5, 6.2, 7.6), (8.5, 6.8, 8.4), "metal_steel")           # chain
 GUNS["police_cuffs"] = 0.8
+
+# Town expansion. Register with the same catalogue used by the editor and pack.
+import town
+town.roads(model)
+town.custody(model)
+town.rooms(model)

@@ -7,12 +7,14 @@ seats) and the car layout (where the doors, seats, wheels and steering wheel sit
 import json, os, sys
 from models import MODELS, CAR
 from vehicles import VEHICLES
+import town
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_RES = os.path.join(HERE, "..", "plugin", "src", "main", "resources", "furniture.json")
 
 # model -> seat spots in model units (x, z) and the seat height in model units
 SEAT_SPOTS = {
+    "restaurant_table": ([(-7, 8), (23, 8)], 9),
     "sofa": ([(-2.67, 8.5), (8, 8.5), (18.67, 8.5)], 9.5),
     "armchair": ([(8, 8)], 9.5),
     "chair": ([(8, 8)], 8.8),
@@ -30,6 +32,7 @@ GROUPS = [
     ("Work and hall", ["desk", "office_chair", "monitor", "laptop", "desk_lamp", "coat_rack", "shoe_cabinet", "wardrobe"]),
     ("Street", ["street_lamp", "traffic_light", "hydrant", "bench", "trash_bin", "mailbox", "sign_post",
                 "traffic_cone", "bus_shelter", "billboard"]),
+    ("Interiors", town.ROOMS), ("Custody", town.CUSTODY), ("Highway", town.SIGNS),
 ]
 
 
